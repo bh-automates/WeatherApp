@@ -189,7 +189,7 @@ function sheet(msg=''){
   return `<div class="sheet"><h2>Settings<button class="ib" data-do="close" aria-label="Close settings">${I.x}</button></h2>
   <div class="fold"><h3>Places</h3>${S.places.map((p,i)=>`<div class="pl2${i==S.at?' on':''}"><button data-place="${i}"><b>${esc(p.name||p.zip)}</b><span>${esc(p.zip||'')}</span></button>${S.places.length>1?`<button class="rm" data-rm="${i}" aria-label="Remove ${esc(p.name||p.zip)}">Remove</button>`:''}</div>`).join('')}
   ${FORM}<div class="msg" role="status">${msg}</div></div>
-  <div class="fold"><h3>Your temperature words</h3><p>Same words and colors as the Excel app</p><div class="bands">${TEMP.map((b,i)=>`<span style="background:${b[2]};color:${inkOn(b[2])}"><b>${b[1]}</b>${i?Math.floor(b[0])+'°+':'under 10°'}</span>`).join('')}</div></div>
+  <div class="fold"><h3>Your temperature words</h3><p>Same words and colors as the Excel app</p><div class="bands">${TEMP.map((b,i)=>`<span style="background:${b[2]};color:${inkOn(b[2])}"><b>${b[1]}</b>${i?Math.ceil(b[0])+'°+':'10° or less'}</span>`).join('')}</div></div>
   <div class="fold"><h3>Light or dark<span>Follows your device</span></h3></div>
   <div class="fold"><p>Forecast from weather.gov, the National Weather Service. This device remembers your places.</p></div></div>`}
 let found=[];
