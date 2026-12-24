@@ -1,0 +1,103 @@
+// ---- the app ----
+const SNAP=window.SNAP||null,KEY='bh-weather-v1';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
+const saved=store.get(),S={places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{}};
+if(S.at>=S.places.length)S.at=0;
+const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data});
+const nowMs=()=>SNAP?SNAP.now:Date.now();
+const get=async u=>{for(let i=0;;i++){const c=new AbortController(),t=setTimeout(()=>c.abort(),15e3);try{const r=await fetch(u,{signal:c.signal});if(r.ok)return await r.json();if(r.status==404)throw Object.assign(new Error('not found'),{stop:1});throw new Error(r.status)}catch(e){if(e.stop||i>=2)throw e;await new Promise(z=>setTimeout(z,700*(i+1)))}finally{clearTimeout(t)}}};
+async function load(p){
+  const pt=(await get(`https://api.weather.gov/points/${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}`)).properties,grid=await get(pt.forecastGridData);
+  const tz=pt.timeZone,fresh=hoursFrom(grid,tz);if(!fresh.length)throw new Error('empty');
+  // keep the hours of today that weather.gov has already dropped, from the last copy on this device
+  const old=S.data[id(p)],first=fresh[0].ms,today=zoned(tz)(Date.now()).d,keep=old?old.hours.filter(x=>x.ms<first&&x.d==today):[];
+  const c=pt.relativeLocation&&pt.relativeLocation.properties;
+  return {hours:keep.concat(fresh),tz,lat:+p.lat,lon:+p.lon,at:Date.now(),city:c?`${c.city}, ${c.state}`:''};
+}
+async function refresh(){
+  if(S.busy||SNAP||!here())return;S.busy=true;const p=here();draw();
+  try{S.data[id(p)]=await load(p);S.err=false;if(!p.name)p.name=S.data[id(p)].city;const ids=S.places.map(id);for(const k in S.data)if(!ids.includes(k))delete S.data[k];save()}catch(e){S.err=true;console.warn("forecast:",e&&e.message)}
+  S.busy=false;draw();if(p!==here())refresh();
+}
+const at='viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const I={re:`<svg ${at}><path d="M20 11a8 8 0 0 0-14.6-3.6L4 9M4 4v5h5M4 13a8 8 0 0 0 14.6 3.6L20 15M20 20v-5h-5"/></svg>`,sh:`<svg ${at}><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>`,se:`<svg ${at}><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>`,x:`<svg ${at}><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+ tabs:[`<svg ${at}><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v4.5M21 12h-4.5M12 21v-4.5M3 12h4.5"/></svg>`,`<svg ${at}><path d="M5 20v-8M12 20V5M19 20v-11"/></svg>`,`<svg ${at}><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14M15 5v14"/></svg>`]};
+let M=null;
+const stamp=ms=>{const q=zoned(M?M.src.tz:Intl.DateTimeFormat().resolvedOptions().timeZone)(ms),t=clock(q.h+q.m/60);return q.d==(M?M.nd:q.d)?t:`${day(q.d)}, ${t}`};
+const FORM='<form class="add"><input name="q" placeholder="Zip code or town" aria-label="Zip code or town" autocomplete="off"><button>Add</button></form>';
+function view(){
+  if(!here())return `<main class="load hi"><h1>Weather</h1><p>Type your zip code to start. This device will remember it.</p>${FORM}<div class="msg" role="status"></div></main>`;
+  const p=here(),src=S.data[id(p)];M=src?model(src,nowMs()):null;
+  const old=src&&nowMs()-src.at>3*36e5;
+  const head=`<header><button class="pl" data-do="settings" aria-label="Change place"><b>${esc(p.name||p.zip||'Your place')}</b><span>${esc(p.zip?p.zip+', ':'')}${S.busy?'updating…':src?'updated '+stamp(src.at):'not loaded yet'}</span></button><button class="ib${S.busy?' spin':''}" data-do="refresh" aria-label="Refresh">${I.re}</button><button class="ib" data-do="share" aria-label="Share a picture">${I.sh}</button><button class="ib" data-do="settings" aria-label="Settings">${I.se}</button></header>`;
+  if(!M)return head+`<main class="load">${S.busy?'Getting the forecast from weather.gov…':`<div>${S.err?'weather.gov didn’t answer. Check your connection, then try again.':'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`;
+  const warn=SNAP?`<div class="warn">${esc(SNAP.note)}</div>`:S.err?`<div class="warn">weather.gov isn’t answering right now. This is the forecast from ${stamp(src.at)}. Tap refresh to try again.</div>`:old&&!S.busy?`<div class="warn">This forecast is from ${stamp(src.at)}. Tap refresh for a new one.</div>`:'';
+  const say=`<div class="say">${M.line}</div>`,W=`<div id="wh">${wheel(M,S.sel)}</div>`;
+  if(innerWidth>=1100)return head+warn+say+`<main class="d3"><div>${five(M)}${curves(M)}</div>${seven(M)}<div><section><h2>Next 24 hours</h2>${W}${key()}</section>${today(M)}</div></main>`;
+  if(innerHeight<520&&innerWidth>=640)return `<main class="two"><div class="L">${W}</div><div class="Rr">${head+warn+say}${today(M)}${five(M)}${seven(M)}${curves(M)}</div></main>`;
+  return head+warn+[()=>say+`<main>${W}${key()}${today(M)}</main>`,()=>`<main>${five(M)}${curves(M)}</main>`,()=>`<main>${seven(M)}</main>`][S.tab]()+`<nav aria-label="Views">${['24 hours','5 days','7 days'].map((x,i)=>`<button data-tab="${i}" class="${i==S.tab?'on':''}"${i==S.tab?' aria-current="page"':''}>${I.tabs[i]}${x}</button>`).join('')}</nav>`;
+}
+function draw(){const el=document.getElementById('app'),r=document.querySelector('.Rr'),y=r?r.scrollTop:0;el.innerHTML=view();const n=document.querySelector('.Rr');if(n)n.scrollTop=y}
+function sheet(msg=''){
+  return `<div class="sheet"><h2>Settings<button class="ib" data-do="close" aria-label="Close settings">${I.x}</button></h2>
+  <div class="fold"><h3>Places</h3>${S.places.map((p,i)=>`<div class="pl2${i==S.at?' on':''}"><button data-place="${i}"><b>${esc(p.name||p.zip)}</b><span>${esc(p.zip||'')}</span></button>${S.places.length>1?`<button class="rm" data-rm="${i}" aria-label="Remove ${esc(p.name||p.zip)}">Remove</button>`:''}</div>`).join('')}
+  ${FORM}<div class="msg" role="status">${msg}</div></div>
+  <div class="fold"><h3>Your temperature words</h3><p>Same words and colors as the Excel app</p><div class="bands">${TEMP.map((b,i)=>`<span style="background:${b[2]};color:${inkOn(b[2])}"><b>${b[1]}</b>${i?Math.floor(b[0])+'°+':'under 10°'}</span>`).join('')}</div></div>
+  <div class="fold"><h3>Light or dark<span>Follows your device</span></h3></div>
+  <div class="fold"><p>Forecast from weather.gov, the National Weather Service. This device remembers your places.</p></div></div>`}
+let found=[];
+async function find(q){
+  if(/^\d{5}$/.test(q)){const r=await get('https://api.zippopotam.us/us/'+q),x=r.places[0];return [{zip:q,name:'',lat:+x.latitude,lon:+x.longitude,alt:`${x['place name']}, ${x['state abbreviation']}`}]}
+  const [town,st]=q.split(',').map(x=>x.trim()),r=await get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(town)}&count=20&language=en&format=json&countryCode=US`);
+  return (r.results||[]).filter(x=>/^PPL/.test(x.feature_code)&&(!st||x.admin1.toLowerCase().startsWith(st.toLowerCase())||ST[st.toUpperCase()]==x.admin1)).slice(0,5).map(x=>({zip:'',name:`${x.name}, ${Object.keys(ST).find(k=>ST[k]==x.admin1)||x.admin1}`,county:x.admin2||'',lat:x.latitude,lon:x.longitude}));
+}
+const ST=Object.fromEntries('AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,CA California,CO Colorado,CT Connecticut,DE Delaware,DC District of Columbia,FL Florida,GA Georgia,HI Hawaii,ID Idaho,IL Illinois,IN Indiana,IA Iowa,KS Kansas,KY Kentucky,LA Louisiana,ME Maine,MD Maryland,MA Massachusetts,MI Michigan,MN Minnesota,MS Mississippi,MO Missouri,MT Montana,NE Nebraska,NV Nevada,NH New Hampshire,NJ New Jersey,NM New Mexico,NY New York,NC North Carolina,ND North Dakota,OH Ohio,OK Oklahoma,OR Oregon,PA Pennsylvania,RI Rhode Island,SC South Carolina,SD South Dakota,TN Tennessee,TX Texas,UT Utah,VT Vermont,VA Virginia,WA Washington,WV West Virginia,WI Wisconsin,WY Wyoming'.split(',').map(x=>[x.slice(0,2),x.slice(3)]));
+function add(p){const i=S.places.findIndex(x=>id(x)==id(p));if(i>=0)S.at=i;else{S.places=S.places.concat({zip:p.zip,name:p.name,lat:p.lat,lon:p.lon});S.at=S.places.length-1}S.sel=null;save();dlg().close();refresh()}
+const dlg=()=>document.getElementById('set');
+const toast=t=>{document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),4000)};
+// ---- share: one picture with the sentence, the wheel and the 5 days ----
+function card(){
+  const css=document.getElementById('css').textContent,v=k=>`var(--${k})`,T=(x,y,s,t,o='')=>`<text x="${x}" y="${y}" font-size="${s}" ${o}>${t}</text>`,b='font-weight="700"',mid='text-anchor="middle"',g=`fill="${v('mid')}"`;
+  const words=M.line.split(' ');let lines=[''];words.forEach(w=>{if((lines[lines.length-1]+' '+w).length>44)lines.push(w);else lines[lines.length-1]=(lines[lines.length-1]+' '+w).trim()});
+  const D=M.days.slice(0,5).filter(Boolean),hi=max(D.map(x=>x.hi)),lo=min(D.map(x=>x.lo)),y0=1130+lines.length*40;
+  const cols=D.map((x,i)=>{const c=band(x.hi),h=90+(x.hi-lo)/Math.max(hi-lo,1)*70,X=40+i*146,k=inkOn(c[2]);return T(X+67,y0-178,24,i?day(x.d):'Today',`${b} ${mid} fill="${v('ink')}"`)+`<rect x="${X}" y="${y0-h}" width="134" height="${h}" rx="8" fill="${c[2]}"/>`+T(X+67,y0-h+46,44,x.hi+'°',`${b} ${mid} fill="${k}"`)+T(X+67,y0-14,26,x.lo+'°',`${mid} fill="${k}"`)+T(X+67,y0+34,22,(x.popD==null?x.popN:Math.max(x.popD,x.popN||0))+'% rain/snow',`${mid} ${g}`)}).join('');
+  const H=y0+60;return {w:800,h:H,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${H}" viewBox="0 0 800 ${H}" class="${document.documentElement.className}" font-family="Carlito,Calibri,sans-serif"><style>${css}</style><rect width="800" height="${H}" fill="${v('bg')}"/>${T(40,66,42,esc(here().name),`${b} fill="${v('ink')}"`)}${T(40,100,24,`${day(M.nd)}, ${clock(M.nh)}. Forecast from weather.gov`,g)}${lines.map((l,i)=>T(40,150+i*40,34,l,`${b} fill="${v('ink')}"`)).join('')}${wheel(M,null).replace('<svg class="wheel"',`<svg class="wheel" x="40" y="${130+lines.length*40}" width="720" height="720" style="width:720px;height:720px;max-width:none"`)}${cols}</svg>`};
+}
+async function share(){
+  if(!M)return;if(SNAP){toast('Sharing works once the app has its own address');return}
+  try{const c=card(),img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(c.svg)});
+    const k=document.createElement('canvas');k.width=c.w*2;k.height=c.h*2;const x=k.getContext('2d');x.scale(2,2);x.drawImage(img,0,0,c.w,c.h);
+    const blob=await new Promise(r=>k.toBlob(r,'image/png')),f=new File([blob],'weather.png',{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:'Weather for '+here().name});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='weather.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);toast('Picture saved to your downloads')}
+  }catch(e){if(e&&e.name=='AbortError')return;toast('That picture didn’t work. Try once more.')}
+}
+function boot(){
+  if(SNAP){const DEMO=SNAP.place;S.places=[DEMO];S.at=0;S.data={[id(DEMO)]:Object.assign({at:SNAP.now,lat:DEMO.lat,lon:DEMO.lon},SNAP.src)}}
+  const mq=matchMedia('(prefers-color-scheme:dark)'),th=()=>{const t=document.documentElement.dataset.theme;document.documentElement.classList.toggle('dark',t?t=='dark':mq.matches)};th();mq.addEventListener('change',th);new MutationObserver(th).observe(document.documentElement,{attributeFilter:['data-theme']});
+  draw();refresh();
+  let sz=innerWidth+'x'+innerHeight;addEventListener('resize',()=>{const n=innerWidth+'x'+innerHeight;if(n!=sz){const w=sz.split('x')[0];sz=n;if(here()&&(+w!=innerWidth||innerWidth>=640))draw()}});
+  const tick=()=>{if(!here())return;const d=S.data[id(here())];if(!d||nowMs()-d.at>20*6e4)refresh();else draw()};
+  setInterval(()=>{if(!document.hidden&&!dlg().open)tick()},6e4);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});addEventListener('online',()=>refresh());
+  document.addEventListener('keydown',e=>{if(!e.target.closest||!e.target.closest('.wheel'))return;const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(d){e.preventDefault();S.sel=S.sel==null?(d>0?0:23):(S.sel+d+M.n24.length)%M.n24.length}else if(e.key=='Escape')S.sel=null;else return;document.getElementById('wh').innerHTML=wheel(M,S.sel);document.querySelector('.wheel').focus()});
+  document.addEventListener('submit',async e=>{e.preventDefault();const q=e.target.elements.q.value.trim(),m=e.target.parentElement.querySelector('.msg');if(!q)return;if(SNAP){m.textContent='Adding a place works once the app has its own address.';return}m.textContent='Looking…';
+    try{found=await find(q);if(!found.length)m.textContent='No match. Try a 5-digit zip code.';else if(found.length==1)add(found[0]);else m.innerHTML='Which one?'+found.map((p,i)=>`<div class="pl2"><button data-found="${i}"><b>${esc(p.name)}</b><span>${esc(p.county)}</span></button></div>`).join('')}catch(x){m.textContent=x.stop?'No match for that zip code.':'The lookup didn’t answer. Try again in a moment.'}});
+  document.addEventListener('click',e=>{
+    if(e.target===dlg()){dlg().close();return}
+    const b=e.target.closest('button'),g=e.target.closest('.hr');
+    if(g){S.sel=S.sel===+g.dataset.i?null:+g.dataset.i;document.getElementById('wh').innerHTML=wheel(M,S.sel);return}
+    if(!b)return;const d=b.dataset;
+    if(d.tab!=null){S.tab=+d.tab;S.sel=null;draw();scrollTo(0,0)}
+    else if(d.place!=null){S.at=+d.place;S.sel=null;save();dlg().close();S.err=false;draw();refresh()}
+    else if(d.found!=null)add(found[+d.found]);
+    else if(d.rm!=null){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap to remove'}else{const i=+d.rm,cur=here();S.places=S.places.filter((_,k)=>k!=i);S.at=Math.max(0,S.places.indexOf(cur));save();dlg().innerHTML=sheet();draw();refresh()}}
+    else if(d.do=='settings'){dlg().innerHTML=sheet();dlg().showModal()}
+    else if(d.do=='close')dlg().close();
+    else if(d.do=='share')share();
+    else if(d.do=='refresh'){if(SNAP)toast('Live refresh works once the app has its own address');else refresh()}
+  });
+  if('serviceWorker' in navigator&&!SNAP&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+if(typeof document!='undefined'&&document.getElementById('app'))boot();

@@ -1,0 +1,16 @@
+// ---- weather.gov: turn a grid forecast into one record per hour, in the place's own time ----
+const span=v=>{const [s,d]=v.split('/'),m=d.match(/P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/);return [Date.parse(s),((+m[1]||0)*24+(+m[2]||0)+(+m[3]||0)/60)*36e5]};
+const CARD=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+function zoned(tz){const f=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+  return ms=>{const p={};f.formatToParts(ms).forEach(x=>p[x.type]=x.value);return {d:`${p.year}-${p.month}-${p.day}`,h:+p.hour%24,m:+p.minute}}}
+function hoursFrom(grid,tz){
+  const P=grid.properties,z=zoned(tz),map=new Map();
+  const put=(key,name,fn)=>{for(const x of (P[key]&&P[key].values)||[]){if(x.value==null)continue;const [s,n]=span(x.validTime),v=fn(x.value,P[key].uom||'');if(v==null)continue;
+    for(let t=Math.ceil(s/36e5)*36e5;t<s+n;t+=36e5){if(!map.has(t))map.set(t,{ms:t});map.get(t)[name]=v}}};
+  const deg=(v,u)=>Math.round(/degF/.test(u)?v:v*1.8+32),mph=(v,u)=>Math.round(/km_h/.test(u)?v/1.609344:/m_s/.test(u)?v*2.23694:v);
+  put('temperature','t',deg);put('dewpoint','dew',deg);put('apparentTemperature','feels',deg);
+  put('skyCover','sky',v=>v);put('probabilityOfPrecipitation','pop',v=>Math.round(v));
+  put('windSpeed','wind',mph);put('windGust','gust',mph);put('windDirection','dir',v=>CARD[Math.round(v/22.5)%16]);
+  put('weather','kind',a=>{const w=a.map(x=>x.weather||'').join(' ');return /thunder/.test(w)?'storms':/freezing_rain|freezing_drizzle/.test(w)?'freezing rain':/sleet|ice_pellets/.test(w)?'sleet':/snow/.test(w)&&/rain|drizzle/.test(w)?'rain or snow':/snow/.test(w)?'snow':/rain|drizzle/.test(w)?'rain':null});
+  return [...map.values()].filter(x=>x.t!=null).sort((a,b)=>a.ms-b.ms).map(x=>{const q=z(x.ms);return {ms:x.ms,d:q.d,h:q.h,t:x.t,dew:x.dew??null,feels:x.feels??null,sky:x.sky??0,pop:x.pop??0,wind:x.wind??0,gust:x.gust??0,dir:x.dir||'N',kind:x.kind||null}});
+}
