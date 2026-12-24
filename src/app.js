@@ -2,9 +2,9 @@
 const SNAP=window.SNAP||null,KEY='bh-weather-v1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
-const saved=store.get(),S={places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false};
+const saved=store.get(),S={places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false,xl:saved.xl!==false};
 if(S.at>=S.places.length)S.at=0;
-const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full});
+const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl});
 const nowMs=()=>SNAP?SNAP.now:Date.now();
 const get=async u=>{for(let i=0;;i++){const c=new AbortController(),t=setTimeout(()=>c.abort(),15e3);try{const r=await fetch(u,{signal:c.signal});if(r.ok)return await r.json();if(r.status==404)throw Object.assign(new Error('not found'),{stop:1});throw new Error(r.status)}catch(e){if(e.stop||i>=2)throw e;await new Promise(z=>setTimeout(z,700*(i+1)))}finally{clearTimeout(t)}}};
 async function load(p){
@@ -17,22 +17,25 @@ async function load(p){
 }
 async function refresh(){
   if(S.busy||SNAP||!here())return;S.busy=true;const p=here();draw();
-  try{S.data[id(p)]=await load(p);S.err=false;if(!p.name)p.name=S.data[id(p)].city;const ids=S.places.map(id);for(const k in S.data)if(!ids.includes(k))delete S.data[k];save()}catch(e){S.err=true;console.warn("forecast:",e&&e.message)}
+  if(p.me)await follow(p);
+  try{S.data[id(p)]=await load(p);S.err=false;if(!p.name)p.name=S.data[id(p)].city;const ids=S.places.map(id);for(const k in S.data)if(!ids.includes(k))delete S.data[k];save()}catch(e){S.err=e&&e.stop?'far':true;console.warn("forecast:",e&&e.message)}
   S.busy=false;draw();if(p!==here())refresh();
 }
 const at='viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
 const I={re:`<svg ${at}><path d="M20 11a8 8 0 0 0-14.6-3.6L4 9M4 4v5h5M4 13a8 8 0 0 0 14.6 3.6L20 15M20 20v-5h-5"/></svg>`,sh:`<svg ${at}><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>`,se:`<svg ${at}><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>`,x:`<svg ${at}><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+ pin:`<svg ${at} class="pin"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>`,
  tabs:[`<svg ${at}><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v4.5M21 12h-4.5M12 21v-4.5M3 12h4.5"/></svg>`,`<svg ${at}><path d="M5 20v-8M12 20V5M19 20v-11"/></svg>`,`<svg ${at}><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14M15 5v14"/></svg>`]};
 let M=null;
 const stamp=ms=>{const q=zoned(M?M.src.tz:Intl.DateTimeFormat().resolvedOptions().timeZone)(ms),t=clock(q.h+q.m/60);return q.d==(M?M.nd:q.d)?t:`${day(q.d)}, ${t}`};
 const FORM='<form class="add"><input name="q" placeholder="Zip code or town" aria-label="Zip code or town" autocomplete="off"><button>Add</button></form>';
+const LOC=`<button class="wide" data-do="locate">${I.pin}Use my location</button>`;
 function view(){
-  if(!here())return `<main class="load hi"><h1>Weather</h1><p>Type your zip code to start. This device will remember it.</p>${FORM}<div class="msg" role="status"></div></main>`;
-  const p=here(),src=S.data[id(p)];M=src?model(src,nowMs()):null;
+  if(!here())return `<main class="load hi"><h1>Weather</h1><p>Type your zip code to start. This device will remember it.</p>${FORM}${LOC}<div class="msg" role="status"></div></main>`;
+  const p=here(),src=S.data[id(p)];M=src?model(src,nowMs(),S.xl):null;
   if(M&&S.sel!=null){const i=M.n24.findIndex(x=>x.ms==S.selMs);S.sel=i<0?null:i} // a tapped hour stays the same hour as time moves on
   const old=src&&nowMs()-src.at>3*36e5;
-  const head=`<header><button class="pl" data-do="settings" aria-label="Change place"><b>${esc(p.name||p.zip||'Your place')}</b><span>${esc(p.zip?p.zip+', ':'')}${S.busy?'updating…':src?'updated '+stamp(src.at):'not loaded yet'}</span></button><button class="ib${S.busy?' spin':''}" data-do="refresh" aria-label="Refresh">${I.re}<span class="lb">Refresh</span></button><button class="ib" data-do="share" aria-label="Share a picture">${I.sh}<span class="lb">Share</span></button><button class="ib" data-do="settings" aria-label="Settings">${I.se}<span class="lb">Settings</span></button></header>`;
-  if(!M)return head+`<main class="load">${S.busy?'Getting the forecast from weather.gov…':`<div>${S.err?'weather.gov didn’t answer. Check your connection, then try again.':'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`;
+  const head=`<header><button class="pl" data-do="settings" aria-label="Change place"><b>${p.me?I.pin:''}${esc(p.name||p.zip||'Your location')}</b><span>${S.xl?'Excel temps, ':esc(p.zip?p.zip+', ':'')}${S.busy?'updating…':src?'updated '+stamp(src.at):'not loaded yet'}</span></button><button class="ib${S.busy?' spin':''}" data-do="refresh" aria-label="Refresh">${I.re}<span class="lb">Refresh</span></button><button class="ib" data-do="share" aria-label="Share a picture">${I.sh}<span class="lb">Share</span></button><button class="ib" data-do="settings" aria-label="Settings">${I.se}<span class="lb">Settings</span></button></header>`;
+  if(!M)return head+`<main class="load">${S.busy?'Getting the forecast from weather.gov…':`<div>${S.err=='far'?'weather.gov has no forecast for this spot. It covers the United States only.':S.err?'weather.gov didn’t answer. Check your connection, then try again.':'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`;
   const warn=SNAP?`<div class="warn">${esc(SNAP.note)}</div>`:S.err?`<div class="warn">weather.gov isn’t answering right now. This is the forecast from ${stamp(src.at)}. Tap refresh to try again.</div>`:old&&!S.busy?`<div class="warn">This forecast is from ${stamp(src.at)}. Tap refresh for a new one.</div>`:'';
   const say=`<div class="say">${M.line}</div>`,W=`<div id="wh">${wheel(M,S.sel)}</div>`;
   const L=shape(),nav=`<nav aria-label="Views">${['24 hours','5 days','7 days'].map((x,i)=>`<button data-tab="${i}" class="${i==S.tab?'on':''}"${i==S.tab?' aria-current="page"':''}>${I.tabs[i]}${x}</button>`).join('')}</nav>`;
@@ -56,8 +59,9 @@ function draw(){
 }
 function sheet(msg=''){
   return `<div class="sheet"><h2>Settings<button class="ib" data-do="close" aria-label="Close settings">${I.x}</button></h2>
-  <div class="fold"><h3>Places</h3>${S.places.map((p,i)=>`<div class="pl2${i==S.at?' on':''}"><button data-place="${i}"><b>${esc(p.name||p.zip)}</b><span>${esc(p.zip||'')}</span></button>${S.places.length>1?`<button class="rm" data-rm="${i}" aria-label="Remove ${esc(p.name||p.zip)}">Remove</button>`:''}</div>`).join('')}
-  ${FORM}<div class="msg" role="status">${msg}</div></div>
+  <div class="fold"><h3>Places</h3>${S.places.map((p,i)=>`<div class="pl2${i==S.at?' on':''}"><button data-place="${i}"><b>${p.me?I.pin:''}${esc(p.name||p.zip||'Your location')}</b><span>${p.me?'My location':esc(p.zip||'')}</span></button>${S.places.length>1?`<button class="rm" data-rm="${i}" aria-label="Remove ${esc(p.name||p.zip||'your location')}">Remove</button>`:''}</div>`).join('')}
+  ${FORM}${LOC}<div class="msg" role="status">${msg}</div></div>
+  <div class="fold"><h3>Excel temperatures<span>${S.xl?'On':'Off'}</span></h3><p>${S.xl?'Each hour goes up 5%. Then add 3° under a mostly clear sky and 4° in humid air (over 70%), and take off 3° in wind over 7 mph. “Feels like” stays weather.gov’s.':'You’re seeing weather.gov’s own temperatures.'}</p><button class="wide" data-do="xl">${S.xl?'Use weather.gov’s temperatures':'Use my Excel adjustment'}</button></div>
   <div class="fold"><h3>Your temperature words</h3><p>Same words and colors as the Excel app</p><div class="bands">${TEMP.map((b,i)=>`<span style="background:${b[2]};color:${inkOn(b[2])}"><b>${b[1]}</b>${i?Math.ceil(b[0])+'°+':'10° or less'}</span>`).join('')}</div></div>
   ${fullRow()}
   <div class="fold"><h3>Light or dark<span>Follows your device</span></h3></div>
@@ -80,6 +84,16 @@ async function find(q){
 }
 const ST=Object.fromEntries('AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,CA California,CO Colorado,CT Connecticut,DE Delaware,DC District of Columbia,FL Florida,GA Georgia,HI Hawaii,ID Idaho,IL Illinois,IN Indiana,IA Iowa,KS Kansas,KY Kentucky,LA Louisiana,ME Maine,MD Maryland,MA Massachusetts,MI Michigan,MN Minnesota,MS Mississippi,MO Missouri,MT Montana,NE Nebraska,NV Nevada,NH New Hampshire,NJ New Jersey,NM New Mexico,NY New York,NC North Carolina,ND North Dakota,OH Ohio,OK Oklahoma,OR Oregon,PA Pennsylvania,RI Rhode Island,SC South Carolina,SD South Dakota,TN Tennessee,TX Texas,UT Utah,VT Vermont,VA Virginia,WA Washington,WV West Virginia,WI Wisconsin,WY Wyoming'.split(',').map(x=>[x.slice(0,2),x.slice(3)]));
 function add(p){const i=S.places.findIndex(x=>id(x)==id(p));if(i>=0)S.at=i;else{S.places=S.places.concat({zip:p.zip,name:p.name,lat:p.lat,lon:p.lon});S.at=S.places.length-1}S.sel=null;save();dlg().close();refresh()}
+// ---- my location: asked for only when tapped. Rounded to about half a mile, kept on this device, and sent only to weather.gov ----
+const where=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(g=>ok({lat:+g.coords.latitude.toFixed(2),lon:+g.coords.longitude.toFixed(2)}),no,{timeout:15e3,maximumAge:6e5}):no({code:2}));
+async function follow(p){ // on later visits it moves with you, but only if the browser won't have to ask again
+  try{if((await navigator.permissions.query({name:'geolocation'})).state!='granted')return;const q=await where();if(q.lat!=p.lat||q.lon!=p.lon)Object.assign(p,q,{name:''})}catch{}
+}
+async function locate(m){
+  if(SNAP){m.textContent='Your location works once the app has its own address.';return}m.textContent='Finding you…';
+  try{const q={me:1,zip:'',name:'',...await where()},i=S.places.findIndex(x=>x.me);if(i>=0)S.places[i]=q;else S.places=S.places.concat(q);S.at=S.places.indexOf(q);S.sel=null;S.err=false;save();dlg().close();S.busy?draw():refresh()}
+  catch(e){m.textContent=e&&e.code==1?'Your browser is blocking location for this page. Allow it in the browser’s site settings, or type a zip code.':'Your location didn’t come through. Try again, or type a zip code.'}
+}
 const rim=()=>{shown='';S.selMs=S.sel==null?0:M.n24[S.sel].ms;document.getElementById('wh').innerHTML=wheel(M,S.sel)};
 const dlg=()=>document.getElementById('set');
 const toast=t=>{document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),4000)};
@@ -89,7 +103,7 @@ function card(){
   const words=M.line.split(' ');let lines=[''];words.forEach(w=>{if((lines[lines.length-1]+' '+w).length>44)lines.push(w);else lines[lines.length-1]=(lines[lines.length-1]+' '+w).trim()});
   const D=M.days.slice(0,5).filter(Boolean),hi=max(D.map(x=>x.hi)),lo=min(D.map(x=>x.lo)),y0=1130+lines.length*40;
   const cols=D.map((x,i)=>{const c=band(x.hi),h=90+(x.hi-lo)/Math.max(hi-lo,1)*70,X=40+i*146,k=inkOn(c[2]);return T(X+67,y0-178,24,i?day(x.d):'Today',`${b} ${mid} fill="${v('ink')}"`)+`<rect x="${X}" y="${y0-h}" width="134" height="${h}" rx="8" fill="${c[2]}"/>`+T(X+67,y0-h+46,44,x.hi+'°',`${b} ${mid} fill="${k}"`)+T(X+67,y0-14,26,x.lo+'°',`${mid} fill="${k}"`)+T(X+67,y0+34,22,(x.popD==null?x.popN:Math.max(x.popD,x.popN||0))+'% rain/snow',`${mid} ${g}`)}).join('');
-  const H=y0+60;return {w:800,h:H,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${H}" viewBox="0 0 800 ${H}" class="${document.documentElement.className}" font-family="Carlito,Calibri,sans-serif"><style>${css}</style><rect width="800" height="${H}" fill="${v('bg')}"/>${T(40,66,42,esc(here().name),`${b} fill="${v('ink')}"`)}${T(40,100,24,`${day(M.nd)}, ${clock(M.nh)}. Forecast from weather.gov`,g)}${lines.map((l,i)=>T(40,150+i*40,34,l,`${b} fill="${v('ink')}"`)).join('')}${wheel(M,null).replace('<svg class="wheel"',`<svg class="wheel" x="40" y="${130+lines.length*40}" width="720" height="720" style="width:720px;height:720px;max-width:none"`)}${cols}</svg>`};
+  const H=y0+60;return {w:800,h:H,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${H}" viewBox="0 0 800 ${H}" class="${document.documentElement.className}" font-family="Carlito,Calibri,sans-serif"><style>${css}</style><rect width="800" height="${H}" fill="${v('bg')}"/>${T(40,66,42,esc(here().name),`${b} fill="${v('ink')}"`)}${T(40,100,24,`${day(M.nd)}, ${clock(M.nh)}. Forecast from weather.gov${M.xl?', Excel temps':''}`,g)}${lines.map((l,i)=>T(40,150+i*40,34,l,`${b} fill="${v('ink')}"`)).join('')}${wheel(M,null).replace('<svg class="wheel"',`<svg class="wheel" x="40" y="${130+lines.length*40}" width="720" height="720" style="width:720px;height:720px;max-width:none"`)}${cols}</svg>`};
 }
 async function share(){
   if(!M)return;if(SNAP){toast('Sharing works once the app has its own address');return}
@@ -135,6 +149,8 @@ function boot(){
     else if(d.do=='settings'){dlg().innerHTML=sheet();dlg().showModal()}
     else if(d.do=='close')dlg().close();
     else if(d.do=='full'){S.full=!isFull();save();dlg().close();goFull(S.full,true)}
+    else if(d.do=='locate')locate(b.parentElement.querySelector('.msg'));
+    else if(d.do=='xl'){S.xl=!S.xl;save();dlg().close();draw()}
     else if(d.do=='share')share();
     else if(d.do=='refresh'){if(SNAP)toast('Live refresh works once the app has its own address');else refresh()}
   });
