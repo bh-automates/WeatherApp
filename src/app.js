@@ -2,9 +2,9 @@
 const SNAP=window.SNAP||null,KEY='bh-weather-v1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
-const saved=store.get(),S={places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{}};
+const saved=store.get(),S={places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false};
 if(S.at>=S.places.length)S.at=0;
-const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data});
+const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full});
 const nowMs=()=>SNAP?SNAP.now:Date.now();
 const get=async u=>{for(let i=0;;i++){const c=new AbortController(),t=setTimeout(()=>c.abort(),15e3);try{const r=await fetch(u,{signal:c.signal});if(r.ok)return await r.json();if(r.status==404)throw Object.assign(new Error('not found'),{stop:1});throw new Error(r.status)}catch(e){if(e.stop||i>=2)throw e;await new Promise(z=>setTimeout(z,700*(i+1)))}finally{clearTimeout(t)}}};
 async function load(p){
@@ -29,24 +29,49 @@ const FORM='<form class="add"><input name="q" placeholder="Zip code or town" ari
 function view(){
   if(!here())return `<main class="load hi"><h1>Weather</h1><p>Type your zip code to start. This device will remember it.</p>${FORM}<div class="msg" role="status"></div></main>`;
   const p=here(),src=S.data[id(p)];M=src?model(src,nowMs()):null;
+  if(M&&S.sel!=null){const i=M.n24.findIndex(x=>x.ms==S.selMs);S.sel=i<0?null:i} // a tapped hour stays the same hour as time moves on
   const old=src&&nowMs()-src.at>3*36e5;
-  const head=`<header><button class="pl" data-do="settings" aria-label="Change place"><b>${esc(p.name||p.zip||'Your place')}</b><span>${esc(p.zip?p.zip+', ':'')}${S.busy?'updating…':src?'updated '+stamp(src.at):'not loaded yet'}</span></button><button class="ib${S.busy?' spin':''}" data-do="refresh" aria-label="Refresh">${I.re}</button><button class="ib" data-do="share" aria-label="Share a picture">${I.sh}</button><button class="ib" data-do="settings" aria-label="Settings">${I.se}</button></header>`;
+  const head=`<header><button class="pl" data-do="settings" aria-label="Change place"><b>${esc(p.name||p.zip||'Your place')}</b><span>${esc(p.zip?p.zip+', ':'')}${S.busy?'updating…':src?'updated '+stamp(src.at):'not loaded yet'}</span></button><button class="ib${S.busy?' spin':''}" data-do="refresh" aria-label="Refresh">${I.re}<span class="lb">Refresh</span></button><button class="ib" data-do="share" aria-label="Share a picture">${I.sh}<span class="lb">Share</span></button><button class="ib" data-do="settings" aria-label="Settings">${I.se}<span class="lb">Settings</span></button></header>`;
   if(!M)return head+`<main class="load">${S.busy?'Getting the forecast from weather.gov…':`<div>${S.err?'weather.gov didn’t answer. Check your connection, then try again.':'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`;
   const warn=SNAP?`<div class="warn">${esc(SNAP.note)}</div>`:S.err?`<div class="warn">weather.gov isn’t answering right now. This is the forecast from ${stamp(src.at)}. Tap refresh to try again.</div>`:old&&!S.busy?`<div class="warn">This forecast is from ${stamp(src.at)}. Tap refresh for a new one.</div>`:'';
   const say=`<div class="say">${M.line}</div>`,W=`<div id="wh">${wheel(M,S.sel)}</div>`;
-  if(innerWidth>=1100)return head+warn+say+`<main class="d3"><div>${five(M)}${curves(M)}</div>${seven(M)}<div><section><h2>Next 24 hours</h2>${W}${key()}</section>${today(M)}</div></main>`;
-  if(innerHeight<520&&innerWidth>=640)return `<main class="two"><div class="L">${W}</div><div class="Rr">${head+warn+say}${today(M)}${five(M)}${seven(M)}${curves(M)}</div></main>`;
-  return head+warn+[()=>say+`<main>${W}${key()}${today(M)}</main>`,()=>`<main>${five(M)}${curves(M)}</main>`,()=>`<main>${seven(M)}</main>`][S.tab]()+`<nav aria-label="Views">${['24 hours','5 days','7 days'].map((x,i)=>`<button data-tab="${i}" class="${i==S.tab?'on':''}"${i==S.tab?' aria-current="page"':''}>${I.tabs[i]}${x}</button>`).join('')}</nav>`;
+  const L=shape(),nav=`<nav aria-label="Views">${['24 hours','5 days','7 days'].map((x,i)=>`<button data-tab="${i}" class="${i==S.tab?'on':''}"${i==S.tab?' aria-current="page"':''}>${I.tabs[i]}${x}</button>`).join('')}</nav>`;
+  if(L=='desk')return head+warn+say+`<main class="d3"><div>${five(M)}${curves(M,500)}</div>${seven(M)}<div><section><h2>Next 24 hours</h2>${W}${key()}</section>${today(M)}</div></main>`;
+  if(L=='side')return nav+[()=>`<main class="v0">${W}<div class="col">${head+warn+say+today(M)}</div></main>`,()=>`<main class="v1">${head+warn}<div class="two">${five(M)}${curves(M,380,50)}</div></main>`,()=>`<main class="v2">${head+warn+seven(M)}</main>`][S.tab]();
+  return head+warn+[()=>say+`<main>${W}${key()}${today(M)}</main>`,()=>`<main>${five(M)}${curves(M)}</main>`,()=>`<main>${seven(M)}</main>`][S.tab]()+nav;
+}
+// ---- one of three arrangements, sized to fill the screen: upright phone, sideways (phone, tablet, small window) and wide computer ----
+const shape=()=>innerWidth>=1250&&innerHeight>=560?'desk':innerWidth>=560&&innerWidth>innerHeight*1.2?'side':'phone';
+function fit(){
+  const w=innerWidth,h=innerHeight,L=shape(),lim=(x,a,b)=>Math.max(a,Math.min(b,x)),z=L=='desk'?lim(Math.min(w/1440,Math.max(h/862,.85)),.8,2):L=='side'?lim(Math.min(w/844,h/384),.75,1.6):1,R=document.documentElement,H=h/z,W=w/z;
+  if(!R.style||!R.style.setProperty)return;
+  for(const k of ['phone','side','desk'])R.classList.toggle(k,k==L);
+  R.style.setProperty('--z',z.toFixed(3));R.style.setProperty('--H',H.toFixed(1)+'px');R.style.setProperty('--wh',Math.min(H-16,W*.455).toFixed(1)+'px');
 }
 let shown='';
-function draw(){const html=view();if(html===shown)return;shown=html;const el=document.getElementById('app'),r=document.querySelector('.Rr'),y=r?r.scrollTop:0;el.innerHTML=html;const n=document.querySelector('.Rr');if(n)n.scrollTop=y}
+function draw(){
+  fit();const html=view();if(html===shown)return;shown=html;
+  const el=document.getElementById('app'),f=document.activeElement,on=f&&el.contains&&el.contains(f)&&f.closest&&f.closest('[data-do],[data-tab],.wheel'),k=on&&(on.dataset.do?`.${on.className.split(' ')[0]}[data-do="${on.dataset.do}"]`:on.dataset.tab?`[data-tab="${on.dataset.tab}"]`:'.wheel');
+  el.innerHTML=html;if(k){const n=document.querySelector(k);if(n)n.focus({preventScroll:true})}
+}
 function sheet(msg=''){
   return `<div class="sheet"><h2>Settings<button class="ib" data-do="close" aria-label="Close settings">${I.x}</button></h2>
   <div class="fold"><h3>Places</h3>${S.places.map((p,i)=>`<div class="pl2${i==S.at?' on':''}"><button data-place="${i}"><b>${esc(p.name||p.zip)}</b><span>${esc(p.zip||'')}</span></button>${S.places.length>1?`<button class="rm" data-rm="${i}" aria-label="Remove ${esc(p.name||p.zip)}">Remove</button>`:''}</div>`).join('')}
   ${FORM}<div class="msg" role="status">${msg}</div></div>
   <div class="fold"><h3>Your temperature words</h3><p>Same words and colors as the Excel app</p><div class="bands">${TEMP.map((b,i)=>`<span style="background:${b[2]};color:${inkOn(b[2])}"><b>${b[1]}</b>${i?Math.ceil(b[0])+'°+':'10° or less'}</span>`).join('')}</div></div>
+  ${fullRow()}
   <div class="fold"><h3>Light or dark<span>Follows your device</span></h3></div>
   <div class="fold"><p>Forecast from weather.gov, the National Weather Service. This device remembers your places.</p></div></div>`}
+// ---- full screen: browsers only allow it from a tap, so the first tap after opening does it. iPhones allow it only from the home screen ----
+const canFull=()=>!!document.fullscreenEnabled,isFull=()=>!!document.fullscreenElement,home=()=>navigator.standalone===true||matchMedia('(display-mode: fullscreen)').matches&&!isFull();
+let armed=!SNAP&&S.full&&canFull()&&!home();
+function goFull(on){armed=false;try{const p=on?document.documentElement.requestFullscreen({navigationUI:'hide'}):document.exitFullscreen();if(p&&p.catch)p.catch(()=>{})}catch{}}
+function fullRow(){
+  if(SNAP)return '';const row=(sum,more)=>`<div class="fold"><h3>Full screen<span>${sum}</span></h3>${more}</div>`;
+  if(home())return row('On','<p>You opened it from your home screen, so it already fills the screen.</p>');
+  if(canFull())return row(S.full?'On, from your first tap':'Off when the app opens',`<button class="wide" data-do="full">${isFull()?'Leave full screen':'Go full screen'}</button>`);
+  return row('From your home screen','<p>In Safari, tap Share, then Add to Home Screen. Opened from that icon, it has no browser bars.</p>');
+}
 let found=[];
 async function find(q){
   if(/^\d{5}$/.test(q)){const r=await get('https://api.zippopotam.us/us/'+q),x=r.places[0];return [{zip:q,name:'',lat:+x.latitude,lon:+x.longitude,alt:`${x['place name']}, ${x['state abbreviation']}`}]}
@@ -55,7 +80,7 @@ async function find(q){
 }
 const ST=Object.fromEntries('AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,CA California,CO Colorado,CT Connecticut,DE Delaware,DC District of Columbia,FL Florida,GA Georgia,HI Hawaii,ID Idaho,IL Illinois,IN Indiana,IA Iowa,KS Kansas,KY Kentucky,LA Louisiana,ME Maine,MD Maryland,MA Massachusetts,MI Michigan,MN Minnesota,MS Mississippi,MO Missouri,MT Montana,NE Nebraska,NV Nevada,NH New Hampshire,NJ New Jersey,NM New Mexico,NY New York,NC North Carolina,ND North Dakota,OH Ohio,OK Oklahoma,OR Oregon,PA Pennsylvania,RI Rhode Island,SC South Carolina,SD South Dakota,TN Tennessee,TX Texas,UT Utah,VT Vermont,VA Virginia,WA Washington,WV West Virginia,WI Wisconsin,WY Wyoming'.split(',').map(x=>[x.slice(0,2),x.slice(3)]));
 function add(p){const i=S.places.findIndex(x=>id(x)==id(p));if(i>=0)S.at=i;else{S.places=S.places.concat({zip:p.zip,name:p.name,lat:p.lat,lon:p.lon});S.at=S.places.length-1}S.sel=null;save();dlg().close();refresh()}
-const rim=()=>{shown='';document.getElementById('wh').innerHTML=wheel(M,S.sel)};
+const rim=()=>{shown='';S.selMs=S.sel==null?0:M.n24[S.sel].ms;document.getElementById('wh').innerHTML=wheel(M,S.sel)};
 const dlg=()=>document.getElementById('set');
 const toast=t=>{document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),4000)};
 // ---- share: one picture with the sentence, the wheel and the 5 days ----
@@ -79,13 +104,15 @@ function boot(){
   if(SNAP){const DEMO=SNAP.place;S.places=[DEMO];S.at=0;S.data={[id(DEMO)]:Object.assign({at:SNAP.now,lat:DEMO.lat,lon:DEMO.lon},SNAP.src)}}
   const mq=matchMedia('(prefers-color-scheme:dark)'),th=()=>{const t=document.documentElement.dataset.theme;document.documentElement.classList.toggle('dark',t?t=='dark':mq.matches)};th();mq.addEventListener('change',th);new MutationObserver(th).observe(document.documentElement,{attributeFilter:['data-theme']});
   draw();refresh();
-  let sz=innerWidth+'x'+innerHeight;addEventListener('resize',()=>{const n=innerWidth+'x'+innerHeight;if(n!=sz){const w=sz.split('x')[0];sz=n;if(here()&&(+w!=innerWidth||innerWidth>=640))draw()}});
+  addEventListener('resize',draw);
   const tick=()=>{if(!here())return;const d=S.data[id(here())];if(!d||nowMs()-d.at>20*6e4)refresh();else draw()};
   setInterval(()=>{if(!document.hidden&&!dlg().open)tick()},6e4);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});addEventListener('online',()=>refresh());
   document.addEventListener('keydown',e=>{if(!e.target.closest||!e.target.closest('.wheel'))return;const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(d){e.preventDefault();S.sel=S.sel==null?(d>0?0:23):(S.sel+d+M.n24.length)%M.n24.length}else if(e.key=='Escape')S.sel=null;else return;rim();document.querySelector('.wheel').focus()});
   document.addEventListener('submit',async e=>{e.preventDefault();const q=e.target.elements.q.value.trim(),m=e.target.parentElement.querySelector('.msg');if(!q)return;if(SNAP){m.textContent='Adding a place works once the app has its own address.';return}m.textContent='Looking…';
     try{found=await find(q);if(!found.length)m.textContent='No match. Try a 5-digit zip code.';else if(found.length==1)add(found[0]);else m.innerHTML='Which one?'+found.map((p,i)=>`<div class="pl2"><button data-found="${i}"><b>${esc(p.name)}</b><span>${esc(p.county)}</span></button></div>`).join('')}catch(x){m.textContent=x.stop?'No match for that zip code.':'The lookup didn’t answer. Try again in a moment.'}});
+  document.addEventListener('click',e=>{if(armed&&here()&&!dlg().open&&!e.target.closest('input,[data-do=share],[data-do=settings]'))goFull(true)},true);
+  dlg().addEventListener('close',()=>{const b=document.querySelector('.ib[data-do=settings]');if(b)b.focus({preventScroll:true})});
   document.addEventListener('click',e=>{
     if(e.target===dlg()){dlg().close();return}
     const b=e.target.closest('button'),g=e.target.closest('.hr');
@@ -97,6 +124,7 @@ function boot(){
     else if(d.rm!=null){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap to remove'}else{const i=+d.rm,cur=here();S.places=S.places.filter((_,k)=>k!=i);S.at=Math.max(0,S.places.indexOf(cur));save();dlg().innerHTML=sheet();draw();refresh()}}
     else if(d.do=='settings'){dlg().innerHTML=sheet();dlg().showModal()}
     else if(d.do=='close')dlg().close();
+    else if(d.do=='full'){S.full=!isFull();save();dlg().close();goFull(S.full)}
     else if(d.do=='share')share();
     else if(d.do=='refresh'){if(SNAP)toast('Live refresh works once the app has its own address');else refresh()}
   });

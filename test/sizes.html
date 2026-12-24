@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Weather: every screen size</title>
+<style>body{margin:12px;font:15px sans-serif;background:#888;color:#fff}figure{display:inline-block;margin:0 12px 12px 0;vertical-align:top}iframe{border:0;display:block;background:#fff}img{display:block;width:400px}</style>
+<body><script>
+// Opens the app at each screen size to check a change. sizes.html?show=side,desk&dark&tab=1&click=.hr[data-i="3"]&set&share
+const q=new URLSearchParams(location.search),all={phone:[390,844],small:[360,640],side:[844,390],sidebar:[844,330],se:[667,375],old:[568,320],big:[932,430],tablet:[1024,768],ipad:[1180,820],laptop:[1366,768],win:[1536,864],desk:[1440,900],hd:[1920,1080]};
+for(const k of (q.get('show')||'phone,side').split(',')){const [w,h]=all[k],f=document.createElement('figure');f.innerHTML=`${k} ${w} by ${h}<iframe width="${w}" height="${h}" src="../"></iframe>`;document.body.append(f);
+ const i=f.querySelector('iframe');i.onload=()=>setTimeout(()=>{const d=i.contentDocument,W=i.contentWindow;if(q.has('dark'))d.documentElement.dataset.theme='dark';
+  const c=s=>{const e=d.querySelector(s);if(e)e.dispatchEvent(new W.MouseEvent('click',{bubbles:true}))};if(q.get('tab'))c(`[data-tab="${q.get('tab')}"]`);if(q.get('click'))c(q.get('click'));if(q.has('set'))c('.ib[data-do=settings]');
+  if(q.has('share')){const m=new Image();m.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(W.eval('card().svg'));f.append(m)}
+  const a=d.scrollingElement,z=d.querySelector('.side main,.col');f.append(`fits: ${a.scrollWidth<=a.clientWidth?'width yes':'WIDTH NO '+a.scrollWidth}, ${a.scrollHeight<=a.clientHeight?'height yes':'scrolls '+a.scrollHeight}${[...d.querySelectorAll('.side main,.side .col')].map(e=>`, ${e.className} ${e.scrollHeight}/${e.clientHeight} ${e.scrollWidth}/${e.clientWidth}`)}`)},2500)}
+</script></body></html>

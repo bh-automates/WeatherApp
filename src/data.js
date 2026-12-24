@@ -12,5 +12,5 @@ function hoursFrom(grid,tz){
   put('skyCover','sky',v=>v);put('probabilityOfPrecipitation','pop',v=>Math.round(v));
   put('windSpeed','wind',mph);put('windGust','gust',mph);put('windDirection','dir',v=>CARD[Math.round(v/22.5)%16]);
   put('weather','kind',a=>{const w=a.map(x=>x.weather||'').join(' ');return /thunder/.test(w)?'storms':/freezing_rain|freezing_drizzle/.test(w)?'freezing rain':/sleet|ice_pellets/.test(w)?'sleet':/snow/.test(w)&&/rain|drizzle/.test(w)?'rain or snow':/snow/.test(w)?'snow':/rain|drizzle/.test(w)?'rain':null});
-  return [...map.values()].filter(x=>x.t!=null).sort((a,b)=>a.ms-b.ms).map(x=>{const q=z(x.ms);return {ms:x.ms,d:q.d,h:q.h,t:x.t,dew:x.dew??null,feels:x.feels??null,sky:x.sky??0,pop:x.pop??0,wind:x.wind??0,gust:x.gust??0,dir:x.dir||'N',kind:x.kind||null}});
+  return [...map.values()].filter(x=>x.t!=null).sort((a,b)=>a.ms-b.ms).map(x=>{const q=z(x.ms);return {ms:x.ms,d:q.d,h:q.h,t:x.t,dew:x.dew??null,feels:x.feels??null,sky:x.sky??null,pop:x.pop??null,wind:x.wind??null,gust:x.gust??null,dir:x.dir||null,kind:x.kind||null}});
 }
