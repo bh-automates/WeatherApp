@@ -43,7 +43,7 @@ function view(){
 // ---- one of three arrangements, sized to fill the screen: upright phone, sideways (phone, tablet, small window) and wide computer ----
 const shape=()=>innerWidth>=1250&&innerHeight>=560?'desk':innerWidth>=560&&innerWidth>innerHeight*1.2?'side':'phone';
 function fit(){
-  const w=innerWidth,h=innerHeight,L=shape(),lim=(x,a,b)=>Math.max(a,Math.min(b,x)),z=L=='desk'?lim(Math.min(w/1440,Math.max(h/862,.85)),.8,2):L=='side'?lim(Math.min(w/844,h/384),.75,1.6):1,R=document.documentElement,H=h/z,W=w/z;
+  const w=innerWidth,h=innerHeight,L=shape(),lim=(x,a,b)=>Math.max(a,Math.min(b,x)),z=L=='desk'?lim(Math.min(w/1440,Math.max(h/898,.85)),.8,2):L=='side'?lim(Math.min(w/844,h/384),.75,1.6):1,R=document.documentElement,H=h/z,W=w/z;
   if(!R.style||!R.style.setProperty)return;
   for(const k of ['phone','side','desk'])R.classList.toggle(k,k==L);
   R.style.setProperty('--z',z.toFixed(3));R.style.setProperty('--H',H.toFixed(1)+'px');R.style.setProperty('--wh',Math.min(H-16,W*.455).toFixed(1)+'px');
