@@ -100,11 +100,21 @@ async function share(){
     else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='weather.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);toast('Picture saved to your downloads')}
   }catch(e){if(e&&e.name=='AbortError')return;toast('That picture didn’t work. Try once more.')}
 }
+// ---- tabs: tap one, or swipe sideways. A swipe has to be quick and mostly level, so scrolling and taps on the wheel stay as they are,
+// and one that starts at the very edge is left to the phone's own back gesture ----
+function go(i,from=0){if(i<0||i>2||i===S.tab)return;S.tab=i;S.sel=null;draw();scrollTo(0,0);const m=document.querySelector('main');if(from&&m&&m.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches)m.animate([{transform:`translateX(${from*48}px)`,opacity:.3},{transform:'none',opacity:1}],{duration:170,easing:'ease-out'})}
+let sw=null;
+function swipes(el){
+  el.addEventListener('touchstart',e=>{const t=e.touches[0],edge=28;sw=e.touches.length==1&&M&&shape()!='desk'&&!(window.visualViewport&&visualViewport.scale>1.05)&&t.clientX>edge&&t.clientX<innerWidth-edge?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
+  el.addEventListener('touchmove',e=>{if(sw&&e.touches.length>1)sw=null},{passive:true});
+  el.addEventListener('touchcancel',()=>{sw=null},{passive:true});
+  el.addEventListener('touchend',e=>{if(!sw)return;const t=e.changedTouches[0],x=t.clientX-sw.x,y=t.clientY-sw.y,ms=Date.now()-sw.at;sw=null;if(Math.abs(x)>50&&Math.abs(x)>2*Math.abs(y)&&ms<800)go(S.tab+(x<0?1:-1),x<0?1:-1)},{passive:true});
+}
 function boot(){
   if(SNAP){const DEMO=SNAP.place;S.places=[DEMO];S.at=0;S.data={[id(DEMO)]:Object.assign({at:SNAP.now,lat:DEMO.lat,lon:DEMO.lon},SNAP.src)}}
   const mq=matchMedia('(prefers-color-scheme:dark)'),th=()=>{const t=document.documentElement.dataset.theme;document.documentElement.classList.toggle('dark',t?t=='dark':mq.matches)};th();mq.addEventListener('change',th);new MutationObserver(th).observe(document.documentElement,{attributeFilter:['data-theme']});
   draw();refresh();
-  addEventListener('resize',draw);
+  addEventListener('resize',draw);swipes(document.getElementById('app'));
   const tick=()=>{if(!here())return;const d=S.data[id(here())];if(!d||nowMs()-d.at>20*6e4)refresh();else draw()};
   setInterval(()=>{if(!document.hidden&&!dlg().open)tick()},6e4);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});addEventListener('online',()=>refresh());
@@ -118,7 +128,7 @@ function boot(){
     const b=e.target.closest('button'),g=e.target.closest('.hr');
     if(g){S.sel=S.sel===+g.dataset.i?null:+g.dataset.i;rim();return}
     if(!b)return;const d=b.dataset;
-    if(d.tab!=null){S.tab=+d.tab;S.sel=null;draw();scrollTo(0,0)}
+    if(d.tab!=null)go(+d.tab);
     else if(d.place!=null){S.at=+d.place;S.sel=null;save();dlg().close();S.err=false;draw();refresh()}
     else if(d.found!=null)add(found[+d.found]);
     else if(d.rm!=null){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap to remove'}else{const i=+d.rm,cur=here();S.places=S.places.filter((_,k)=>k!=i);S.at=Math.max(0,S.places.indexOf(cur));save();dlg().innerHTML=sheet();draw();refresh()}}
