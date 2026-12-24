@@ -65,7 +65,7 @@ function sheet(msg=''){
 // ---- full screen: browsers only allow it from a tap, so the first tap after opening does it. iPhones allow it only from the home screen ----
 const canFull=()=>!!document.fullscreenEnabled,isFull=()=>!!document.fullscreenElement,home=()=>navigator.standalone===true||matchMedia('(display-mode: fullscreen)').matches&&!isFull();
 let armed=!SNAP&&S.full&&canFull()&&!home();
-function goFull(on){armed=false;try{const p=on?document.documentElement.requestFullscreen({navigationUI:'hide'}):document.exitFullscreen();if(p&&p.catch)p.catch(()=>{})}catch{}}
+function goFull(on,say){armed=false;const no=()=>{if(say)toast('This browser didn’t allow full screen')};try{const p=on?document.documentElement.requestFullscreen({navigationUI:'hide'}):document.exitFullscreen();if(p&&p.catch)p.catch(no)}catch{no()}}
 function fullRow(){
   if(SNAP)return '';const row=(sum,more)=>`<div class="fold"><h3>Full screen<span>${sum}</span></h3>${more}</div>`;
   if(home())return row('On','<p>You opened it from your home screen, so it already fills the screen.</p>');
@@ -134,7 +134,7 @@ function boot(){
     else if(d.rm!=null){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap to remove'}else{const i=+d.rm,cur=here();S.places=S.places.filter((_,k)=>k!=i);S.at=Math.max(0,S.places.indexOf(cur));save();dlg().innerHTML=sheet();draw();refresh()}}
     else if(d.do=='settings'){dlg().innerHTML=sheet();dlg().showModal()}
     else if(d.do=='close')dlg().close();
-    else if(d.do=='full'){S.full=!isFull();save();dlg().close();goFull(S.full)}
+    else if(d.do=='full'){S.full=!isFull();save();dlg().close();goFull(S.full,true)}
     else if(d.do=='share')share();
     else if(d.do=='refresh'){if(SNAP)toast('Live refresh works once the app has its own address');else refresh()}
   });
