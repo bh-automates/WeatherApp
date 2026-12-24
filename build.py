@@ -1,7 +1,7 @@
 import subprocess,base64,re,json,sys,os
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 def font(p):
-    subprocess.run(['pyftsubset',p,'--unicodes=U+20-7E,U+A0,U+B0,U+2013,U+2018,U+2019,U+201C,U+201D,U+2026','--flavor=woff2','--layout-features=kern,lnum','--output-file=/tmp/f.woff2'],check=True)
+    subprocess.run(['pyftsubset',p,'--unicodes=U+20-7E,U+A0,U+B0,U+F6,U+2013,U+2018,U+2019,U+201C,U+201D,U+2026','--flavor=woff2','--layout-features=kern,lnum','--output-file=/tmp/f.woff2'],check=True)
     return base64.b64encode(open('/tmp/f.woff2','rb').read()).decode()
 F='/usr/share/fonts/truetype/crosextra/Carlito-'
 face=''.join(f"@font-face{{font-family:Carlito;font-weight:{w};font-display:swap;src:url(data:font/woff2;base64,{font(F+n+'.ttf')})}}" for w,n in((400,'Regular'),(700,'Bold')))
