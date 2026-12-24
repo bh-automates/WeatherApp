@@ -38,7 +38,8 @@ function view(){
   if(innerHeight<520&&innerWidth>=640)return `<main class="two"><div class="L">${W}</div><div class="Rr">${head+warn+say}${today(M)}${five(M)}${seven(M)}${curves(M)}</div></main>`;
   return head+warn+[()=>say+`<main>${W}${key()}${today(M)}</main>`,()=>`<main>${five(M)}${curves(M)}</main>`,()=>`<main>${seven(M)}</main>`][S.tab]()+`<nav aria-label="Views">${['24 hours','5 days','7 days'].map((x,i)=>`<button data-tab="${i}" class="${i==S.tab?'on':''}"${i==S.tab?' aria-current="page"':''}>${I.tabs[i]}${x}</button>`).join('')}</nav>`;
 }
-function draw(){const el=document.getElementById('app'),r=document.querySelector('.Rr'),y=r?r.scrollTop:0;el.innerHTML=view();const n=document.querySelector('.Rr');if(n)n.scrollTop=y}
+let shown='';
+function draw(){const html=view();if(html===shown)return;shown=html;const el=document.getElementById('app'),r=document.querySelector('.Rr'),y=r?r.scrollTop:0;el.innerHTML=html;const n=document.querySelector('.Rr');if(n)n.scrollTop=y}
 function sheet(msg=''){
   return `<div class="sheet"><h2>Settings<button class="ib" data-do="close" aria-label="Close settings">${I.x}</button></h2>
   <div class="fold"><h3>Places</h3>${S.places.map((p,i)=>`<div class="pl2${i==S.at?' on':''}"><button data-place="${i}"><b>${esc(p.name||p.zip)}</b><span>${esc(p.zip||'')}</span></button>${S.places.length>1?`<button class="rm" data-rm="${i}" aria-label="Remove ${esc(p.name||p.zip)}">Remove</button>`:''}</div>`).join('')}
@@ -54,6 +55,7 @@ async function find(q){
 }
 const ST=Object.fromEntries('AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,CA California,CO Colorado,CT Connecticut,DE Delaware,DC District of Columbia,FL Florida,GA Georgia,HI Hawaii,ID Idaho,IL Illinois,IN Indiana,IA Iowa,KS Kansas,KY Kentucky,LA Louisiana,ME Maine,MD Maryland,MA Massachusetts,MI Michigan,MN Minnesota,MS Mississippi,MO Missouri,MT Montana,NE Nebraska,NV Nevada,NH New Hampshire,NJ New Jersey,NM New Mexico,NY New York,NC North Carolina,ND North Dakota,OH Ohio,OK Oklahoma,OR Oregon,PA Pennsylvania,RI Rhode Island,SC South Carolina,SD South Dakota,TN Tennessee,TX Texas,UT Utah,VT Vermont,VA Virginia,WA Washington,WV West Virginia,WI Wisconsin,WY Wyoming'.split(',').map(x=>[x.slice(0,2),x.slice(3)]));
 function add(p){const i=S.places.findIndex(x=>id(x)==id(p));if(i>=0)S.at=i;else{S.places=S.places.concat({zip:p.zip,name:p.name,lat:p.lat,lon:p.lon});S.at=S.places.length-1}S.sel=null;save();dlg().close();refresh()}
+const rim=()=>{shown='';document.getElementById('wh').innerHTML=wheel(M,S.sel)};
 const dlg=()=>document.getElementById('set');
 const toast=t=>{document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),4000)};
 // ---- share: one picture with the sentence, the wheel and the 5 days ----
@@ -81,13 +83,13 @@ function boot(){
   const tick=()=>{if(!here())return;const d=S.data[id(here())];if(!d||nowMs()-d.at>20*6e4)refresh();else draw()};
   setInterval(()=>{if(!document.hidden&&!dlg().open)tick()},6e4);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});addEventListener('online',()=>refresh());
-  document.addEventListener('keydown',e=>{if(!e.target.closest||!e.target.closest('.wheel'))return;const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(d){e.preventDefault();S.sel=S.sel==null?(d>0?0:23):(S.sel+d+M.n24.length)%M.n24.length}else if(e.key=='Escape')S.sel=null;else return;document.getElementById('wh').innerHTML=wheel(M,S.sel);document.querySelector('.wheel').focus()});
+  document.addEventListener('keydown',e=>{if(!e.target.closest||!e.target.closest('.wheel'))return;const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(d){e.preventDefault();S.sel=S.sel==null?(d>0?0:23):(S.sel+d+M.n24.length)%M.n24.length}else if(e.key=='Escape')S.sel=null;else return;rim();document.querySelector('.wheel').focus()});
   document.addEventListener('submit',async e=>{e.preventDefault();const q=e.target.elements.q.value.trim(),m=e.target.parentElement.querySelector('.msg');if(!q)return;if(SNAP){m.textContent='Adding a place works once the app has its own address.';return}m.textContent='Looking…';
     try{found=await find(q);if(!found.length)m.textContent='No match. Try a 5-digit zip code.';else if(found.length==1)add(found[0]);else m.innerHTML='Which one?'+found.map((p,i)=>`<div class="pl2"><button data-found="${i}"><b>${esc(p.name)}</b><span>${esc(p.county)}</span></button></div>`).join('')}catch(x){m.textContent=x.stop?'No match for that zip code.':'The lookup didn’t answer. Try again in a moment.'}});
   document.addEventListener('click',e=>{
     if(e.target===dlg()){dlg().close();return}
     const b=e.target.closest('button'),g=e.target.closest('.hr');
-    if(g){S.sel=S.sel===+g.dataset.i?null:+g.dataset.i;document.getElementById('wh').innerHTML=wheel(M,S.sel);return}
+    if(g){S.sel=S.sel===+g.dataset.i?null:+g.dataset.i;rim();return}
     if(!b)return;const d=b.dataset;
     if(d.tab!=null){S.tab=+d.tab;S.sel=null;draw();scrollTo(0,0)}
     else if(d.place!=null){S.at=+d.place;S.sel=null;save();dlg().close();S.err=false;draw();refresh()}
