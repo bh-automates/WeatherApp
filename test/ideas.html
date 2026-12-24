@@ -32,7 +32,7 @@ function show(){
   6:`<h2>6. Phone sideways</h2><div class="wide0">${frame('side'+dk,390,nav(T5,3)+`<main class="radv">${head()}${rad(330,306)}</main>`)}<br>${frame('side'+dk,390,nav(T5,4)+`<main><div>${head()}</div><div class="skyv">${moon()}${sky(null)}</div></main>`)}</div>`,
   7:`<h2>7. Computer</h2><p>The forecast stays on one screen. Radar and Sky get their own.</p><div class="wide0">${frame('desk'+dk,860,head(dt(1))+`<main class="radv">${rad(860,700)}</main>`)}<br>${frame('desk'+dk,980,head(dt(2))+`<main class="skyv">${moon()}${sky(null)}</main>`)}</div>`};
   document.getElementById('out').innerHTML=(Q.get('part')||'1,2,3,4,5,6,7').split(',').map(k=>parts[k]).join('');
-  paintNow(document);document.querySelectorAll('.scr').forEach((x,i)=>{if(pos[i])x.scrollTop=pos[i]});
+  feed(document);document.querySelectorAll('.scr').forEach((x,i)=>{if(pos[i])x.scrollTop=pos[i]});
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.frame!=null){clearInterval(timer);V.i=+d.frame;swap()}else if(d.play){clearInterval(timer);let n=0;timer=setInterval(()=>{V.i=(V.i+1)%F.length;swap();if(++n>F.length*2)clearInterval(timer)},800)}
