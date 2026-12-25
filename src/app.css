@@ -63,3 +63,4 @@ summary{list-style:none;cursor:pointer;min-height:32px;display:grid;align-items:
 .side .my{position:relative}.side .my #wh{width:100%}
 .big4 .p i small{display:block;font-size:14px;line-height:1.15;white-space:nowrap;margin-top:1px}.big4 .p i small svg{width:11px;height:11px;margin-right:2px;vertical-align:-1px}.big4 .p i .dp{fill:currentColor}.big4 .p i .fk{stroke:currentColor}
 .big4 .m span svg{flex:none}@media(max-width:600px){.side .big4 div.p{padding:7px 8px;grid-template-columns:78px 50px 1fr 64px}.side .big4 .m span{gap:3px;white-space:nowrap}.side .big4 .m{font-size:14px}.side .big4 .p i small{font-size:13px}}
+@media(max-width:385px){.big4 div.p{grid-template-columns:80px 66px 1fr 70px}.big4 .nm{font-size:16px}.big4 .nm small{font-size:12.5px}.big4 .T{font-size:34px}.big4 .m span{gap:4px;white-space:nowrap}}
