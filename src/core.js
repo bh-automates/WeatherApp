@@ -97,9 +97,9 @@ function wheel(M,sel){
   const C=(y,s,t,k='',w=400)=>`<text x="200" y="${y}" font-size="${s}" font-weight="${w}" class="${k}">${t}</text>`,on=sel!=null;
   o+=C(149,14,on?`${day(c.d)}, ${hr(c.h)}`:`${day(M.nd)}, ${clock(M.nh)}`,'mid')+`<text x="204" y="201" font-size="58" font-weight="700" style="fill:${tint(b)}">${c.t}°</text>`+C(222,18,b[1],'',700)+C(241,14,on?(c.feels!=null?`Feels like ${c.feels}°`:c.sky==null?'':`${SKY[skyLvl(c.sky)]} sky`):`High ${M.hiH.t}°, low ${M.loH.t}°`,'mid')+C(258,14,c.wind==null?'Wind –':`${c.dir||''} ${c.wind} mph`,'wtx',700);
   const nd=nextDate(M.nd);
-  return `<svg class="wheel" viewBox="0 0 400 400" role="img" tabindex="0" aria-label="Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
+  return `<svg class="wheel" viewBox="0 0 400 408" role="img" tabindex="0" aria-label="Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
    <text class="cor" x="4" y="14">Sunrise</text><text class="cob" x="4" y="31">${clock(M.sun[0])}</text><text class="cor e" x="396" y="14">Sunset</text><text class="cob e" x="396" y="31">${clock(M.sun[1])}</text>
-   <text class="cor" x="4" y="380">After midnight</text><text class="cob" x="4" y="396">${day(nd)}</text><text class="cor e" x="396" y="380">Before midnight</text><text class="cob e" x="396" y="396">${day(M.nd)}</text></svg>`}
+   <text class="cor" x="4" y="388">After midnight</text><text class="cob" x="4" y="404">${day(nd)}</text><text class="cor e" x="396" y="388">Now Until Midnight</text><text class="cob e" x="396" y="404">${day(M.nd)}</text></svg>`}
 function key(){return `<p class="key">Rings, outside in: sky, hour, <b class="kr">rain or snow %</b>, <b class="kt">temperature</b>, <b class="kw">wind mph</b>. Tap an hour for its details.</p>`}
 const amtRow=(k,s)=>{const A=AMT[k],on=s&&s.v>=A.min,t=on&&A.say(s.v);return `<div class="${A.row}${on?' on':''}">${on?A.ic(13)+t+(s.part?'+':'')+(t=='trace'?'':' in'):!s||s.part?'–':'0 in'}</div>`};
 // when nothing is coming, one line says so and how far the amounts reach. Snow is only named when it is cold enough to wonder
