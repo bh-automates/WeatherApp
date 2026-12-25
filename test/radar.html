@@ -1,15 +1,4 @@
-<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Radar check</title><style>body{font:14px sans-serif;margin:8px;background:#fff}div.m{position:relative;display:inline-block;width:384px;height:384px;margin:4px;background:#eef}div.m img{position:absolute;width:128px;height:128px}</style><pre id="o"></pre><div id="b"></div>
-<script>
-// Checks that the radar pictures and warnings load from this address
-const o=t=>document.getElementById('o').textContent+=t+'\n',I='https://mesonet.agron.iastate.edu/';
-const tr=async(n,u)=>{const s=Date.now();try{const r=await fetch(u),b=await r.blob();o(`${n}: ${r.status} ${b.type} ${b.size} bytes ${Date.now()-s} ms`);if(/json/.test(b.type)||/json$/.test(u))o((await b.text()).slice(0,700))}catch(e){o(`${n}: refused, ${e.message}`)}};
-const q=new URLSearchParams(location.search),z=+q.get('z')||6,lat=+q.get('lat')||41,lon=+q.get('lon')||-96,n=2**z,X=Math.floor((lon+180)/360*n),Y=Math.floor((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n);
-const map=(t,ls)=>{const d=document.createElement('div');d.className='m';d.innerHTML=ls.map(l=>[-1,0,1].map(a=>[-1,0,1].map(b=>`<img loading="eager" style="left:${(a+1)*128}px;top:${(b+1)*128}px" src="${I}${l}/${z}/${X+a}/${Y+b}.png" onerror="this.style.outline='1px solid red'">`).join('')).join('')).join('')+`<b style="position:absolute;top:2px;left:4px;background:#fff">${t}</b>`;document.getElementById('b').append(d)};
-(async()=>{
- await tr('run details',I+'data/gis/images/4326/hrrr/refd_1080.json');await tr('run details p',I+'data/gis/images/4326/hrrr/refp_0060.json');
- await tr('forecast tile',`${I}cache/tile.py/1.0.0/hrrr::REFP-F0060-0/${z}/${X}/${Y}.png`);await tr('now tile',`${I}cache/tile.py/1.0.0/nexrad-n0q-900913/${z}/${X}/${Y}.png`);await tr('now details',I+'data/gis/images/4326/USCOMP/n0q_0.json');
- await tr('state lines',`${I}c/tile.py/1.0.0/usstates/${z}/${X}/${Y}.png`);await tr('warnings',`https://api.weather.gov/alerts/active?point=${lat},${lon}`);
- await tr('missing run',`${I}cache/tile.py/1.0.0/hrrr::REFP-F0060-203001010000/${z}/${X}/${Y}.png`);
-})();
-const S='c/tile.py/1.0.0/usstates',C='c/tile.py/1.0.0/uscounties';map('now',[S,'cache/tile.py/1.0.0/nexrad-n0q-900913']);map('refp 1h',[S,'cache/tile.py/1.0.0/hrrr::REFP-F0120-0']);map('refd 1h',[S,'cache/tile.py/1.0.0/hrrr::REFD-F0120-0']);map('refp 6h + counties',[S,C,'cache/tile.py/1.0.0/hrrr::REFP-F0480-0']);
-</script>
+<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Radar source check</title><style>body{font:15px/1.4 sans-serif}img{width:200px;background:#ddd;margin:3px}pre{white-space:pre-wrap}</style><h1>Radar source check</h1><pre id="o"></pre><div id="p"></div><script>
+const B='https://mesonet.agron.iastate.edu/',o=document.getElementById('o'),say=t=>o.textContent+=t+'\n';
+(async()=>{let run='';for(const u of ['data/gis/images/4326/hrrr/refp_1080.json','data/gis/images/4326/USCOMP/n0q_0.json','data/gis/images/4326/USCOMP/n0r_0.json','json/tms.json']){try{const r=await fetch(B+u),t=await r.text();say(u+' '+r.status+' '+t.slice(0,400));if(/refp/.test(u))run=JSON.parse(t).model_init_utc}catch(e){say(u+' '+e)}}
+const s=run.replace(/[-T:Z]/g,'').slice(0,12);for(const k of ['hrrr::REFP-F0300-0','hrrr::REFP-F0300-'+s])for(const q of ['','?run='+s]){const u=B+'cache/tile.py/1.0.0/'+k+'/6/16/23.png'+q;try{const r=await fetch(u);say(k+q+' '+r.status+' '+r.headers.get('cache-control')+' '+(await r.blob()).size)}catch(e){say(k+q+' '+e)}const i=new Image();i.src=u;document.getElementById('p').append(i)}say('done')})()</script>
