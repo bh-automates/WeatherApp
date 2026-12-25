@@ -366,7 +366,7 @@ function radar(L){
   if(!covers(p))return none('This radar covers the lower 48 states only.');
   const old=nowMs()-RD.at>40*6e4;
   if(!RD.F.length||old)return none(RD.err&&!RD.busy?'The radar service didn’t answer.':'Getting the radar…',RD.err&&!RD.busy?'<button class="wide" data-do="radar">Try again</button>':'');
-  const r=x=>Math.round(x),w=L=='desk'?[860,r(max([440,min([760,G.H-150])]))]:L=='side'?[r(G.W*.41),r(G.H-72)]:(q=>[q,min([q,r(max([300,G.H-330]))])])(r(min([innerWidth,640]))-24);
+  const r=x=>Math.round(x),bar=alerts().length?1:0,w=L=='desk'?[860,r(max([440,min([760,G.H-90-bar*62])]))]:L=='side'?[r(G.W*.41),max([240,r(G.H-68-bar*50)])]:(q=>[q,min([q,r(max([300,G.H-330-bar*56]))])])(r(min([innerWidth,640]))-24);
   return radarView(M,p,RD.F,min([S.frame,RD.F.length-1]),w[0],w[1],M.src.tz);
 }
 const at='viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
