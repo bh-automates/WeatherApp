@@ -114,7 +114,7 @@ function fit(){
   const w=innerWidth,h=innerHeight,L=shape(),lim=(x,a,b)=>Math.max(a,Math.min(b,x)),z=L=='desk'?lim(Math.min(w/1440,Math.max(h/898,.85)),.8,2):L=='side'?lim(Math.min(w/844,h/384),.75,1.6):1,R=document.documentElement,H=h/z,W=w/z;G.H=H;G.W=W;
   if(!R.style||!R.style.setProperty)return;
   for(const k of ['phone','side','desk'])R.classList.toggle(k,k==L);
-  R.style.setProperty('--z',z.toFixed(3));R.style.setProperty('--H',H.toFixed(1)+'px');R.style.setProperty('--wh',Math.min(H-16,W*.455).toFixed(1)+'px');
+  R.style.setProperty('--z',z.toFixed(3));R.style.setProperty('--H',H.toFixed(1)+'px');R.style.setProperty('--wh',Math.min((H-16)/1.02,W*.455).toFixed(1)+'px');
 }
 let shown='',tabNow=-1,io=null;
 // on My page the radar pictures wait until you scroll near them
