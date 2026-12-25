@@ -67,6 +67,8 @@ const FORM='<form class="add"><input name="q" placeholder="Zip code or town" ari
 const LOC=`<button class="wide" data-do="locate">${I.pin}Use my location</button>`;
 const TABS=['24 hours','5 days','7 days','Radar','Sky','My page'];
 const tabs=()=>TABS.map((_,i)=>i).filter(i=>!S.noTab.includes(i));
+// a part that can't be drawn says so in its own place, and never stops the rest of the app
+const safe=(f,...a)=>{try{return f(...a)}catch(e){console.error(e);return '<section class="oops"><p class="cap">This part can’t be drawn right now.</p></section>'}};
 // the parts one page can hold. On a computer the three forecast tabs are one page
 const partsOf=p=>PARTS.filter(x=>p==MY||x[2]==p||p<3&&x[2]<3&&shape()=='desk');
 const edit=p=>`<button class="ed" data-edit="${p}">${I.ed}Edit this page</button>`,bare=p=>`<p class="bare">Every part of this page is turned off.</p>${edit(p)}`;
@@ -77,7 +79,7 @@ function myPage(L,o){
   const n=L=='desk'?3:L=='side'?2:1,cw=L=='phone'?0:Math.floor((L=='desk'?Math.min(G.W,1440)-68-2*36:G.W-66-20-24-22)/n);
   const D={wheel:()=>`<section><h2>Next 24 hours</h2>${o.W}${key()}</section>`,today:()=>today(M),five:()=>five(M),seven:()=>seven(M),radar:()=>radar(L,cw),sky:o.stars};
   const C=Array.from({length:n},()=>({h:0,b:[]}));PT={parts:{}};
-  for(const b of B){const h=CHARTS.includes(b[0])?curves(M,360,84,0,b):D[b[0]]?D[b[0]]():o.moon([b[0]]).replace(' id="moon"','');if(!h)continue;const c=C.reduce((a,c)=>c.h<a.h?c:a),i=b.join('-');c.b.push(i);c.h+=b.reduce((s,k)=>s+TALL[k],0);PT.parts[i]=h}
+  for(const b of B){const h=CHARTS.includes(b[0])?safe(curves,M,360,84,0,b):D[b[0]]?safe(D[b[0]]):o.moon([b[0]]).replace(' id="moon"','');if(!h)continue;const c=C.reduce((a,c)=>c.h<a.h?c:a),i=b.join('-');c.b.push(i);c.h+=b.reduce((s,k)=>s+TALL[k],0);PT.parts[i]=h}
   PT.key=L+C.map(c=>c.b).join('|');
   const wrap=i=>`<div data-part="${i}">${PT.parts[i]}</div>`,cols=C.map(c=>c.b.map(wrap).join('')).join('</div><div>');
   return B.length?(n>1?`<div class="mc"><div>${cols}</div></div>`:cols):bare(MY).split('<button')[0];
@@ -93,13 +95,13 @@ function view(){
   const head=`<header><button class="pl" data-do="settings" aria-label="Change place"><b>${p.me?I.pin:''}${esc(p.name||p.zip||'Your location')}</b><span>${S.xl?'Excel temps, ':esc(p.zip?p.zip+', ':'')}${S.busy?'updating…':src?'updated '+stamp(src.at):'not loaded yet'}</span></button>${dt}<button class="ib${S.busy?' spin':''}" data-do="refresh" aria-label="Refresh">${I.re}<span class="lb">Refresh</span></button><button class="ib" data-do="share" aria-label="Share a picture">${I.sh}<span class="lb">Share</span></button><button class="ib" data-do="settings" aria-label="Settings">${I.se}<span class="lb">Settings</span></button></header>`;
   if(!M)return head+`<main class="load">${S.busy?'Getting the forecast from weather.gov…':`<div>${S.err=='far'?'weather.gov has no forecast for this spot. It covers the United States only.':S.err?'weather.gov didn’t answer. Check your connection, then try again.':'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`;
   const warn=SNAP?`<div class="warn">${esc(SNAP.note)}</div>`:S.err?`<div class="warn">weather.gov isn’t answering right now. This is the forecast from ${stamp(src.at)}. ${unsure()?'Storm warnings can’t be checked either. ':''}Tap refresh to try again.</div>`:old&&!S.busy?`<div class="warn">This forecast is from ${stamp(src.at)}. Tap refresh for a new one.</div>`:unsure()?'<div class="warn">weather.gov isn’t answering about storm warnings right now, so none are shown.</div>':'';
-  const bar=alertBar(alerts(),nowMs(),src.tz),say=`<div class="say">${M.line}</div>`,W=`<div id="wh">${wheel(M,S.sel)}</div>`;
+  const bar=alertBar(alerts(),nowMs(),src.tz),say=`<div class="say">${M.line}</div>`,W=`<div id="wh">${safe(wheel,M,S.sel)}</div>`;
   const nav=`<nav aria-label="Views">${tabs().map(i=>`<button data-tab="${i}" class="${i==S.tab?'on':''}"${i==S.tab?' aria-current="page"':''}>${I.tabs[i]}${TABS[i]}</button>`).join('')}</nav>`;
-  const top=bar+warn,where={lat:src.lat,lon:src.lon},ms=Math.floor(nowMs()/6e4)*6e4,moon=k=>moonView(ms,where,src.tz,S.moon,k),stars=()=>skyView(M,ms,where,src.tz,{t:S.dark,face:S.face});
+  const top=bar+warn,where={lat:src.lat,lon:src.lon},ms=Math.floor(nowMs()/6e4)*6e4,moon=k=>safe(moonView,ms,where,src.tz,S.moon,k),stars=()=>safe(skyView,M,ms,where,src.tz,{t:S.dark,face:S.face});
   if(S.tab==MY){const m=myPage(L,{W,moon,stars}),t=head+top+say+`<div class="edt">${edit(MY)}</div>`;PT.parts.top=t;PT.key+=nav;
     const T=`<div data-part="top" class="ct0">${PT.parts.top}</div>`;return L=='side'?nav+`<main class="my">${T}${m}</main>`:T+`<main class="my">${m}</main>`+(L=='desk'?'':nav)}
   const p0=partsOf(S.tab<3&&L=='desk'?0:S.tab),some=p0.some(x=>on(x[0])),end=S.tab==2&&L!='desk'||S.tab==3?'':edit(S.tab),only=h=>some?h:bare(S.tab);
-  const wh=on('wheel')?W:'',td=on('today')?today(M):'',fv=on('five')?five(M):'',cv=(w,h,s)=>curves(M,w,h,s,CHARTS.filter(on)),sv=on('seven')?seven(M):'',sky=()=>moon(['moon','orbit','cal'].filter(on))+(on('sky')?stars():''),rd=()=>on('radar')?radar(L):bare(3);
+  const wh=on('wheel')?W:'',td=on('today')?safe(today,M):'',fv=on('five')?safe(five,M):'',cv=(w,h,s)=>safe(curves,M,w,h,s,CHARTS.filter(on)),sv=on('seven')?safe(seven,M):'',sky=()=>moon(['moon','orbit','cal'].filter(on))+(on('sky')?stars():''),rd=()=>on('radar')?safe(radar,L):bare(3);
   if(L=='desk'&&S.tab>2)return head+top+(S.tab==3?`<main class="radv">${rd()}</main>`:`<main class="skyv">${only(sky())}</main>${some?`<div class="edb">${end}</div>`:''}`);
   if(L=='desk')return head+top+say+(some?`<main class="d3">${[fv+cv(500,84,56),sv,(wh&&`<section><h2>Next 24 hours</h2>${wh}${key()}</section>`)+td].filter(Boolean).map(x=>`<div>${x}</div>`).join('')}</main><div class="edb">${end}</div>`:`<main>${bare(0)}</main>`);
   if(L=='side')return nav+[()=>`<main class="v0">${wh}<div class="col">${head+top+say+(some?td+end:bare(0))}</div></main>`,()=>`<main class="v1">${head+top}${some?`<div class="two">${[fv,cv(380,50,34)].filter(Boolean).join('')}</div>${end}`:bare(1)}</main>`,()=>`<main class="v2">${head+top+(sv||bare(2))}</main>`,()=>`<main class="radv">${head+top+rd()}</main>`,()=>`<main>${head+top}${some?`<div class="skyv">${sky()}</div>${end}`:bare(4)}</main>`][S.tab]();

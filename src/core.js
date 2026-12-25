@@ -31,7 +31,7 @@ function sun(date,lat,lon,off){ // sunrise and sunset in local decimal hours
   const ha=Math.acos(Math.cos(90.833*r)/(Math.cos(lat*r)*Math.cos(dec))-Math.tan(lat*r)*Math.tan(dec))/r;
   const noon=(720-4*lon-eq)/60+off;return [noon-ha/15,noon+ha/15];
 }
-const clock=x=>{let h=Math.floor(x),m=Math.round((x-h)*60);if(m==60){h++;m=0}return ((h%12)||12)+':'+String(m).padStart(2,'0')+(h<12?' AM':' PM')};
+const clock=x=>{if(!isFinite(x))return '–';let h=Math.floor(x),m=Math.round((x-h)*60);if(m==60){h++;m=0}return ((h%12)||12)+':'+String(m).padStart(2,'0')+(h<12?' AM':' PM')};
 // the correction from the original Excel dashboard, hour by hour: 5% up, then clear sky, humid air and wind
 const excel=x=>({...x,raw:x.t,t:Math.round(x.t*1.05+(x.sky!=null&&x.sky<40?3:0)+(x.hum>70?4:0)-(x.wind>7?3:0))});
 function model(src,ms,xl,amt={rain:1,snow:1}){ // src: {hours,tz,lat,lon}; ms: the present moment; xl: use the Excel correction; amt: which amounts to show
