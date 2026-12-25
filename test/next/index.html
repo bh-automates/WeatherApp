@@ -70,7 +70,7 @@ button:focus-visible,.wheel:focus-visible,input:focus-visible{outline:3px solid 
 .desk main.skyv{display:grid;grid-template-columns:390px minmax(0,410px) minmax(0,1fr);grid-template-areas:"top orb dome" "cal orb dome" "cal upl dome" "cal . dome";grid-template-rows:auto auto auto 1fr;gap:0 44px;padding:6px 34px 14px;align-items:start}.desk .skyv #moon,.desk .skyv #stars{display:contents}.desk .mtop{grid-area:top}.desk .morb{grid-area:orb}.desk .mcal{grid-area:cal}.desk .dm{grid-area:dome}.desk .upl{grid-area:upl}.desk .morb h3{margin-top:4px}.desk .dm .nsky{max-width:min(560px,calc(var(--H) - 330px))}.desk .dm h2{margin-top:4px}
 .desk main.radv{padding:6px 34px 14px}.desk .radv section{padding-top:0}.desk .radv #radar{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 34px;align-content:start}.desk .radv #radar>*{grid-column:2}.desk .radv #radar .map{grid-column:1;grid-row:1/9}.desk .radv .tms{flex-wrap:wrap}.desk .radv .tms button{flex:1 0 22%}
 .dt{display:flex;gap:4px;background:var(--soft);border-radius:22px;padding:4px;margin-right:18px}.dt button{padding:0 20px;min-height:38px;border-radius:19px;font-size:17px}.dt .on{background:var(--ink);color:var(--bg);font-weight:700}
-.map img:not([data-ok]){visibility:hidden!important}.miss{position:absolute;right:8px;bottom:8px;background:#ffe9a8;color:#3a2c00;border-radius:6px;padding:3px 9px;font-size:14px}.miss:before{content:'Loading this picture'}.gap .miss:before{content:'Part of this picture didn’t load'}.full .miss{display:none}
+.map img:not([data-ok]){visibility:hidden!important}.miss{z-index:1;position:absolute;right:8px;bottom:8px;background:#ffe9a8;color:#3a2c00;border-radius:6px;padding:3px 9px;font-size:14px}.miss:before{content:'Loading this picture'}.gap .miss:before{content:'Part of this picture didn’t load'}.full .miss{display:none}
 </style></head>
 <body><div id="app"></div><dialog id="set" aria-label="Settings"></dialog>
 <script>
@@ -258,7 +258,7 @@ const AKA={'Ursa Major':'home of the Big Dipper','Ursa Minor':'the Little Dipper
 function darkTimes(ms,at,tz){const z=zoned(tz),q=z(ms),noon=ms-((q.h+(q.h<12?12:-12))*60+q.m)*6e4,now=sunAlt(ms,at)<-10;let a=0,b=0;for(let t=noon;t<noon+864e5;t+=9e5){const d=sunAlt(t,at)<-12;if(d&&!a)a=t;if(d)b=t}const mid=noon+12*36e5;if(!a)a=b=mid;
   const h=x=>Math.ceil(x/36e5)*36e5,L=[Math.max(h(a),noon+9*36e5),mid,Math.floor((b-15*6e4)/36e5)*36e5].filter((x,i,r)=>x>ms&&r.indexOf(x)==i&&x<=b+36e5);return (now?[ms]:[]).concat(L.filter(x=>!now||x-ms>40*6e4)).map(x=>({ms:x,now:x==ms}))}
 const stars=(L,s=1)=>L.map(p=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(Math.max(.55,2.75-.52*p.m)*s).toFixed(2)}"/>`).join('');
-function labels(L,W,H,inside,used=[]){const o=[];for(const t of L){const w=t.n.length*t.f*.48+4;for(const [u,v] of t.c=='cn'?[[0,0],[0,-15],[0,15],[-26,0],[26,0],[-22,-22],[22,-22],[-22,22],[22,22]]:t.c=='sn'?[[0,0],[0,-20]]:[[0,0]]){const x=t.x+u,y=t.y+v,box=[x-w/2,y-t.f,x+w/2,y+3];if(box[0]<2||box[2]>W-2||box[1]<2||box[3]>H-2||(inside&&!inside(box))||used.some(u=>box[0]<u[2]&&box[2]>u[0]&&box[1]<u[3]&&box[3]>u[1]))continue;used.push(box);o.push(`<text class="${t.c}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${t.f}">${t.n}</text>`);break}}return o.join('')}
+function labels(L,W,H,inside,used=[]){const o=[];for(const t of L){const w=t.n.length*t.f*.48+4;for(const [u,v] of t.c=='cn'?[[0,0],[0,-15],[0,15],[-26,0],[26,0],[-22,-22],[22,-22],[-22,22],[22,22],[0,-32],[0,30],[-46,14],[46,14],[-46,-14],[46,-14]]:t.c=='sn'?[[0,0],[0,-20]]:[[0,0]]){const x=t.x+u,y=t.y+v,box=[x-w/2,y-t.f,x+w/2,y+3];if(box[0]<2||box[2]>W-2||box[1]<2||box[3]>H-2||(inside&&!inside(box))||used.some(u=>box[0]<u[2]&&box[2]>u[0]&&box[1]<u[3]&&box[3]>u[1]))continue;used.push(box);o.push(`<text class="${t.c}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${t.f}">${t.n}</text>`);break}}return o.join('')}
 function names(S,pr,W,H,inside){const w=c=>{const i=FAME.indexOf(c.n);return i<0?50+c.k*10:i},L=[],keep=S.planets.concat(S.moon).filter(p=>p.alt>0).map(p=>[pr(p),p===S.moon?10:5]).filter(a=>a[0]).map(([a,r])=>[a.x-r,a.y-r,a.x+r,a.y+r]);
   S.planets.forEach(p=>{const a=pr(p);if(a)L.push({n:p.n,x:a.x,y:a.y-8,f:13.5,c:'pn'})});if(S.moon.alt>3){const a=pr(S.moon);if(a)L.push({n:'Moon',x:a.x,y:a.y-15,f:13.5,c:'pn'})}
   S.con.filter(c=>c.up>.6&&c.k<3).sort((a,b)=>w(a)-w(b)).forEach(c=>{const a=pr(c);if(a)L.push({n:c.n,x:a.x,y:a.y,f:13,c:'cn'})});S.named.forEach(s=>{const a=pr(s);if(a)L.push({n:s.n,x:a.x,y:a.y+14,f:11.5,c:'sn'})});return labels(L,W,H,inside,keep)}
@@ -292,10 +292,11 @@ async function paintNow(c,u){const r=await fetch(u);if(!r.ok)throw 0;const b=awa
 const legend=f=>f.now?'<p class="leg"><i class="ln"></i>Rain or snow<span>light to heavy</span></p>':'<p class="leg"><i class="ls"></i>Snow<i class="lr"></i>Rain<i class="li0"></i>Ice or mix<span>darker is heavier</span></p>';
 const merc=(lat,lon,z)=>{const n=2**z*256;return [(lon+180)/360*n,(1-Math.asinh(Math.tan(lat*R1))/Math.PI)/2*n]};
 async function radarRun(){const j=await get(IEM+'data/gis/images/4326/hrrr/refp_1080.json'),t=Date.parse(j.model_init_utc);if(!t)throw new Error('no run');return t}
+const radarSeen=async()=>{try{return Date.parse((await get(IEM+'data/gis/images/4326/USCOMP/n0q_0.json')).meta.valid)||0}catch{return 0}}; // when the real picture was taken
 const covers=p=>p.lat>23&&p.lat<50.5&&p.lon>-126&&p.lon<-66; // the forecast radar stops at the lower 48
-function radarFrames(run,ms){const h=Math.floor(ms/36e5)*36e5,F=[{ms,now:1,src:'nexrad-n0q-900913',q:'?t='+Math.floor(ms/3e5)}];for(let i=1;i<=6;i++){const t=h+i*36e5,m=Math.round((t-run)/6e4);if(m<=1080)F.push({ms:t,src:`hrrr::REFP-F${String(m).padStart(4,'0')}-0`,q:'?run='+run/6e4,run})}return F}
+function radarFrames(run,ms,seen){const h=Math.floor(ms/36e5)*36e5,F=[{ms,now:1,seen,src:'nexrad-n0q-900913',q:'?t='+Math.floor(ms/3e5)}];for(let i=1;i<=6;i++){const t=h+i*36e5,m=Math.round((t-run)/6e4);if(m<=1080)F.push({ms:t,src:`hrrr::REFP-F${String(m).padStart(4,'0')}-0`,q:'?run='+run/6e4,run})}return F}
 const tiles=(W,H,cx,cy,z,s,u,cls,q='')=>{const T=256*s,ox=cx*s-W/2,oy=cy*s-H/2;let o='';for(let x=Math.floor(ox/T);x*T<ox+W;x++)for(let y=Math.floor(oy/T);y*T<oy+H;y++){const at=`data-u="${u}/${z}/${x}/${y}.png${q}" style="left:${(x*T-ox).toFixed(1)}px;top:${(y*T-oy).toFixed(1)}px;width:${T+.3}px;height:${T+.3}px"`;o+=cls=='now'?`<canvas class="rad" width="256" height="256" ${at}></canvas>`:`<img class="${cls}" alt="" ${at}>`}return o};
-const radarTag=(f,tz)=>{const a=zoned(tz)(f.ms);return f.now?'Now, measured':hr(a.h)+', forecast'};
+const radarTag=(f,tz)=>{const a=zoned(tz)(f.ms);const b=f.seen&&zoned(tz)(f.seen);return f.now?(b?clock(b.h+b.m/60)+', measured':'Now, measured'):hr(a.h)+', forecast'};
 function radarView(M,at,F,i,W=366,H=366,tz){const z6=merc(at.lat,at.lon,6),z7=merc(at.lat,at.lon,7),ck=x=>{const a=zoned(tz)(x);return a.m?clock(a.h+a.m/60):hr(a.h)},f=F[i];
   const c=CITY.map(c=>{const p=merc(c.lat,c.lon,6);return {...c,x:p[0]-z6[0]+W/2,y:p[1]-z6[1]+H/2}}).filter(c=>c.x>20&&c.x<W-20&&c.y>24&&c.y<H-12&&Math.hypot(c.x-W/2,c.y-H/2)>26).reduce((a,c)=>a.some(b=>Math.abs(b.x-c.x)<62&&Math.abs(b.y-c.y)<20)?a:a.concat(c),[]);
   const six=M?M.H.slice(0,7):[],pk=six.reduce((a,b)=>b.pop>(a?a.pop:-1)?b:a,null),say=!pk?'':pk.pop<15?`Little chance of rain or snow here through ${ck(F[F.length-1].ms)}.`:`${pk.pop}% chance of ${pk.kind||'rain or snow'} here, highest around ${hr(pk.h)}.`;
@@ -351,7 +352,7 @@ const alerts=()=>{const a=here()&&S.al[id(here())];return a?a.L.filter(x=>!x.off
 const RD={F:[],at:0,busy:false,err:false};let play=0;
 async function loadRadar(force){
   if(SNAP||RD.busy||!here()||!covers(here())||(!force&&nowMs()-RD.at<10*6e4))return;RD.busy=true;const ms=nowMs();
-  try{const run=await radarRun();RD.F=radarFrames(run,ms);RD.at=ms;RD.err=false}catch{RD.err=true}
+  try{const [run,seen]=await Promise.all([radarRun(),radarSeen()]);RD.F=radarFrames(run,ms,seen);RD.at=ms;RD.err=false}catch{RD.err=true}
   RD.busy=false;if(S.frame>=RD.F.length)S.frame=0;draw();
 }
 const halt=()=>{clearInterval(play);play=0};
