@@ -71,8 +71,8 @@ function view(){
   const nav=`<nav aria-label="Views">${TABS.map((x,i)=>`<button data-tab="${i}" class="${i==S.tab?'on':''}"${i==S.tab?' aria-current="page"':''}>${I.tabs[i]}${x}</button>`).join('')}</nav>`;
   const top=bar+warn,where={lat:src.lat,lon:src.lon},ms=Math.floor(nowMs()/6e4)*6e4,sky=()=>moonView(ms,where,src.tz,S.moon)+skyView(M,ms,where,src.tz,{t:S.dark,face:S.face});
   if(L=='desk'&&S.tab>2)return head+top+(S.tab==3?`<main class="radv">${radar(L)}</main>`:`<main class="skyv">${sky()}</main>`);
-  if(L=='desk')return head+top+say+`<main class="d3"><div>${five(M)}${curves(M,500)}</div>${seven(M)}<div><section><h2>Next 24 hours</h2>${W}${key()}</section>${today(M)}</div></main>`;
-  if(L=='side')return nav+[()=>`<main class="v0">${W}<div class="col">${head+top+say+today(M)}</div></main>`,()=>`<main class="v1">${head+top}<div class="two">${five(M)}${curves(M,380,50)}</div></main>`,()=>`<main class="v2">${head+top+seven(M)}</main>`,()=>`<main class="radv">${head+top+radar(L)}</main>`,()=>`<main>${head+top}<div class="skyv">${sky()}</div></main>`][S.tab]();
+  if(L=='desk')return head+top+say+`<main class="d3"><div>${five(M)}${curves(M,500,84,56)}</div>${seven(M)}<div><section><h2>Next 24 hours</h2>${W}${key()}</section>${today(M)}</div></main>`;
+  if(L=='side')return nav+[()=>`<main class="v0">${W}<div class="col">${head+top+say+today(M)}</div></main>`,()=>`<main class="v1">${head+top}<div class="two">${five(M)}${curves(M,380,50,34)}</div></main>`,()=>`<main class="v2">${head+top+seven(M)}</main>`,()=>`<main class="radv">${head+top+radar(L)}</main>`,()=>`<main>${head+top}<div class="skyv">${sky()}</div></main>`][S.tab]();
   return head+top+[()=>say+`<main>${W}${key()}${today(M)}</main>`,()=>`<main>${five(M)}${curves(M)}</main>`,()=>`<main>${seven(M)}</main>`,()=>`<main class="radv">${radar(L)}</main>`,()=>`<main>${sky()}</main>`][S.tab]()+nav;
 }
 // ---- one of three arrangements, sized to fill the screen: upright phone, sideways (phone, tablet, small window) and wide computer ----

@@ -12,5 +12,8 @@ function hoursFrom(grid,tz){
   put('skyCover','sky',v=>v);put('relativeHumidity','hum',v=>v);put('probabilityOfPrecipitation','pop',v=>Math.round(v));
   put('windSpeed','wind',mph);put('windGust','gust',mph);put('windDirection','dir',v=>CARD[Math.round(v/22.5)%16]);
   put('weather','kind',a=>{const w=a.map(x=>x.weather||'').join(' ');return /thunder/.test(w)?'storms':/freezing_rain|freezing_drizzle/.test(w)?'freezing rain':/sleet|ice_pellets/.test(w)?'sleet':/snow/.test(w)&&/rain|drizzle/.test(w)?'rain or snow':/snow/.test(w)?'snow':/rain|drizzle/.test(w)?'rain':null});
-  return [...map.values()].filter(x=>x.t!=null).sort((a,b)=>a.ms-b.ms).map(x=>{const q=z(x.ms);return {ms:x.ms,d:q.d,h:q.h,t:x.t,dew:x.dew??null,feels:x.feels??null,hum:x.hum??null,sky:x.sky??null,pop:x.pop??null,wind:x.wind??null,gust:x.gust??null,dir:x.dir||null,kind:x.kind||null}});
+  // snow comes as inches over a block of hours, usually six: each hour gets its even share, and remembers which block it is from
+  const sn=P.snowfallAmount;for(const x of (sn&&sn.values)||[]){if(x.value==null)continue;const [s,n]=span(x.validTime),hrs=Math.max(Math.round(n/36e5),1),inch=/:m$/.test(sn.uom||'')?x.value/.0254:/in/.test(sn.uom||'')?x.value:x.value/25.4;
+    for(let t=Math.ceil(s/36e5)*36e5;t<s+n;t+=36e5){if(!map.has(t))map.set(t,{ms:t});const o=map.get(t);o.snow=+(inch/hrs).toFixed(4);o.sb=s}}
+  return [...map.values()].filter(x=>x.t!=null).sort((a,b)=>a.ms-b.ms).map(x=>{const q=z(x.ms);return {ms:x.ms,d:q.d,h:q.h,t:x.t,dew:x.dew??null,feels:x.feels??null,hum:x.hum??null,sky:x.sky??null,pop:x.pop??null,wind:x.wind??null,gust:x.gust??null,dir:x.dir||null,snow:x.snow??null,sb:x.sb??null,kind:x.kind||null}});
 }
