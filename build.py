@@ -20,7 +20,7 @@ site='''<meta name="description" content="A 24-hour weather wheel, 5 days and 7 
 '''
 open('dist/site/index.html','w').write(page('',site))
 snap=json.load(open('test/snap.json'))
-pre='<meta name="claude:search" content="Working preview of a weather app: a tappable 24-hour wheel, today in four parts, 5-day temperatures and rain, 48-hour curves and a 7-day table by time of day, in three tabs. Shows one saved weather.gov forecast.">\n'
+pre='<meta name="claude:search" content="Working preview of a weather app: a tappable 24-hour wheel, today in four parts, 5-day temperatures and rain, 72-hour curves and a 7-day table by time of day, in three tabs. Shows one saved weather.gov forecast.">\n'
 open('dist/preview/index.html','w').write(page('window.SNAP='+json.dumps(snap,separators=(',',':'))+';\n',pre))
 json.dump({"name":"Weather","short_name":"Weather","description":"A 24-hour weather wheel, 5 days and 7 days by time of day","start_url":"./","scope":"./","display":"fullscreen","background_color":"#ffffff","theme_color":"#ffffff","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]},open('dist/site/manifest.webmanifest','w'))
 import shutil;shutil.copy('src/sw.js','dist/site/sw.js')
