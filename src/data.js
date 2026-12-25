@@ -7,10 +7,10 @@ function hoursFrom(grid,tz){
   const P=grid.properties,z=zoned(tz),map=new Map();
   const put=(key,name,fn)=>{for(const x of (P[key]&&P[key].values)||[]){if(x.value==null)continue;const [s,n]=span(x.validTime),v=fn(x.value,P[key].uom||'');if(v==null)continue;
     for(let t=Math.ceil(s/36e5)*36e5;t<s+n;t+=36e5){if(!map.has(t))map.set(t,{ms:t});map.get(t)[name]=v}}};
-  const deg=(v,u)=>Math.round(/degF/.test(u)?v:v*1.8+32),mph=(v,u)=>Math.round(/km_h/.test(u)?v/1.609344:/m_s/.test(u)?v*2.23694:v);
+  const deg=(v,u)=>Math.round(/degF/.test(u)?v:v*1.8+32),mphx=(v,u)=>/km_h/.test(u)?v/1.609344:/m_s/.test(u)?v*2.23694:v,mph=(v,u)=>Math.round(mphx(v,u));
   put('temperature','t',deg);put('dewpoint','dew',deg);put('apparentTemperature','feels',deg);
   put('skyCover','sky',v=>v);put('relativeHumidity','hum',v=>v);put('probabilityOfPrecipitation','pop',v=>Math.round(v));
-  put('windSpeed','wind',mph);put('windGust','gust',mph);put('windDirection','dir',v=>CARD[Math.round(v/22.5)%16]);
+  put('windSpeed','wind',mph);put('windSpeed','wx',(v,u)=>+mphx(v,u).toFixed(2));put('windGust','gust',mph);put('windDirection','dir',v=>CARD[Math.round(v/22.5)%16]);
   put('weather','kind',a=>{const w=a.map(x=>x.weather||'').join(' ');return /thunder/.test(w)?'storms':/freezing_rain|freezing_drizzle/.test(w)?'freezing rain':/sleet|ice_pellets/.test(w)?'sleet':/snow/.test(w)&&/rain|drizzle/.test(w)?'rain or snow':/snow/.test(w)?'snow':/rain|drizzle/.test(w)?'rain':null});
   // rain and snow come as amounts over a block of hours, usually six: each hour gets its even share, and remembers which block it is from
   const blocks=(sn,k,b)=>{for(const x of (sn&&sn.values)||[]){if(x.value==null)continue;const [s,n]=span(x.validTime),hrs=Math.max(Math.round(n/36e5),1),inch=/:m$/.test(sn.uom||'')?x.value/.0254:/in/.test(sn.uom||'')?x.value:x.value/25.4;
@@ -18,5 +18,5 @@ function hoursFrom(grid,tz){
   blocks(P.snowfallAmount,'snow','sb');blocks(P.quantitativePrecipitation,'qp','rb');
   // weather.gov's water amount counts melted snow too, so the rain is what is left once the snow is taken out (about ten inches of snow to one of water)
   const rain=x=>x.qp==null?null:x.kind=='snow'||(!x.kind&&x.t<=33)?0:+Math.max(0,x.qp-(x.snow||0)/10).toFixed(4);
-  return [...map.values()].filter(x=>x.t!=null).sort((a,b)=>a.ms-b.ms).map(x=>{const q=z(x.ms);return {ms:x.ms,d:q.d,h:q.h,t:x.t,dew:x.dew??null,feels:x.feels??null,hum:x.hum??null,sky:x.sky??null,pop:x.pop??null,wind:x.wind??null,gust:x.gust??null,dir:x.dir||null,snow:x.snow??null,sb:x.sb??null,rain:rain(x),rb:x.rb??null,kind:x.kind||null}});
+  return [...map.values()].filter(x=>x.t!=null).sort((a,b)=>a.ms-b.ms).map(x=>{const q=z(x.ms);return {ms:x.ms,d:q.d,h:q.h,t:x.t,dew:x.dew??null,feels:x.feels??null,hum:x.hum??null,sky:x.sky??null,pop:x.pop??null,wind:x.wind??null,wx:x.wx??null,gust:x.gust??null,dir:x.dir||null,snow:x.snow??null,sb:x.sb??null,rain:rain(x),rb:x.rb??null,kind:x.kind||null}});
 }

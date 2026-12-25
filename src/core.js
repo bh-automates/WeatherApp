@@ -40,8 +40,9 @@ function heatIndex(t,rh){const e=(t+.5*(t+61+(t-68)*1.2+rh*.094))/2;if(e<80)retu
   let h=-42.379+2.04901523*t+10.14333127*rh-.22475541*t*rh-.00683783*t*t-.05481717*rh*rh+.00122874*t*t*rh+.00085282*t*rh*rh-.00000199*t*t*rh*rh;
   if(rh<13&&t<=112)h-=(13-rh)/4*Math.sqrt((17-Math.abs(t-95))/17);if(rh>85&&t<=87)h+=(rh-85)/10*(87-t)/5;return h}
 // no jumps: the chart up to 50, easing to 3 off by 80; daytime sun grows from 32 to 50; humidity grows from 50 and is the heat index from 80. up: is the sun up
-const feelsRaw=(x,up)=>{const t=x.t,k=Math.max(0,Math.min(1,(80-t)/30)),d=x.wind==null?0:50-chill(50,x.wind),end=x.wind>7?3:0;
-    const wind=t<=50?t-chill(t,x.wind):end+(d-end)*k,sun=up&&t>32&&x.sky!=null?5*(1-x.sky/100)*Math.min(1,(t-32)/18):0,damp=x.hum==null||t<=50?0:t<80?(heatIndex(80,x.hum)-80)*(1-k):heatIndex(t,x.hum)-t;return t-wind+sun+damp};
+// wx is the wind before rounding: weather.gov's lightest steps are 2.3 and 3.45 mph, either side of the 3 mph where wind chill starts
+const feelsRaw=(x,up)=>{const t=x.t,v=x.wx??x.wind,k=Math.max(0,Math.min(1,(80-t)/30)),d=v==null?0:50-chill(50,v),end=x.wind>7?3:0;
+    const wind=t<=50?t-chill(t,v):end+(d-end)*k,sun=up&&t>32&&x.sky!=null?5*(1-x.sky/100)*Math.min(1,(t-32)/18):0,damp=x.hum==null||t<=50?0:t<80?(heatIndex(80,x.hum)-80)*(1-k):heatIndex(t,x.hum)-t;return t-wind+sun+damp};
 const feelsLike=(x,up)=>x.t==null?null:Math.round(feelsRaw(x,up));
 function model(src,ms,amt={rain:1,snow:1}){ // src: {hours,tz,lat,lon}; ms: the present moment; amt: which amounts to show
   const z=zoned(src.tz),q=z(ms),nd=q.d,nh=q.h+q.m/60,noon=Date.parse(nd+'T12:00Z'),lz=z(noon),off=lz.h+lz.m/60-12+(lz.d>nd?24:lz.d<nd?-24:0),s=sun(nd,src.lat,src.lon,off);
