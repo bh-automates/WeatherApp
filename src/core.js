@@ -1,6 +1,10 @@
 // ---- meaning of the numbers: the bands from the original Excel dashboard, until someone sets their own ----
 const BASE=[[-99,'Subzero','#44546a'],[10.01,'Freezing','#4472c4'],[20.01,'Cold','#5b9bd5'],[30.01,'Chilly','#00a3dd'],[40.01,'Brisk','#92d050'],[50.01,'Refreshing','#00a14a'],[65.01,'Warmer','#ffc000'],[75.01,'Hot','#ed7d31'],[82.01,'Sweltering','#c00000'],[100,'Scorching','#7a0000']];
-let TEMP=BASE,DARK=false;
+let TEMP=BASE,DARK=false,CELS=false;
+// Celsius is only for showing: the forecast, 'feels like', bands and colors all stay in Fahrenheit. weather.gov's temperatures are whole Fahrenheit degrees, so nothing is lost
+const toC=f=>(f-32)/1.8,dg=f=>CELS?Math.round(toC(f))+0:Math.round(f),dgs=(f,u='°')=>f==null?'–':dg(f)+u,DC=()=>CELS?'°C':'°';
+// the lowest whole Fahrenheit degree that shows as this number, so a band starts just where its number first shows
+const undg=v=>{if(!CELS)return v;let f=Math.floor((v-.5)*1.8+32)-1;while(Math.round(toC(f))<v)f++;return f};
 const band=t=>TEMP.reduce((a,b)=>t>=b[0]?b:a);
 const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),lum=c=>rgb(c).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0),ratio=(a,b)=>{const x=lum(a)+.05,y=lum(b)+.05;return x>y?x/y:y/x};
 const own=c=>BASE.findIndex(b=>b[2]==c);
@@ -46,7 +50,7 @@ const feelsRaw=(x,up)=>{const t=x.t,v=x.wx??x.wind,k=Math.max(0,Math.min(1,(80-t
 const feelsLike=(x,up)=>x.t==null?null:Math.round(feelsRaw(x,up));
 function model(src,ms,amt={rain:1,snow:1}){ // src: {hours,tz,lat,lon}; ms: the present moment; amt: which amounts to show
   const z=zoned(src.tz),q=z(ms),nd=q.d,nh=q.h+q.m/60,noon=Date.parse(nd+'T12:00Z'),lz=z(noon),off=lz.h+lz.m/60-12+(lz.d>nd?24:lz.d<nd?-24:0),s=sun(nd,src.lat,src.lon,off);
-  const all=src.hours.map(x=>({...x,gov:x.feels,feels:feelsLike(x,x.h+.5>=s[0]&&x.h+.5<s[1])}));
+  const all=src.hours.map(x=>({...x,gov:x.feels,feels:feelsLike(x,x.h+.5>=s[0]&&x.h+.5<s[1]),fx:feelsRaw(x,x.h+.5>=s[0]&&x.h+.5<s[1])}));
   let i0=all.findIndex(x=>x.ms+36e5>ms);if(i0<0)return null;
   const H=all.slice(i0),now=H[0],dates=[nd];while(dates.length<7)dates.push(nextDate(dates[dates.length-1]));
   const curP=nh<6?-1:nh<12?0:nh<20?1:2;
@@ -55,12 +59,12 @@ function model(src,ms,amt={rain:1,snow:1}){ // src: {hours,tz,lat,lon}; ms: the 
     return {d,snow:sumIn(w,'snow'),rain:sumIn(w,'rain'),hi:max(a.map(x=>x.t)),lo:min(a.map(x=>x.t)),dew:max(ww.map(x=>x.dew)),wind:max(ww.map(x=>x.wind)),gust:max(ww.map(x=>x.gust)),dir:mode(ww.map(x=>x.dir)),
       popD:live.length?max(live.map(x=>x.pop)):null,popN:nt.length?max(nt.map(x=>x.pop)):null,
       per:PER.map((p,pi)=>{const night=pi==3,dd=night?nextDate(d):d,q=all.filter(x=>x.d==dd&&x.h>=p[2]&&x.h<p[3]&&(k||pi!=curP||x.ms+36e5>ms)),past=k==0&&!night&&nh>=p[3];if(!q.length)return past?{past,empty:1}:null;
-        return {past,t:Math.round(avg(q.map(x=>x.t))),wind:max(q.map(x=>x.wind)),dir:mode(q.map(x=>x.dir)),sky:avg(q.map(x=>x.sky)),pop:max(q.map(x=>x.pop)),rain:sumIn(q,'rain'),snow:sumIn(q,'snow'),night,dark:pi>1}})}});
+        return {past,t:Math.round(avg(q.map(x=>x.t))),tx:avg(q.map(x=>x.t)),wind:max(q.map(x=>x.wind)),dir:mode(q.map(x=>x.dir)),sky:avg(q.map(x=>x.sky)),pop:max(q.map(x=>x.pop)),rain:sumIn(q,'rain'),snow:sumIn(q,'snow'),night,dark:pi>1}})}});
   const n24=H.slice(0,24),pk=n24.reduce((a,b)=>b.pop>a.pop?b:a);
   const up=nh>=s[0]&&nh<s[1],kind=pk.kind||(pk.t<=33?'snow':'rain'),at=pk===now?'this hour':'around '+hr(pk.h),K=kind[0].toUpperCase()+kind.slice(1);
   const say=pk.pop==null?'weather.gov gives no rain or snow chance right now.':pk.pop>=60?`${K} ${/s$/.test(kind)?'are':'is'} likely, ${pk.pop}% ${at}.`:pk.pop>=15?`${/^(8|11|18)/.test(pk.pop)?'An':'A'} ${pk.pop}% chance of ${kind} ${at}.`:`Dry for the next 24 hours.`;
   const hiH=n24.reduce((a,b)=>b.t>a.t?b:a),loH=n24.reduce((a,b)=>b.t<a.t?b:a);
-  const fl=now.feels!=null&&Math.abs(now.feels-now.t)>=3?`, feels like ${now.feels}°`:'';
+  const fl=now.feels!=null&&Math.abs(now.feels-now.t)>=3?`, feels like ${dgs(now.fx,DC())}`:'';
   return {src,amt,H,n24,now,nd,nh,sun:s,days,curP,up,hiH,loH,line:`${band(now.t)[1]} now${fl}. ${say}`};
 }
 // inches of rain or snow over some hours: a sum of what is given; null when weather.gov gives none of them, and 'part' when it stops partway
@@ -91,14 +95,14 @@ function wheel(M,sel){
      (x.sky==null?box(R.sky,'r0'):box(R.sky,'s'+skyLvl(x.sky)))+box(R.hour,lit?'day':'nite')+box(R.rain,x.pop>=10?rk:'r0')+box(R.temp,'',b[2])+box(R.wind,wk)+(i?'':hand)+
      `<g transform="translate(${(X-8).toFixed(1)} ${(Y-8).toFixed(1)})">${skyI(x.sky,!lit,16)}</g>`+t(165.5,hr(x.h,1),lit?'hd':'hn',12,lit?'var(--day)':'var(--nite)')+
      (x.pop>=10||x.pop==null?t(142.5,val(x.pop,'%'),'rt'+rainLvl(x.pop),11.5,`var(--${rk})`):'')+
-     t(117,x.t+'°','tt',14,b[2],'font-weight:700;fill:'+inkOn(b[2]))+arrow(U.toFixed(1),V.toFixed(1),x.dir,x.wind,.72)+t(85.8,val(x.wind),'wt',10,['var(--soft)','var(--windbg)','color-mix(in srgb,var(--wind) 32%,var(--bg))','color-mix(in srgb,var(--wind) 55%,var(--bg))'][wk[2]])+
+     t(117,dgs(x.t),'tt',14,b[2],'font-weight:700;fill:'+inkOn(b[2]))+arrow(U.toFixed(1),V.toFixed(1),x.dir,x.wind,.72)+t(85.8,val(x.wind),'wt',10,['var(--soft)','var(--windbg)','color-mix(in srgb,var(--wind) 32%,var(--bg))','color-mix(in srgb,var(--wind) 55%,var(--bg))'][wk[2]])+
      `<path class="hit" d="${seg(80,198,a,a+15)}"/></g>`}
   const c=sel!=null?M.n24[sel]:M.now,b=band(c.t);
   const [ux,uy]=P(OUT,Math.max(na,-179.7)); // at midnight itself a full circle would start where it ends, and not draw
   o+=`<path class="until" d="M${ux.toFixed(1)} ${uy.toFixed(1)}A${OUT} ${OUT} 0 ${na<0?1:0} 1 200 ${200+OUT}v-6"/>`;
   o+=`<circle class="handb" cx="${x1}" cy="${y1}" r="4.5"/>`;
   const C=(y,s,t,k='',w=400)=>`<text x="200" y="${y}" font-size="${s}" font-weight="${w}" class="${k}">${t}</text>`,on=sel!=null;
-  o+=C(149,14,on?`${day(c.d)}, ${hr(c.h)}`:`${day(M.nd)}, ${clock(M.nh)}`,'mid')+`<text x="204" y="201" font-size="58" font-weight="700" style="fill:${tint(b)}">${c.t}°</text>`+C(222,18,b[1],'',700)+C(241,14,on?(c.feels!=null?`Feels like ${c.feels}°`:c.sky==null?'':`${SKY[skyLvl(c.sky)]} sky`):`High ${M.hiH.t}°, low ${M.loH.t}°`,'mid')+C(258,14,c.wind==null?'Wind –':`${c.dir||''} ${c.wind} mph`,'wtx',700);
+  o+=C(149,14,on?`${day(c.d)}, ${hr(c.h)}`:`${day(M.nd)}, ${clock(M.nh)}`,'mid')+`<text x="${CELS?200:204}" y="201" font-size="58" font-weight="700" style="fill:${tint(b)}">${dgs(c.t)}${CELS?'<tspan font-size="26">C</tspan>':''}</text>`+C(222,18,b[1],'',700)+C(241,14,on?(c.feels!=null?`Feels like ${dgs(c.fx)}`:c.sky==null?'':`${SKY[skyLvl(c.sky)]} sky`):`High ${dgs(M.hiH.t)}, low ${dgs(M.loH.t)}`,'mid')+C(258,14,c.wind==null?'Wind –':`${c.dir||''} ${c.wind} mph`,'wtx',700);
   const nd=nextDate(M.nd);
   return `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" aria-label="Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
    <text class="cor" x="-3" y="10">Sunrise</text><text class="cob" x="-3" y="27">${clock(M.sun[0])}</text><text class="cor e" x="403" y="10">Sunset</text><text class="cob e" x="403" y="27">${clock(M.sun[1])}</text>
@@ -110,20 +114,20 @@ const noAmt=(D,ks)=>{const cold=min(D.map(x=>x.lo))<=40,L=ks.filter(k=>D[0][k]&&
   return `<p class="nosnow">${AMT[L[L.length-1]].ic(14)}0 inches of ${L.join(' or ')} expected ${n==1?'today':'through '+day(D[n-1].d)}</p>`};
 function five(M){const D=M.days.slice(0,5).filter(Boolean),want=KINDS.filter(k=>M.amt[k]),K=want.filter(k=>D.some(x=>x[k]&&x[k].v>=AMT[k].min)),ns=K.length?'':noAmt(D,want),hi=max(D.map(x=>x.hi)),lo=min(D.map(x=>x.lo)),sp=Math.max(hi-lo,1);
   return `<section id="five"><h2>5 days</h2><div class="cols">${D.map((x,i)=>{const b=band(x.hi),h=58+Math.round((x.hi-lo)/sp*62);
-   return `<div class="c"><b>${i?day(x.d):'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOn(b[2])}"><strong>${x.hi}°</strong><span>${x.lo}°</span></div></div>
+   return `<div class="c"><b>${i?day(x.d):'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOn(b[2])}"><strong>${dgs(x.hi)}</strong><span>${dgs(x.lo)}</span></div></div>
    <div class="rn"><i class="r${rainLvl(x.popD||0)}"><em>Day</em>${x.popD==null?'–':x.popD+'%'}</i><i class="r${rainLvl(x.popN||0)}"><em>Night</em>${x.popN==null?'–':x.popN+'%'}</i></div>${K.map(k=>amtRow(k,x[k])).join('')}
-   <small>${arrowI(x.dir,x.wind,14)}${val(x.wind)}${x.gust>=x.wind+10&&x.gust>=20?`<u> to ${x.gust}</u>`:''}</small><small>Dew ${val(x.dew,'°')}</small></div>`}).join('')}</div>${ns}<p class="cap">Big number is the high, small is the low. Blue boxes are the highest chance of rain or snow.${K.length?` ${K.map((k,i)=>`${i?'the ':'The '}${k=='rain'?'drop':'purple snowflake'} is inches of ${k}`).join(', ')}, midnight to midnight${D.some(x=>K.some(k=>!x[k]||x[k].part))?'. A dash or a plus means weather.gov hasn’t given the whole day yet':''}.`:''} Wind is in mph, with gusts after “to”. Today’s rain, wind and dew point count only the hours left.</p></section>`}
-function cell(p){if(!p)return '<td class="none">–</td>';if(p.empty)return '<td class="none past">Past</td>';return `<td class="${p.night?'ov':''}${p.past?' past':''}"><div><b style="color:${tint(band(p.t))}">${p.t}°</b>${arrowI(p.dir,p.wind,16)}</div><div>${skyI(p.sky,p.dark,20)}<i class="r${rainLvl(p.pop)}">${val(p.pop,"%")}</i></div></td>`}
+   <small>${arrowI(x.dir,x.wind,14)}${val(x.wind)}${x.gust>=x.wind+10&&x.gust>=20?`<u> to ${x.gust}</u>`:''}</small><small>Dew ${dgs(x.dew)}</small></div>`}).join('')}</div>${ns}<p class="cap">Big number is the high, small is the low. Blue boxes are the highest chance of rain or snow.${K.length?` ${K.map((k,i)=>`${i?'the ':'The '}${k=='rain'?'drop':'purple snowflake'} is inches of ${k}`).join(', ')}, midnight to midnight${D.some(x=>K.some(k=>!x[k]||x[k].part))?'. A dash or a plus means weather.gov hasn’t given the whole day yet':''}.`:''} Wind is in mph, with gusts after “to”. Today’s rain, wind and dew point count only the hours left.</p></section>`}
+function cell(p){if(!p)return '<td class="none">–</td>';if(p.empty)return '<td class="none past">Past</td>';return `<td class="${p.night?'ov':''}${p.past?' past':''}"><div><b style="color:${tint(band(p.t))}">${dgs(p.tx)}</b>${arrowI(p.dir,p.wind,16)}</div><div>${skyI(p.sky,p.dark,20)}<i class="r${rainLvl(p.pop)}">${val(p.pop,"%")}</i></div></td>`}
 function seven(M){return `<section id="seven"><h2>7 days by time of day</h2><table class="grid"><thead><tr><th><span class="vh">Day</span></th>${PER.map((p,i)=>`<th scope="col" class="${i==M.curP?'cur':''}">${p[0]}<small>${p[1]}</small></th>`).join('')}</tr></thead><tbody>${M.days.map((d,i)=>d?`<tr><th scope="row">${i?day(d.d).replace(' ',' <br>'):'Today'}</th>${d.per.map(cell).join('')}</tr>`:'').join('')}</tbody></table><p class="cap">Average temperature, strongest wind and highest chance of rain or snow in each part of the day. The part under way counts only the hours left. Two arrows mean wind over 8 mph.${M.days.some(d=>!d||d.per.some(x=>!x))?' A dash fills in at weather.gov’s next update.':''}</p></section>`}
 // inches under the percent in one of today's blocks, only for the kinds that are switched on and on the way
 const blockAmt=(M,x)=>KINDS.filter(k=>M.amt[k]&&x[k]&&x[k].v>=AMT[k].min).map(k=>{const t=AMT[k].say(x[k].v);return `<small>${AMT[k].ic(12)}<span class="vh">${AMT[k].name} </span>${t}${x[k].part?'+':''}${t=='trace'?'':' in'}</small>`}).join('');
 function today(M){const d=M.days[0];return `<section id="today"><h2>Today</h2><div class="big4">${PER.map((p,i)=>{const x=d.per[i];if(!x)return '';const n=`<span class="nm">${p[0]}<small>${x.past?'Earlier today':i==M.curP?'Now to '+hr(p[3]%24).replace(' ','').toLowerCase():p[1]}</small></span>`;
-  return x.empty?`<div class="p past">${n}<span class="gone">Already over</span></div>`:`<div class="p${i==M.curP?' now':''}${x.past?' past':''}">${n}<span class="T" style="color:${tint(band(x.t))}">${x.t}°</span><span class="m"><span>${skyI(x.sky,x.dark,24)}${x.sky==null?'–':SKY[skyLvl(x.sky)]}</span><span>${arrowI(x.dir,x.wind,16)}${x.dir||''} ${val(x.wind)}</span></span><i class="r${rainLvl(x.pop)}">${val(x.pop,"%")}${x.past?'':blockAmt(M,x)}</i></div>`}).join('')}</div></section>`}
+  return x.empty?`<div class="p past">${n}<span class="gone">Already over</span></div>`:`<div class="p${i==M.curP?' now':''}${x.past?' past':''}">${n}<span class="T" style="color:${tint(band(x.t))}">${dgs(x.tx)}</span><span class="m"><span>${skyI(x.sky,x.dark,24)}${x.sky==null?'–':SKY[skyLvl(x.sky)]}</span><span>${arrowI(x.dir,x.wind,16)}${x.dir||''} ${val(x.wind)}</span></span><i class="r${rainLvl(x.pop)}">${val(x.pop,"%")}${x.past?'':blockAmt(M,x)}</i></div>`}).join('')}</div></section>`}
 function curve(M,t,ks,unit,lab,W=360,Hh=84){const H=M.H.slice(0,48),main=ks[0][0],all=ks.flatMap(k=>H.map(x=>x[k[0]]));if(max(H.map(x=>x[main]))==null)return '';let lo=unit=='%'?0:min(all),hi=unit=='%'?100:max(all);if(unit==' mph')lo=0;const X=i=>i/Math.max(H.length-1,1)*W,Y=v=>10+(1-(v-lo)/((hi-lo)||1))*(Hh-14);
   const runs=k=>{const r=[];let c=null;H.forEach((x,i)=>{if(x[k]==null)c=null;else{if(!c)r.push(c=[]);c.push([X(i),Y(x[k])])}});return r},ln=r=>'M'+r.map(p=>p.map(n=>n.toFixed(1)).join(' ')).join('L');
   let ax='';H.forEach((x,i)=>{if(x.h%12==0&&i>2&&i<46)ax+=`<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh+14}">${x.h?'Noon':day(x.d)}</text>`});
   const pk=H.reduce((a,b,i)=>b[main]!=null&&(H[a][main]==null||b[main]>H[a][main])?i:a,0),lx=Math.min(Math.max(X(pk),30),W-30);
-  return `<div class="cv"><h3>${t}<span>${lab}</span></h3><svg viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="${t}, next 48 hours">${ax}${runs(main).map(r=>`<path class="${ks[0][1]} ar0" d="${ln(r)}L${r[r.length-1][0].toFixed(1)} ${Hh}L${r[0][0].toFixed(1)} ${Hh}Z"/>`).join('')}${ks.map(k=>runs(k[0]).map(r=>`<path class="${k[1]} li" d="${ln(r)}"/>`).join('')).reverse().join('')}<text class="pk" x="${lx}" y="${Math.max(Y(H[pk][main])-4,10)}">${H[pk][main]}${unit}</text></svg></div>`}
+  return `<div class="cv"><h3>${t}<span>${lab}</span></h3><svg viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="${t}, next 48 hours">${ax}${runs(main).map(r=>`<path class="${ks[0][1]} ar0" d="${ln(r)}L${r[r.length-1][0].toFixed(1)} ${Hh}L${r[0][0].toFixed(1)} ${Hh}Z"/>`).join('')}${ks.map(k=>runs(k[0]).map(r=>`<path class="${k[1]} li" d="${ln(r)}"/>`).join('')).reverse().join('')}<text class="pk" x="${lx}" y="${Math.max(Y(H[pk][main])-4,10)}">${unit=='°'?dgs(H[pk][main]):H[pk][main]+unit}</text></svg></div>`}
 function amt48(M,k,W=360,Hh=84){
   const A=AMT[k],bk=k[0]+'b',H=M.H.slice(0,48),B=[];H.forEach((x,i)=>{if(x[k]==null)return;const l=B[B.length-1];if(l&&l.id===x[bk]&&l.b==i)l.v+=x[k],l.b=i+1;else B.push({id:x[bk],a:i,b:i+1,v:x[k]})});
   const tot=B.reduce((s,b)=>s+b.v,0),T=A.say(tot);if(tot<A.min)return '';const more=H.some(x=>x[k]==null)?'+':'';const X=i=>i/Math.max(H.length-1,1)*W,top=Math.max(...B.map(b=>b.v),k=='snow'?1:.1);

@@ -3,15 +3,15 @@ const SNAP=window.SNAP||null,KEY='bh-weather-v1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
 const saved=store.get(),S={places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false,xl:saved.xl,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,al:saved.al||{},frame:0,moon:0,dark:0,
-  look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),home:saved.home===true};
+  look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),home:saved.home===true,c:saved.c===true};
 // ---- what can be shown: every part, its name and the tab it lives on. Each tab, and My page, can leave parts out; My page has its own order ----
 const PARTS=[['wheel','24-hour wheel',0],['today','Today in four parts',0],['five','Next 5 days',1],['amt','Rain and snow bars',1],['pop','Rain chance and cloud',1],['temp','Temperature curve',1],['wind','Wind curve',1],['radar','Radar',3],['seven','7 days by time of day',2],['moon','Moon tonight',4],['orbit','Why the Moon looks that way',4],['cal','Moon phases and calendar',4],['sky','Night sky',4]];
 const ALL=PARTS.map(p=>p[0]),MY=5,known=a=>Array.isArray(a)?ALL.filter(x=>a.includes(x)):[];
 S.off=known(saved.off);S.myOff=known(saved.myOff);S.ord=Array.isArray(saved.ord)?[...new Set(saved.ord.filter(x=>ALL.includes(x)))]:[];S.ord.push(...ALL.filter(x=>!S.ord.includes(x)));
 S.noTab=Array.isArray(saved.noTab)?[0,1,2,3,4,5].filter(i=>saved.noTab.includes(i)):[];if(S.noTab.length>5)S.noTab=[];
-if(S.bands)TEMP=S.bands;
+if(S.bands)TEMP=S.bands;CELS=S.c;
 if(S.at>=S.places.length)S.at=0;
-const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab});
+const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab});
 const nowMs=()=>SNAP?SNAP.now:Date.now();
 const get=async u=>{for(let i=0;;i++){const c=new AbortController(),t=setTimeout(()=>c.abort(),15e3);try{const r=await fetch(u,{signal:c.signal});if(r.ok)return await r.json();if(r.status==404)throw Object.assign(new Error('not found'),{stop:1});throw new Error(r.status)}catch(e){if(e.stop||i>=2)throw e;await new Promise(z=>setTimeout(z,700*(i+1)))}finally{clearTimeout(t)}}};
 async function load(p){
@@ -135,13 +135,13 @@ const fold=(k,t,sum,body)=>`<details class="fold" data-k="${k}"><summary><h3>${t
 let bandEd=false;
 function bandFold(){
   const B=wholeBands(),n=B.length;
-  if(!bandEd)return `<p>${S.bands?'Your own bands.':'Same words and colors as the Excel app.'}</p><div class="bands">${B.map((b,i)=>`<span style="background:${b[2]};color:${inkOn(b[2])}"><b>${b[1]}</b>${i?b[0]+'°+':B[1][0]-1+'° or less'}</span>`).join('')}</div><button class="wide" data-do="bandEd">Change the bands</button>`;
-  return `<p>Tap a color or a word to change it. The number is the degree where that band starts.</p>${B.map((b,i)=>`<div class="be"><input type="color" value="${b[2]}" data-b="${i}" data-f="2" aria-label="Color for ${b[1]}"><input class="bw" value="${b[1]}" maxlength="14" data-b="${i}" data-f="1" aria-label="Word for band ${i+1}" autocomplete="off">${i?`<button data-bs="${i}" data-by="-1" aria-label="Start ${b[1]} one degree lower">−</button><input class="bn" type="number" value="${b[0]}" data-b="${i}" data-f="0" aria-label="${b[1]} starts at"><button data-bs="${i}" data-by="1" aria-label="Start ${b[1]} one degree higher">+</button>`:`<em>${B[1][0]-1}° or less</em>`}<button class="bx" data-bx="${i}" aria-label="Remove ${b[1]}"${n<3?' disabled':''}>${I.x}</button></div>`).join('')}
+  if(!bandEd)return `<p>${S.bands?'Your own bands.':'Same words and colors as the Excel app.'}</p><div class="bands">${B.map((b,i)=>`<span style="background:${b[2]};color:${inkOn(b[2])}"><b>${b[1]}</b>${i?dgs(b[0],'°+'):dg(B[1][0])-1+'° or less'}</span>`).join('')}</div><button class="wide" data-do="bandEd">Change the bands</button>`;
+  return `<p>Tap a color or a word to change it. The number is the degree ${CELS?'Celsius ':''}where that band starts.</p>${B.map((b,i)=>`<div class="be"><input type="color" value="${b[2]}" data-b="${i}" data-f="2" aria-label="Color for ${b[1]}"><input class="bw" value="${b[1]}" maxlength="14" data-b="${i}" data-f="1" aria-label="Word for band ${i+1}" autocomplete="off">${i?`<button data-bs="${i}" data-by="-1" aria-label="Start ${b[1]} one degree lower">−</button><input class="bn" type="number" value="${dg(b[0])}" data-b="${i}" data-f="0" aria-label="${b[1]} starts at"><button data-bs="${i}" data-by="1" aria-label="Start ${b[1]} one degree higher">+</button>`:`<em>${dg(B[1][0])-1}° or less</em>`}<button class="bx" data-bx="${i}" aria-label="Remove ${b[1]}"${n<3?' disabled':''}>${I.x}</button></div>`).join('')}
   ${n<12?'<button class="wide" data-do="bandAdd">Add a band</button>':''}${S.bands?'<button class="wide" data-do="bandReset">Put back the Excel bands</button>':''}<button class="wide dn" data-do="bandEd">Done</button>`;
 }
 function setBands(B){const c=B&&cleanBands(B);if(B&&!c)return;S.bands=c;TEMP=c||BASE;save();draw();paint()}
-function bandChange(e){const i=+e.dataset.b,f=+e.dataset.f,B=wholeBands();if(f==0){const lo=i>1?B[i-1][0]+1:-60,hi=i<B.length-1?B[i+1][0]-1:130,v=Math.round(+e.value);if(e.value.trim()!==''&&Number.isFinite(v))B[i][0]=Math.min(hi,Math.max(lo,v))}else if(String(e.value).trim())B[i][f]=e.value;setBands(B)}
-const bandStep=(i,by)=>{const B=wholeBands(),v=B[i][0]+by;if(v>(i>1?B[i-1][0]:-61)&&v<(i<B.length-1?B[i+1][0]:131)){B[i][0]=v;setBands(B)}else toast(by>0?`${B[i+1]?B[i+1][1]+' starts there':'That’s as high as it goes'}`:`${i>1?B[i-1][1]+' starts there':'That’s as low as it goes'}`)};
+function bandChange(e){const i=+e.dataset.b,f=+e.dataset.f,B=wholeBands();if(f==0){const lo=i>1?dg(B[i-1][0])+1:dg(-60),hi=i<B.length-1?dg(B[i+1][0])-1:dg(130),v=Math.min(hi,Math.max(lo,Math.round(+e.value)));if(e.value.trim()!==''&&Number.isFinite(v)&&lo<=hi&&v!=dg(B[i][0]))B[i][0]=undg(v)}else if(String(e.value).trim())B[i][f]=e.value;setBands(B)}
+const bandStep=(i,by)=>{const B=wholeBands(),v=dg(B[i][0])+by;if(v>(i>1?dg(B[i-1][0]):dg(-60)-1)&&v<(i<B.length-1?dg(B[i+1][0]):dg(130)+1)){B[i][0]=undg(v);setBands(B)}else toast(by>0?`${B[i+1]?B[i+1][1]+' starts there':'That’s as high as it goes'}`:`${i>1?B[i-1][1]+' starts there':'That’s as low as it goes'}`)};
 function bandAdd(){const B=wholeBands(),l=B[B.length-1];if(l[0]>125){toast('There’s no room above the last band');return}B.push([Math.min(l[0]+10,130),'New band','#8e44ad']);setBands(B);const w=dlg().querySelectorAll('.bw');w[w.length-1].select()}
 function bandDrop(i){const B=wholeBands();B.splice(i,1);B[0][0]=-99;setBands(B)}
 // ---- editing a page: switches for its parts and, on My page, their order ----
@@ -161,6 +161,7 @@ function paint(msg){
 function flip(k){
   const [a,b]=k.split(':'),tog=(L,x)=>L.includes(x)?L.filter(y=>y!=x):L.concat(x);
   if(a=='rain'||a=='snow')S.amt={...S.amt,[a]:!S.amt[a]};
+  else if(a=='c')CELS=S.c=!S.c;
   else if(a=='home')S.home=!S.home;
   else if(a=='at')S.off=tog(S.off,b);
   else if(a=='my')S.myOff=tog(S.myOff,b);
@@ -186,9 +187,10 @@ function sheet(msg=''){
   return `<div class="sheet"><h2>Settings<button class="ib" data-do="close" aria-label="Close settings">${I.x}</button></h2>
   <div class="fold"><h3>Places</h3>${S.places.map((p,i)=>`<div class="pl2${i==S.at?' on':''}"><button data-place="${i}"><b>${p.me?I.pin:''}${esc(p.name||p.zip||'Your location')}</b><span>${p.me?'My location':esc(p.zip||'')}</span></button>${S.places.length>1?`<button class="rm" data-rm="${i}" aria-label="Remove ${esc(p.name||p.zip||'your location')}">Remove</button>`:''}</div>`).join('')}
   ${FORM}${LOC}<div class="msg" role="status">${msg}</div></div>
+  <div class="fold"><h3>Temperature</h3>${sw_('c',S.c,'Show in Celsius')}</div>
   <div class="fold"><h3>Light or dark</h3>${pick('look',S.look,[['auto','Automatic'],['light','Light'],['dark','Dark']],'Light or dark')}<p>${S.look=='auto'?'Automatic follows your device.':'Stays this way, whatever your device does.'}</p></div>
   ${fold('amt','Rain and snow amounts',S.amt.rain&&S.amt.snow?'Both':S.amt.rain?'Rain':S.amt.snow?'Snow':'Off',`<p>Inches for each day, and bars for the next 48 hours. Each one shows only when some is coming, so summer has rain and winter has mostly snow.</p>${sw_('rain',S.amt.rain,'Inches of rain')}${sw_('snow',S.amt.snow,'Inches of snow')}`)}
-  ${fold('feels','How “feels like” works','Wind, sun, humidity',`<p>The big temperatures are weather.gov’s own. “Feels like” is worked out here.</p><p><b>Wind:</b> the wind chill chart up to 50°, easing to 3° off by 80° in wind over 7 mph.</p><p><b>Sun:</b> over freezing, daytime sun adds up to 5°, less with more cloud.</p><p><b>Humidity:</b> counts a little more with each degree over 50°. From 80° it is the official heat index.</p>`)}
+  ${fold('feels','How “feels like” works','Wind, sun, humidity',`<p>The big temperatures are weather.gov’s own. “Feels like” is worked out here.</p><p><b>Wind:</b> the wind chill chart up to ${dgs(50)}, easing to ${CELS?'about 2':3}° off by ${dgs(80)} in wind over 7 mph.</p><p><b>Sun:</b> over freezing, daytime sun adds up to ${CELS?'about 3':5}°, less with more cloud.</p><p><b>Humidity:</b> counts a little more with each degree over ${dgs(50)}. From ${dgs(80)} it is the official heat index.</p>`)}
   ${fold('bands','Temperature words and colors',S.bands?'Changed':'Excel’s own',bandFold())}
   ${fold('tabs','Tabs and pages',S.noTab.length?`${6-S.noTab.length} of 6 showing`:'All showing',`<p>Turn off a tab you don’t use. To choose what a page holds, tap Edit this page on it.</p>${TABS.map((t,i)=>sw_('tab:'+i,!S.noTab.includes(i),t)).join('')}`)}
   ${fullRow()}
@@ -229,7 +231,7 @@ function card(){
   const css=document.getElementById('css').textContent,v=k=>`var(--${k})`,T=(x,y,s,t,o='')=>`<text x="${x}" y="${y}" font-size="${s}" ${o}>${t}</text>`,b='font-weight="700"',mid='text-anchor="middle"',g=`fill="${v('mid')}"`;
   const words=M.line.split(' ');let lines=[''];const A0=alerts();if(A0.length)lines=[A0[0].event+', '+endWords(A0[0],nowMs(),M.src.tz,1).replace(/^[A-Z]/,x=>x.toLowerCase()),''];words.forEach(w=>{if((lines[lines.length-1]+' '+w).length>44)lines.push(w);else lines[lines.length-1]=(lines[lines.length-1]+' '+w).trim()});
   const D=M.days.slice(0,5).filter(Boolean),hi=max(D.map(x=>x.hi)),lo=min(D.map(x=>x.lo)),y0=1130+lines.length*40;
-  const cols=D.map((x,i)=>{const c=band(x.hi),h=90+(x.hi-lo)/Math.max(hi-lo,1)*70,X=40+i*146,k=inkOn(c[2]);return T(X+67,y0-178,24,i?day(x.d):'Today',`${b} ${mid} fill="${v('ink')}"`)+`<rect x="${X}" y="${y0-h}" width="134" height="${h}" rx="8" fill="${c[2]}"/>`+T(X+67,y0-h+46,44,x.hi+'°',`${b} ${mid} fill="${k}"`)+T(X+67,y0-14,26,x.lo+'°',`${mid} fill="${k}"`)+T(X+67,y0+34,22,(x.popD==null?x.popN:Math.max(x.popD,x.popN||0))+'% rain/snow',`${mid} ${g}`)}).join('');
+  const cols=D.map((x,i)=>{const c=band(x.hi),h=90+(x.hi-lo)/Math.max(hi-lo,1)*70,X=40+i*146,k=inkOn(c[2]);return T(X+67,y0-178,24,i?day(x.d):'Today',`${b} ${mid} fill="${v('ink')}"`)+`<rect x="${X}" y="${y0-h}" width="134" height="${h}" rx="8" fill="${c[2]}"/>`+T(X+67,y0-h+46,44,dgs(x.hi),`${b} ${mid} fill="${k}"`)+T(X+67,y0-14,26,dgs(x.lo),`${mid} fill="${k}"`)+T(X+67,y0+34,22,(x.popD==null?x.popN:Math.max(x.popD,x.popN||0))+'% rain/snow',`${mid} ${g}`)}).join('');
   const H=y0+60;return {w:800,h:H,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${H}" viewBox="0 0 800 ${H}" class="${document.documentElement.className}" font-family="Carlito,Calibri,sans-serif"><style>${css}</style><rect width="800" height="${H}" fill="${v('bg')}"/>${T(40,66,42,esc(here().name),`${b} fill="${v('ink')}"`)}${T(40,100,24,`${day(M.nd)}, ${clock(M.nh)}. Forecast from weather.gov`,g)}${lines.map((l,i)=>T(40,150+i*40,34,l,`${b} fill="${v('ink')}"`)).join('')}${wheel(M,null).replace('<svg class="wheel"',`<svg class="wheel" x="40" y="${130+lines.length*40}" width="720" height="720" style="width:720px;height:720px;max-width:none"`)}${cols}</svg>`};
 }
 async function share(){
