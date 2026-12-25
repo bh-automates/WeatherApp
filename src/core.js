@@ -80,8 +80,9 @@ function skyI(s,night,z=20){if(s==null)return '';const l=skyLvl(s),cl='M6 17h10a
   const sunp=night?'<path class="mo" d="M15.5 13.2A6 6 0 0 1 8.6 4.6a6 6 0 1 0 6.9 8.6Z"/>':'<g class="su"><circle cx="11" cy="11" r="4"/><path d="M11 3.2v2M11 16.8v2M3.2 11h2M16.8 11h2M5.5 5.5l1.4 1.4M15.1 15.1l1.4 1.4M16.5 5.5l-1.4 1.4M6.9 15.1l-1.4 1.4"/></g>';
   return `<svg class="sk" width="${z}" height="${z}" viewBox="0 0 22 22" role="img" aria-label="${SKY[l]} sky">${l==3?'':`<g transform="${l==2?'translate(4.5 -1.5) scale(.75)':l==1?'translate(1.5 0) scale(.9)':''}">${sunp}</g>`}${l>=2?`<path class="cl${l==3?' dk':''}" d="${cl}"/>`:l==1?`<path class="cl" transform="translate(7 9) scale(.6)" d="${cl}"/>`:''}</svg>`}
 function wheel(M,sel){
+  const OUT=203.5; // just outside the rings: the dot at the end of the hand, and the line that runs from it to midnight
   const R={sky:[177,197],hour:[156,175],rain:[131,154],temp:[104,130],wind:[80,103]};let o='';
-  const na=(M.nh-12)*15,[x1,y1]=P(199,na),[x2,y2]=P(79,na),hand=`<path class="hand" d="M${x1} ${y1}L${x2} ${y2}"/>`;
+  const na=(M.nh-12)*15,[x1,y1]=P(OUT,na),[x2,y2]=P(79,na),hand=`<path class="hand" d="M${x1} ${y1}L${x2} ${y2}"/>`;
   for(let i=0;i<24;i++){const x=M.n24[i];if(!x)continue;const a=(x.h-12)*15,m=a+7.5,g=.55,lit=x.h+.5>=M.sun[0]&&x.h+.5<M.sun[1],b=band(x.t);
     const box=(r,k,fill)=>`<path ${fill?`fill="${fill}"`:`class="${k}"`} d="${seg(...r,a+g,a+15-g)}"/>`,halo=c=>i?'':`;paint-order:stroke;stroke:${c};stroke-width:5px;stroke-linejoin:round`;
     const t=(r,txt,c,f,bg,st='')=>{const [X,Y]=P(r,m);return `<text x="${X.toFixed(1)}" y="${(Y+f*.35).toFixed(1)}" class="${c}" font-size="${f}" style="${st}${halo(bg)}">${txt}</text>`};
@@ -93,13 +94,15 @@ function wheel(M,sel){
      t(117,x.t+'°','tt',14,b[2],'font-weight:700;fill:'+inkOn(b[2]))+arrow(U.toFixed(1),V.toFixed(1),x.dir,x.wind,.72)+t(85.8,val(x.wind),'wt',10,['var(--soft)','var(--windbg)','color-mix(in srgb,var(--wind) 32%,var(--bg))','color-mix(in srgb,var(--wind) 55%,var(--bg))'][wk[2]])+
      `<path class="hit" d="${seg(80,198,a,a+15)}"/></g>`}
   const c=sel!=null?M.n24[sel]:M.now,b=band(c.t);
+  const [ux,uy]=P(OUT,Math.max(na,-179.7)); // at midnight itself a full circle would start where it ends, and not draw
+  o+=`<path class="until" d="M${ux.toFixed(1)} ${uy.toFixed(1)}A${OUT} ${OUT} 0 ${na<0?1:0} 1 200 ${200+OUT}v-6"/>`;
   o+=`<circle class="handb" cx="${x1}" cy="${y1}" r="4.5"/>`;
   const C=(y,s,t,k='',w=400)=>`<text x="200" y="${y}" font-size="${s}" font-weight="${w}" class="${k}">${t}</text>`,on=sel!=null;
   o+=C(149,14,on?`${day(c.d)}, ${hr(c.h)}`:`${day(M.nd)}, ${clock(M.nh)}`,'mid')+`<text x="204" y="201" font-size="58" font-weight="700" style="fill:${tint(b)}">${c.t}°</text>`+C(222,18,b[1],'',700)+C(241,14,on?(c.feels!=null?`Feels like ${c.feels}°`:c.sky==null?'':`${SKY[skyLvl(c.sky)]} sky`):`High ${M.hiH.t}°, low ${M.loH.t}°`,'mid')+C(258,14,c.wind==null?'Wind –':`${c.dir||''} ${c.wind} mph`,'wtx',700);
   const nd=nextDate(M.nd);
-  return `<svg class="wheel" viewBox="0 0 400 408" role="img" tabindex="0" aria-label="Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
-   <text class="cor" x="4" y="14">Sunrise</text><text class="cob" x="4" y="31">${clock(M.sun[0])}</text><text class="cor e" x="396" y="14">Sunset</text><text class="cob e" x="396" y="31">${clock(M.sun[1])}</text>
-   <text class="cor" x="4" y="388">After midnight</text><text class="cob" x="4" y="404">${day(nd)}</text><text class="cor e" x="396" y="388">Now Until Midnight</text><text class="cob e" x="396" y="404">${day(M.nd)}</text></svg>`}
+  return `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" aria-label="Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
+   <text class="cor" x="-3" y="10">Sunrise</text><text class="cob" x="-3" y="27">${clock(M.sun[0])}</text><text class="cor e" x="403" y="10">Sunset</text><text class="cob e" x="403" y="27">${clock(M.sun[1])}</text>
+   <text class="cor" x="-3" y="396">After midnight</text><text class="cob" x="-3" y="412">${day(nd)}</text><text class="cor e" x="403" y="396">Now Until Midnight</text><text class="cob e" x="403" y="412">${day(M.nd)}</text></svg>`}
 function key(){return `<p class="key">Rings, outside in: sky, hour, <b class="kr">rain or snow %</b>, <b class="kt">temperature</b>, <b class="kw">wind mph</b>. Tap an hour for its details.</p>`}
 const amtRow=(k,s)=>{const A=AMT[k],on=s&&s.v>=A.min,t=on&&A.say(s.v);return `<div class="${A.row}${on?' on':''}">${on?A.ic(13)+t+(s.part?'+':'')+(t=='trace'?'':' in'):!s||s.part?'–':'0 in'}</div>`};
 // when nothing is coming, one line says so and how far the amounts reach. Snow is only named when it is cold enough to wonder
