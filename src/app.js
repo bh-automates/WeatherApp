@@ -2,9 +2,16 @@
 const SNAP=window.SNAP||null,KEY='bh-weather-v1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
-const saved=store.get(),S={places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false,xl:saved.xl!==false,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,al:saved.al||{},frame:0,moon:0,dark:0};
+const saved=store.get(),S={places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false,xl:saved.xl!==false,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,al:saved.al||{},frame:0,moon:0,dark:0,
+  look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),home:saved.home===true};
+// ---- what can be shown: every part, its name and the tab it lives on. Each tab, and My page, can leave parts out; My page has its own order ----
+const PARTS=[['wheel','24-hour wheel',0],['today','Today in four parts',0],['five','Next 5 days',1],['amt','Rain and snow bars',1],['pop','Rain chance and cloud',1],['temp','Temperature curve',1],['wind','Wind curve',1],['radar','Radar',3],['seven','7 days by time of day',2],['moon','Moon tonight',4],['orbit','Why the Moon looks that way',4],['cal','Moon phases and calendar',4],['sky','Night sky',4]];
+const ALL=PARTS.map(p=>p[0]),MY=5,known=a=>Array.isArray(a)?ALL.filter(x=>a.includes(x)):[];
+S.off=known(saved.off);S.myOff=known(saved.myOff);S.ord=Array.isArray(saved.ord)?[...new Set(saved.ord.filter(x=>ALL.includes(x)))]:[];S.ord.push(...ALL.filter(x=>!S.ord.includes(x)));
+S.noTab=Array.isArray(saved.noTab)?[0,1,2,3,4,5].filter(i=>saved.noTab.includes(i)):[];if(S.noTab.length>5)S.noTab=[];
+if(S.bands)TEMP=S.bands;
 if(S.at>=S.places.length)S.at=0;
-const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,al:S.al});
+const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab});
 const nowMs=()=>SNAP?SNAP.now:Date.now();
 const get=async u=>{for(let i=0;;i++){const c=new AbortController(),t=setTimeout(()=>c.abort(),15e3);try{const r=await fetch(u,{signal:c.signal});if(r.ok)return await r.json();if(r.status==404)throw Object.assign(new Error('not found'),{stop:1});throw new Error(r.status)}catch(e){if(e.stop||i>=2)throw e;await new Promise(z=>setTimeout(z,700*(i+1)))}finally{clearTimeout(t)}}};
 async function load(p){
@@ -18,7 +25,7 @@ async function load(p){
 async function refresh(){
   if(S.busy||SNAP||!here())return;S.busy=true;const p=here();draw();
   if(p.me)await follow(p);
-  checkAlerts();if(S.tab==3)loadRadar();
+  checkAlerts();if(wantsRadar())loadRadar();
   try{S.data[id(p)]=await load(p);S.err=false;if(!p.name)p.name=S.data[id(p)].city;const ids=S.places.map(id);for(const k in S.data)if(!ids.includes(k))delete S.data[k];for(const k in S.al)if(!ids.includes(k))delete S.al[k];save()}catch(e){S.err=e&&e.stop?'far':true;console.warn("forecast:",e&&e.message)}
   S.busy=false;draw();if(p!==here())refresh();
 }
@@ -30,8 +37,9 @@ async function checkAlerts(){
   if(asking==k)asking='';if(S.places.some(x=>id(x)==k))save();else delete S.al[k];draw();
 }
 const alerts=()=>{const a=here()&&S.al[id(here())];return a?a.L.filter(x=>!x.off||x.off>nowMs()):[]},unsure=()=>{const a=here()&&S.al[id(here())];return !!(a&&a.err&&nowMs()-a.at>15*6e4)};
-// ---- radar: fetched only when its tab is open, and again every ten minutes while it is ----
+// ---- radar: fetched only when its tab is open, and again every ten minutes while it is. On My page it counts as open ----
 const RD={F:[],at:0,busy:false,err:false};let play=0;
+const on=k=>!S.off.includes(k),onMy=k=>!S.myOff.includes(k),wantsRadar=()=>S.tab==3||S.tab==MY&&onMy('radar');
 async function loadRadar(force){
   if(SNAP||RD.busy||!here()||!covers(here())||(!force&&nowMs()-RD.at<10*6e4))return;RD.busy=true;const ms=nowMs();
   try{const [run,seen]=await Promise.all([radarRun(),radarSeen()]);RD.F=radarFrames(run,ms,seen);RD.at=ms;RD.err=false}catch{RD.err=true}
@@ -39,41 +47,63 @@ async function loadRadar(force){
 }
 const halt=()=>{clearInterval(play);play=0};
 function frame(i){S.frame=i;const m=document.querySelector('.map'),f=RD.F[i];if(!m||!f)return;m.querySelectorAll('.fr').forEach((x,k)=>x.classList.toggle('on',k==i));m.querySelector('.tag').textContent=radarTag(f,M.src.tz);document.querySelector('.leg').outerHTML=legend(f);document.querySelectorAll('[data-frame]').forEach((b,k)=>b.classList.toggle('on',k==i));shown=view()}
-function radar(L){
+function radar(L,cw){
   const p=here(),none=(t,b='')=>`<section><h2>Radar, next 6 hours</h2><p>${t}</p>${b}</section>`;
   if(SNAP)return none('Radar works once the app has its own address.');
   if(!covers(p))return none('This radar covers the lower 48 states only.');
   const old=nowMs()-RD.at>40*6e4;
   if(!RD.F.length||old)return none(RD.err&&!RD.busy?'The radar service didn’t answer.':'Getting the radar…',RD.err&&!RD.busy?'<button class="wide" data-do="radar">Try again</button>':'');
-  const r=x=>Math.round(x),bar=alerts().length?1:0,w=L=='desk'?[860,r(max([440,min([760,G.H-90-bar*62])]))]:L=='side'?[r(G.W*.41),max([240,r(G.H-68-bar*50)])]:(q=>[q,min([q,r(max([300,G.H-330-bar*56]))])])(r(min([innerWidth,640]))-24);
+  const r=x=>Math.round(x),bar=alerts().length?1:0,w=cw?[r(cw),r(min([cw,400,max([300,G.H-150])]))]:L=='desk'?[860,r(max([440,min([760,G.H-90-bar*62])]))]:L=='side'?[r(G.W*.41),max([240,r(G.H-68-bar*50)])]:(q=>[q,min([q,r(max([300,G.H-330-bar*56]))])])(r(min([innerWidth,640]))-24);
   return radarView(M,p,RD.F,min([S.frame,RD.F.length-1]),w[0],w[1],M.src.tz);
 }
 const at='viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
 const I={re:`<svg ${at}><path d="M20 11a8 8 0 0 0-14.6-3.6L4 9M4 4v5h5M4 13a8 8 0 0 0 14.6 3.6L20 15M20 20v-5h-5"/></svg>`,sh:`<svg ${at}><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>`,se:`<svg ${at}><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>`,x:`<svg ${at}><path d="M6 6l12 12M18 6L6 18"/></svg>`,
  pin:`<svg ${at} class="pin"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>`,
- tabs:[`<svg ${at}><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v4.5M21 12h-4.5M12 21v-4.5M3 12h4.5"/></svg>`,`<svg ${at}><path d="M5 20v-8M12 20V5M19 20v-11"/></svg>`,`<svg ${at}><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14M15 5v14"/></svg>`,`<svg ${at}><circle cx="12" cy="12" r="9"/><path d="M12 12 18 6M12 7.5A4.5 4.5 0 1 0 16.5 12"/><circle cx="12" cy="12" r=".6"/></svg>`,`<svg ${at}><path d="M15.5 14.5A7 7 0 0 1 9 4.6a7.6 7.6 0 1 0 10 9 7 7 0 0 1-3.5.9ZM18 3v4M16 5h4"/></svg>`]};
+ tabs:[`<svg ${at}><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v4.5M21 12h-4.5M12 21v-4.5M3 12h4.5"/></svg>`,`<svg ${at}><path d="M5 20v-8M12 20V5M19 20v-11"/></svg>`,`<svg ${at}><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14M15 5v14"/></svg>`,`<svg ${at}><circle cx="12" cy="12" r="9"/><path d="M12 12 18 6M12 7.5A4.5 4.5 0 1 0 16.5 12"/><circle cx="12" cy="12" r=".6"/></svg>`,`<svg ${at}><path d="M15.5 14.5A7 7 0 0 1 9 4.6a7.6 7.6 0 1 0 10 9 7 7 0 0 1-3.5.9ZM18 3v4M16 5h4"/></svg>`,`<svg ${at}><path d="M4 4.5h16v5H4zM4 13h7v6.5H4zM14.5 13H20v6.5h-5.5z"/></svg>`],
+ ed:`<svg ${at}><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19ZM13.5 7l3.5 3.5"/></svg>`,up:`<svg ${at}><path d="M12 19V5M6 11l6-6 6 6"/></svg>`,gr:`<svg ${at}><path d="M5 9h14M5 15h14"/></svg>`};
 let M=null;
 const stamp=ms=>{const q=zoned(M?M.src.tz:Intl.DateTimeFormat().resolvedOptions().timeZone)(ms),t=clock(q.h+q.m/60);return q.d==(M?M.nd:q.d)?t:`${day(q.d)}, ${t}`};
 const FORM='<form class="add"><input name="q" placeholder="Zip code or town" aria-label="Zip code or town" autocomplete="off"><button>Add</button></form>';
 const LOC=`<button class="wide" data-do="locate">${I.pin}Use my location</button>`;
-const TABS=['24 hours','5 days','7 days','Radar','Sky'];
+const TABS=['24 hours','5 days','7 days','Radar','Sky','My page'];
+const tabs=()=>TABS.map((_,i)=>i).filter(i=>!S.noTab.includes(i));
+// the parts one page can hold. On a computer the three forecast tabs are one page
+const partsOf=p=>PARTS.filter(x=>p==MY||x[2]==p||p<3&&x[2]<3&&shape()=='desk');
+const edit=p=>`<button class="ed" data-edit="${p}">${I.ed}Edit this page</button>`,bare=p=>`<p class="bare">Every part of this page is turned off.</p>${edit(p)}`;
+// My page: the parts in their own order. Curves that follow each other share one heading, and wide screens fill the shortest column next
+const TALL={wheel:480,today:330,five:330,amt:150,pop:130,temp:130,wind:130,radar:600,seven:500,moon:170,orbit:400,cal:430,sky:900};
+function myPage(L,o){
+  const B=[];for(const k of S.ord.filter(onMy)){const l=B[B.length-1];if(CHARTS.includes(k)&&l&&CHARTS.includes(l[0]))l.push(k);else B.push([k])}
+  const n=L=='desk'?3:L=='side'?2:1,cw=L=='phone'?0:Math.floor((L=='desk'?Math.min(G.W,1440)-68-2*36:G.W-66-20-24-22)/n);
+  const D={wheel:()=>`<section><h2>Next 24 hours</h2>${o.W}${key()}</section>`,today:()=>today(M),five:()=>five(M),seven:()=>seven(M),radar:()=>radar(L,cw),sky:o.stars};
+  const C=Array.from({length:n},()=>({h:0,b:[]}));PT={parts:{}};
+  for(const b of B){const h=CHARTS.includes(b[0])?curves(M,360,84,0,b):D[b[0]]?D[b[0]]():o.moon([b[0]]).replace(' id="moon"','');if(!h)continue;const c=C.reduce((a,c)=>c.h<a.h?c:a),i=b.join('-');c.b.push(i);c.h+=b.reduce((s,k)=>s+TALL[k],0);PT.parts[i]=h}
+  PT.key=L+C.map(c=>c.b).join('|');
+  const wrap=i=>`<div data-part="${i}">${PT.parts[i]}</div>`,cols=C.map(c=>c.b.map(wrap).join('')).join('</div><div>');
+  return B.length?(n>1?`<div class="mc"><div>${cols}</div></div>`:cols):bare(MY).split('<button')[0];
+}
+let PT=null;
 function view(){
-  mk=0;
+  mk=0;PT=null;
   if(!here())return `<main class="load hi"><h1>Weather</h1><p>Type your zip code to start. This device will remember it.</p>${FORM}${LOC}<div class="msg" role="status"></div></main>`;
-  const p=here(),src=S.data[id(p)];M=src?model(src,nowMs(),S.xl):null;
+  const p=here(),src=S.data[id(p)];M=src?model(src,nowMs(),S.xl,S.amt):null;
   if(M&&S.sel!=null){const i=M.n24.findIndex(x=>x.ms==S.selMs);S.sel=i<0?null:i} // a tapped hour stays the same hour as time moves on
   const old=src&&nowMs()-src.at>3*36e5;
-  const L=shape(),dt=L=='desk'&&M?`<div class="dt" role="group" aria-label="Views">${[['Forecast',0],['Radar',3],['Sky',4]].map(([n,i])=>`<button data-tab="${i}" class="${(S.tab<3?0:S.tab)==i?'on':''}">${n}</button>`).join('')}</div>`:'';
+  const L=shape(),dt=L=='desk'&&M?`<div class="dt" role="group" aria-label="Views">${[['Forecast',tabs().find(i=>i<3)??-1],['Radar',3],['Sky',4],['My page',MY]].filter(([n,i])=>tabs().includes(i)).map(([n,i])=>`<button data-tab="${i}" class="${S.tab==i||S.tab<3&&i<3?'on':''}">${n}</button>`).join('')}</div>`:'';
   const head=`<header><button class="pl" data-do="settings" aria-label="Change place"><b>${p.me?I.pin:''}${esc(p.name||p.zip||'Your location')}</b><span>${S.xl?'Excel temps, ':esc(p.zip?p.zip+', ':'')}${S.busy?'updating…':src?'updated '+stamp(src.at):'not loaded yet'}</span></button>${dt}<button class="ib${S.busy?' spin':''}" data-do="refresh" aria-label="Refresh">${I.re}<span class="lb">Refresh</span></button><button class="ib" data-do="share" aria-label="Share a picture">${I.sh}<span class="lb">Share</span></button><button class="ib" data-do="settings" aria-label="Settings">${I.se}<span class="lb">Settings</span></button></header>`;
   if(!M)return head+`<main class="load">${S.busy?'Getting the forecast from weather.gov…':`<div>${S.err=='far'?'weather.gov has no forecast for this spot. It covers the United States only.':S.err?'weather.gov didn’t answer. Check your connection, then try again.':'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`;
   const warn=SNAP?`<div class="warn">${esc(SNAP.note)}</div>`:S.err?`<div class="warn">weather.gov isn’t answering right now. This is the forecast from ${stamp(src.at)}. ${unsure()?'Storm warnings can’t be checked either. ':''}Tap refresh to try again.</div>`:old&&!S.busy?`<div class="warn">This forecast is from ${stamp(src.at)}. Tap refresh for a new one.</div>`:unsure()?'<div class="warn">weather.gov isn’t answering about storm warnings right now, so none are shown.</div>':'';
   const bar=alertBar(alerts(),nowMs(),src.tz),say=`<div class="say">${M.line}</div>`,W=`<div id="wh">${wheel(M,S.sel)}</div>`;
-  const nav=`<nav aria-label="Views">${TABS.map((x,i)=>`<button data-tab="${i}" class="${i==S.tab?'on':''}"${i==S.tab?' aria-current="page"':''}>${I.tabs[i]}${x}</button>`).join('')}</nav>`;
-  const top=bar+warn,where={lat:src.lat,lon:src.lon},ms=Math.floor(nowMs()/6e4)*6e4,sky=()=>moonView(ms,where,src.tz,S.moon)+skyView(M,ms,where,src.tz,{t:S.dark,face:S.face});
-  if(L=='desk'&&S.tab>2)return head+top+(S.tab==3?`<main class="radv">${radar(L)}</main>`:`<main class="skyv">${sky()}</main>`);
-  if(L=='desk')return head+top+say+`<main class="d3"><div>${five(M)}${curves(M,500,84,56)}</div>${seven(M)}<div><section><h2>Next 24 hours</h2>${W}${key()}</section>${today(M)}</div></main>`;
-  if(L=='side')return nav+[()=>`<main class="v0">${W}<div class="col">${head+top+say+today(M)}</div></main>`,()=>`<main class="v1">${head+top}<div class="two">${five(M)}${curves(M,380,50,34)}</div></main>`,()=>`<main class="v2">${head+top+seven(M)}</main>`,()=>`<main class="radv">${head+top+radar(L)}</main>`,()=>`<main>${head+top}<div class="skyv">${sky()}</div></main>`][S.tab]();
-  return head+top+[()=>say+`<main>${W}${key()}${today(M)}</main>`,()=>`<main>${five(M)}${curves(M)}</main>`,()=>`<main>${seven(M)}</main>`,()=>`<main class="radv">${radar(L)}</main>`,()=>`<main>${sky()}</main>`][S.tab]()+nav;
+  const nav=`<nav aria-label="Views">${tabs().map(i=>`<button data-tab="${i}" class="${i==S.tab?'on':''}"${i==S.tab?' aria-current="page"':''}>${I.tabs[i]}${TABS[i]}</button>`).join('')}</nav>`;
+  const top=bar+warn,where={lat:src.lat,lon:src.lon},ms=Math.floor(nowMs()/6e4)*6e4,moon=k=>moonView(ms,where,src.tz,S.moon,k),stars=()=>skyView(M,ms,where,src.tz,{t:S.dark,face:S.face});
+  if(S.tab==MY){const m=myPage(L,{W,moon,stars}),t=head+top+say+`<div class="edt">${edit(MY)}</div>`;PT.parts.top=t;PT.key+=nav;
+    const T=`<div data-part="top" class="ct0">${PT.parts.top}</div>`;return L=='side'?nav+`<main class="my">${T}${m}</main>`:T+`<main class="my">${m}</main>`+(L=='desk'?'':nav)}
+  const p0=partsOf(S.tab<3&&L=='desk'?0:S.tab),some=p0.some(x=>on(x[0])),end=S.tab==2&&L!='desk'||S.tab==3?'':edit(S.tab),only=h=>some?h:bare(S.tab);
+  const wh=on('wheel')?W:'',td=on('today')?today(M):'',fv=on('five')?five(M):'',cv=(w,h,s)=>curves(M,w,h,s,CHARTS.filter(on)),sv=on('seven')?seven(M):'',sky=()=>moon(['moon','orbit','cal'].filter(on))+(on('sky')?stars():''),rd=()=>on('radar')?radar(L):bare(3);
+  if(L=='desk'&&S.tab>2)return head+top+(S.tab==3?`<main class="radv">${rd()}</main>`:`<main class="skyv">${only(sky())}</main>${some?`<div class="edb">${end}</div>`:''}`);
+  if(L=='desk')return head+top+say+(some?`<main class="d3">${[fv+cv(500,84,56),sv,(wh&&`<section><h2>Next 24 hours</h2>${wh}${key()}</section>`)+td].filter(Boolean).map(x=>`<div>${x}</div>`).join('')}</main><div class="edb">${end}</div>`:`<main>${bare(0)}</main>`);
+  if(L=='side')return nav+[()=>`<main class="v0">${wh}<div class="col">${head+top+say+(some?td+end:bare(0))}</div></main>`,()=>`<main class="v1">${head+top}${some?`<div class="two">${[fv,cv(380,50,34)].filter(Boolean).join('')}</div>${end}`:bare(1)}</main>`,()=>`<main class="v2">${head+top+(sv||bare(2))}</main>`,()=>`<main class="radv">${head+top+rd()}</main>`,()=>`<main>${head+top}${some?`<div class="skyv">${sky()}</div>${end}`:bare(4)}</main>`][S.tab]();
+  return head+top+[()=>say+`<main>${some?(wh&&wh+key())+td+end:bare(0)}</main>`,()=>`<main>${some?fv+cv()+end:bare(1)}</main>`,()=>`<main>${sv||bare(2)}</main>`,()=>`<main class="radv">${rd()}</main>`,()=>`<main>${some?sky()+end:bare(4)}</main>`][S.tab]()+nav;
 }
 // ---- one of three arrangements, sized to fill the screen: upright phone, sideways (phone, tablet, small window) and wide computer ----
 const shape=()=>innerWidth>=1250&&innerHeight>=560?'desk':innerWidth>=560&&innerWidth>innerHeight*1.2?'side':'phone';
@@ -84,20 +114,82 @@ function fit(){
   for(const k of ['phone','side','desk'])R.classList.toggle(k,k==L);
   R.style.setProperty('--z',z.toFixed(3));R.style.setProperty('--H',H.toFixed(1)+'px');R.style.setProperty('--wh',Math.min(H-16,W*.455).toFixed(1)+'px');
 }
-let shown='',tabNow=-1;
+let shown='',tabNow=-1,io=null;
+// on My page the radar pictures wait until you scroll near them
+function feedSoon(el){const m=document.querySelector('.map');if(io){io.disconnect();io=null}if(!m)return;if(S.tab!=MY||!window.IntersectionObserver)return feed(el);io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){io.disconnect();feed(el)}},{rootMargin:'500px'});io.observe(m)}
 function draw(){
-  fit();const html=view();if(html===shown)return;shown=html;
-  const el=document.getElementById('app'),f=document.activeElement,on=f&&el.contains&&el.contains(f)&&f.closest&&f.closest('[data-do],[data-tab],[data-face],[data-dark],[data-moon],[data-frame],[data-play],.wheel'),key=on&&['face','dark','moon','frame','play'].find(x=>on.dataset[x]!=null),k=on&&(key?`[data-${key}="${on.dataset[key]}"]`:on.dataset.do?`.${on.className.split(' ')[0]}[data-do="${on.dataset.do}"]`:on.dataset.tab?`[data-tab="${on.dataset.tab}"]`:'.wheel');
-  const mn=tabNow==S.tab&&document.querySelector('main'),y=mn?mn.scrollTop:0;tabNow=S.tab;el.innerHTML=html;if(y)document.querySelector('main').scrollTop=y;if(document.querySelector('.map'))feed(el);if(k){const n=document.querySelector(k);if(n)n.focus({preventScroll:true})}
+  fit();const was=PT,html=view();if(html===shown)return;shown=html;
+  const el=document.getElementById('app'),f=document.activeElement,on=f&&el.contains&&el.contains(f)&&f.closest&&f.closest('[data-do],[data-tab],[data-edit],[data-face],[data-dark],[data-moon],[data-frame],[data-play],.wheel'),key=on&&['face','dark','moon','frame','play'].find(x=>on.dataset[x]!=null),k=on&&(key?`[data-${key}="${on.dataset[key]}"]`:on.dataset.do?`.${on.className.split(' ')[0]}[data-do="${on.dataset.do}"]`:on.dataset.tab?`[data-tab="${on.dataset.tab}"]`:'.wheel');
+  const mn=tabNow==S.tab&&document.querySelector('main'),y=mn?mn.scrollTop:0;tabNow=S.tab;
+  // My page is long and holds the radar, so only the parts that changed are drawn again
+  if(mn&&was&&PT&&was.key===PT.key&&document.querySelector('.my')){let map=false;for(const i in PT.parts)if(PT.parts[i]!==was.parts[i]){document.querySelector(`[data-part="${i}"]`).innerHTML=PT.parts[i];map=map||i=='radar'}if(map)feedSoon(el)}
+  else{el.innerHTML=html;if(y)document.querySelector('main').scrollTop=y;feedSoon(el)}
+  if(k){const n=document.querySelector(k);if(n)n.focus({preventScroll:true})}
+}
+const pick=(k,v,L,n)=>`<div class="sg" role="group" aria-label="${n}">${L.map(([a,t])=>`<button data-set="${k}" data-v="${a}" class="${v==a?'on':''}" aria-pressed="${v==a}">${t}</button>`).join('')}</div>`;
+const sw_=(k,v,t)=>`<button class="tg" role="switch" aria-checked="${!!v}" data-sw="${k}"><span>${t}</span><i></i></button>`;
+const fold=(k,t,sum,body)=>`<details class="fold" data-k="${k}"><summary><h3>${t}<span>${sum}</span></h3></summary>${body}</details>`;
+// ---- temperature bands: the words, colors and starting degrees, as in the Excel app until you change them ----
+let bandEd=false;
+function bandFold(){
+  const B=wholeBands(),n=B.length;
+  if(!bandEd)return `<p>${S.bands?'Your own bands.':'Same words and colors as the Excel app.'}</p><div class="bands">${B.map((b,i)=>`<span style="background:${b[2]};color:${inkOn(b[2])}"><b>${b[1]}</b>${i?b[0]+'°+':B[1][0]-1+'° or less'}</span>`).join('')}</div><button class="wide" data-do="bandEd">Change the bands</button>`;
+  return `<p>Tap a color or a word to change it. The number is the degree where that band starts.</p>${B.map((b,i)=>`<div class="be"><input type="color" value="${b[2]}" data-b="${i}" data-f="2" aria-label="Color for ${b[1]}"><input class="bw" value="${b[1]}" maxlength="14" data-b="${i}" data-f="1" aria-label="Word for band ${i+1}" autocomplete="off">${i?`<button data-bs="${i}" data-by="-1" aria-label="Start ${b[1]} one degree lower">−</button><input class="bn" type="number" value="${b[0]}" data-b="${i}" data-f="0" aria-label="${b[1]} starts at"><button data-bs="${i}" data-by="1" aria-label="Start ${b[1]} one degree higher">+</button>`:`<em>${B[1][0]-1}° or less</em>`}<button class="bx" data-bx="${i}" aria-label="Remove ${b[1]}"${n<3?' disabled':''}>${I.x}</button></div>`).join('')}
+  ${n<12?'<button class="wide" data-do="bandAdd">Add a band</button>':''}${S.bands?'<button class="wide" data-do="bandReset">Put back the Excel bands</button>':''}<button class="wide dn" data-do="bandEd">Done</button>`;
+}
+function setBands(B){const c=B&&cleanBands(B);if(B&&!c)return;S.bands=c;TEMP=c||BASE;save();draw();paint()}
+function bandChange(e){const i=+e.dataset.b,f=+e.dataset.f,B=wholeBands();if(f==0){const lo=i>1?B[i-1][0]+1:-60,hi=i<B.length-1?B[i+1][0]-1:130,v=Math.round(+e.value);if(e.value.trim()!==''&&Number.isFinite(v))B[i][0]=Math.min(hi,Math.max(lo,v))}else if(String(e.value).trim())B[i][f]=e.value;setBands(B)}
+const bandStep=(i,by)=>{const B=wholeBands(),v=B[i][0]+by;if(v>(i>1?B[i-1][0]:-61)&&v<(i<B.length-1?B[i+1][0]:131)){B[i][0]=v;setBands(B)}else toast(by>0?`${B[i+1]?B[i+1][1]+' starts there':'That’s as high as it goes'}`:`${i>1?B[i-1][1]+' starts there':'That’s as low as it goes'}`)};
+function bandAdd(){const B=wholeBands(),l=B[B.length-1];if(l[0]>125){toast('There’s no room above the last band');return}B.push([Math.min(l[0]+10,130),'New band','#8e44ad']);setBands(B);const w=dlg().querySelectorAll('.bw');w[w.length-1].select()}
+function bandDrop(i){const B=wholeBands();B.splice(i,1);B[0][0]=-99;setBands(B)}
+// ---- editing a page: switches for its parts and, on My page, their order ----
+let SH='set';
+function editSheet(p){
+  const my=p==MY,L=my?S.ord.map(k=>PARTS.find(x=>x[0]==k)):partsOf(p),has=my?onMy:on,n=shape()=='desk'&&p<3?'Forecast':TABS[p];
+  return `<div class="sheet"><h2>Edit ${n}<button class="ib" data-do="close" aria-label="Close">${I.x}</button></h2><p class="cap up">${my?'Turn parts on or off. To move one, drag its two lines or tap the arrow.':'Turn parts of this page on or off. My page keeps its own list.'}</p>
+  <div class="el">${L.map(([k,t],i)=>`<div class="er" data-id="${k}">${my?`<button class="gr" data-grip="${k}" aria-label="Drag ${t}">${I.gr}</button><button class="mv" data-up="${k}" aria-label="Move ${t} up"${i?'':' disabled'}>${I.up}</button>`:''}${sw_((my?'my:':'at:')+k,has(k),t)}</div>`).join('')}</div>
+  ${my?`<div class="fold">${sw_('home',S.home,'Open the app on My page')}</div>`:''}<button class="wide" data-do="partReset">${my?'Put back the usual order':'Show everything'}</button><button class="wide dn" data-do="close">Done</button></div>`;
+}
+// draws the open sheet again where it stands: same folds open, same place, same button in focus
+function paint(msg){
+  const q=dlg(),b=q.querySelector&&q.querySelector('.sheet'),y=b?b.scrollTop:0,open=b?[...q.querySelectorAll('details[open]')].map(x=>x.dataset.k):[],f=document.activeElement,ks=['do','sw','v','up','bs','b','bx'].filter(k=>f&&q.contains(f)&&f.dataset&&f.dataset[k]!=null).map(k=>`[data-${k}="${f.dataset[k]}"]`).join('')+(f&&f.dataset&&f.dataset.by?`[data-by="${f.dataset.by}"]`:'')+(f&&f.dataset&&f.dataset.f?`[data-f="${f.dataset.f}"]`:'');
+  q.setAttribute('aria-label',SH=='set'?'Settings':'Edit this page');q.innerHTML=SH=='set'?sheet(msg):editSheet(+SH.slice(5));
+  open.forEach(k=>{const d=q.querySelector(`details[data-k="${k}"]`);if(d)d.open=true});q.querySelector('.sheet').scrollTop=y;if(ks){const n=q.querySelector(ks);if(n)n.focus({preventScroll:true})}
+}
+function flip(k){
+  const [a,b]=k.split(':'),tog=(L,x)=>L.includes(x)?L.filter(y=>y!=x):L.concat(x);
+  if(a=='rain'||a=='snow')S.amt={...S.amt,[a]:!S.amt[a]};
+  else if(a=='home')S.home=!S.home;
+  else if(a=='at')S.off=tog(S.off,b);
+  else if(a=='my')S.myOff=tog(S.myOff,b);
+  else if(a=='tab'){const n=tog(S.noTab,+b);if(n.length>5){toast('Keep at least one tab');return}S.noTab=n;if(S.home&&n.includes(MY))S.home=false;if(n.includes(S.tab))go(tabs()[0])}
+  save();draw();paint();if(wantsRadar())loadRadar();
+}
+const reorder=L=>{S.ord=L;save();draw();paint()};
+// drag a part by its two lines: the row follows the finger past its neighbors, and the page follows when you let go
+function drags(q){
+  let row=null;
+  q.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.closest('.gr');if(!g||e.button)return;e.preventDefault();row=g.closest('.er');row.classList.add('mvg');try{g.setPointerCapture(e.pointerId)}catch{}});
+  q.addEventListener('pointermove',e=>{if(!row)return;const box=q.querySelector('.sheet'),r=box.getBoundingClientRect();if(e.clientY<r.top+60)box.scrollTop-=9;else if(e.clientY>r.bottom-60)box.scrollTop+=9;
+    for(const o of row.parentElement.children){if(o===row)continue;const b=o.getBoundingClientRect(),mid=b.top+b.height/2,after=row.compareDocumentPosition(o)&4;if(after&&e.clientY>mid)o.after(row);else if(!after&&e.clientY<mid){o.before(row);break}}});
+  const end=()=>{if(!row)return;row.classList.remove('mvg');const L=[...row.parentElement.children].map(x=>x.dataset.id);row=null;reorder(L)};
+  q.addEventListener('pointerup',end);q.addEventListener('pointercancel',end);
+}
+// ---- light or dark: as the device says, unless you picked one ----
+function theme(){
+  const t=document.documentElement.dataset.theme||new URLSearchParams(location.search).get('theme')||(S.look=='auto'?'':S.look);DARK=t?t=='dark':matchMedia('(prefers-color-scheme:dark)').matches;
+  document.documentElement.classList.toggle('dark',DARK);document.querySelectorAll('meta[name=theme-color]').forEach(m=>{m.content=(t?DARK:/dark/.test(m.media||m.getAttribute('media')))?'#121417':'#ffffff'});
 }
 function sheet(msg=''){
   return `<div class="sheet"><h2>Settings<button class="ib" data-do="close" aria-label="Close settings">${I.x}</button></h2>
   <div class="fold"><h3>Places</h3>${S.places.map((p,i)=>`<div class="pl2${i==S.at?' on':''}"><button data-place="${i}"><b>${p.me?I.pin:''}${esc(p.name||p.zip||'Your location')}</b><span>${p.me?'My location':esc(p.zip||'')}</span></button>${S.places.length>1?`<button class="rm" data-rm="${i}" aria-label="Remove ${esc(p.name||p.zip||'your location')}">Remove</button>`:''}</div>`).join('')}
   ${FORM}${LOC}<div class="msg" role="status">${msg}</div></div>
-  <div class="fold"><h3>Excel temperatures<span>${S.xl?'On':'Off'}</span></h3><p>${S.xl?'Each hour goes up 5%. Then add 3° under a mostly clear sky and 4° in humid air (over 70%), and take off 3° in wind over 7 mph. “Feels like” stays weather.gov’s.':'You’re seeing weather.gov’s own temperatures.'}</p><button class="wide" data-do="xl">${S.xl?'Use weather.gov’s temperatures':'Use my Excel adjustment'}</button></div>
-  <div class="fold"><h3>Your temperature words</h3><p>Same words and colors as the Excel app</p><div class="bands">${TEMP.map((b,i)=>`<span style="background:${b[2]};color:${inkOn(b[2])}"><b>${b[1]}</b>${i?Math.ceil(b[0])+'°+':'10° or less'}</span>`).join('')}</div></div>
+  <div class="fold"><h3>Light or dark</h3>${pick('look',S.look,[['auto','Automatic'],['light','Light'],['dark','Dark']],'Light or dark')}<p>${S.look=='auto'?'Automatic follows your device.':'Stays this way, whatever your device does.'}</p></div>
+  ${fold('amt','Rain and snow amounts',S.amt.rain&&S.amt.snow?'Both':S.amt.rain?'Rain':S.amt.snow?'Snow':'Off',`<p>Inches for each day, and bars for the next 48 hours. Each one shows only when some is coming, so summer has rain and winter has mostly snow.</p>${sw_('rain',S.amt.rain,'Inches of rain')}${sw_('snow',S.amt.snow,'Inches of snow')}`)}
+  ${fold('xl','Excel temperatures',S.xl?'On':'Off',`<p>${S.xl?'Each hour goes up 5%. Then add 3° under a mostly clear sky and 4° in humid air (over 70%), and take off 3° in wind over 7 mph. “Feels like” stays weather.gov’s.':'You’re seeing weather.gov’s own temperatures.'}</p><button class="tg" role="switch" aria-checked="${S.xl}" data-do="xl"><span>Use my Excel adjustment</span><i></i></button>`)}
+  ${fold('bands','Temperature words and colors',S.bands?'Changed':'Excel’s own',bandFold())}
+  ${fold('tabs','Tabs and pages',S.noTab.length?`${6-S.noTab.length} of 6 showing`:'All showing',`<p>Turn off a tab you don’t use. To choose what a page holds, tap Edit this page on it.</p>${TABS.map((t,i)=>sw_('tab:'+i,!S.noTab.includes(i),t)).join('')}`)}
   ${fullRow()}
-  <div class="fold"><h3>Light or dark<span>Follows your device</span></h3></div>
   <div class="fold"><p>Forecast from weather.gov, the National Weather Service. Radar pictures come from Iowa State University, and the star map from d3-celestial. This device remembers your places.</p></div></div>`}
 // ---- full screen: browsers only allow it from a tap, so the first tap after opening does it. iPhones allow it only from the home screen ----
 const canFull=()=>!!document.fullscreenEnabled,isFull=()=>!!document.fullscreenElement,home=()=>navigator.standalone===true||matchMedia('(display-mode: fullscreen)').matches&&!isFull();
@@ -149,28 +241,30 @@ async function share(){
 }
 // ---- tabs: tap one, or swipe sideways. A swipe has to be quick and mostly level, so scrolling and taps on the wheel stay as they are,
 // and one that starts at the very edge is left to the phone's own back gesture ----
-function go(i,from=0){if(i<0||i>=TABS.length||i===S.tab)return;halt();S.tab=i;S.sel=null;S.moon=S.dark=S.frame=0;draw();if(i==3)loadRadar();scrollTo(0,0);const m=document.querySelector('main');if(from&&m&&m.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches)m.animate([{transform:`translateX(${from*48}px)`,opacity:.3},{transform:'none',opacity:1}],{duration:170,easing:'ease-out'})}
+function go(i,from=0){if(!(i>=0&&i<TABS.length)||i===S.tab)return;halt();S.tab=i;S.sel=null;S.moon=S.dark=S.frame=0;draw();if(wantsRadar())loadRadar();scrollTo(0,0);const m=document.querySelector('main');if(from&&m&&m.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches)m.animate([{transform:`translateX(${from*48}px)`,opacity:.3},{transform:'none',opacity:1}],{duration:170,easing:'ease-out'})}
 let sw=null;
 function swipes(el){
   el.addEventListener('touchstart',e=>{const t=e.touches[0],edge=28;sw=e.touches.length==1&&M&&!dlg().open&&shape()!='desk'&&!(window.visualViewport&&visualViewport.scale>1.05)&&t.clientX>edge&&t.clientX<innerWidth-edge?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
   el.addEventListener('touchmove',e=>{if(sw&&e.touches.length>1)sw=null},{passive:true});
   el.addEventListener('touchcancel',()=>{sw=null},{passive:true});
-  el.addEventListener('touchend',e=>{if(!sw)return;const t=e.changedTouches[0],x=t.clientX-sw.x,y=t.clientY-sw.y,ms=Date.now()-sw.at;sw=null;if(Math.abs(x)>50&&Math.abs(x)>2*Math.abs(y)&&ms<800){if(armed&&here())goFull(true);go(S.tab+(x<0?1:-1),x<0?1:-1)}},{passive:true});
+  el.addEventListener('touchend',e=>{if(!sw)return;const t=e.changedTouches[0],x=t.clientX-sw.x,y=t.clientY-sw.y,ms=Date.now()-sw.at;sw=null;if(Math.abs(x)>50&&Math.abs(x)>2*Math.abs(y)&&ms<800){if(armed&&here())goFull(true);const V=tabs();go(V[V.indexOf(S.tab)+(x<0?1:-1)],x<0?1:-1)}},{passive:true});
 }
 function boot(){
   if(SNAP){const DEMO=SNAP.place;S.places=[DEMO];S.at=0;S.data={[id(DEMO)]:Object.assign({at:SNAP.now,lat:DEMO.lat,lon:DEMO.lon},SNAP.src)}}
-  const mq=matchMedia('(prefers-color-scheme:dark)'),th=()=>{const t=document.documentElement.dataset.theme||new URLSearchParams(location.search).get('theme');document.documentElement.classList.toggle('dark',t?t=='dark':mq.matches)};th();mq.addEventListener('change',th);new MutationObserver(th).observe(document.documentElement,{attributeFilter:['data-theme']});
-  const link=()=>{const i=['24','5','7','radar','sky'].indexOf(location.hash.slice(1).toLowerCase());if(i>=0)go(i)};link();addEventListener('hashchange',link);
+  theme();const th=()=>{theme();draw()};matchMedia('(prefers-color-scheme:dark)').addEventListener('change',th);new MutationObserver(th).observe(document.documentElement,{attributeFilter:['data-theme']});
+  S.tab=S.home&&tabs().includes(MY)?MY:tabs()[0];
+  const link=()=>{const i=['24','5','7','radar','sky','my'].indexOf(location.hash.slice(1).toLowerCase());if(i>=0)go(i)};link();addEventListener('hashchange',link);
   draw();refresh();
-  addEventListener('resize',draw);swipes(document.getElementById('app'));
-  const tick=()=>{if(!here())return;const d=S.data[id(here())];if(!d||nowMs()-d.at>20*6e4)refresh();else{const a=S.al[id(here())];if(!a||a.err||nowMs()-a.at>4.5*6e4)checkAlerts();if(S.tab==3)loadRadar();draw()}};
+  addEventListener('resize',draw);swipes(document.getElementById('app'));drags(dlg());
+  const tick=()=>{if(!here())return;const d=S.data[id(here())];if(!d||nowMs()-d.at>20*6e4)refresh();else{const a=S.al[id(here())];if(!a||a.err||nowMs()-a.at>4.5*6e4)checkAlerts();if(wantsRadar())loadRadar();draw()}};
   setInterval(()=>{if(!document.hidden&&!dlg().open)tick()},6e4);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});addEventListener('online',()=>refresh());
   document.addEventListener('keydown',e=>{if(!e.target.closest||!e.target.closest('.wheel'))return;const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(d){e.preventDefault();S.sel=S.sel==null?(d>0?0:23):(S.sel+d+M.n24.length)%M.n24.length}else if(e.key=='Escape')S.sel=null;else return;rim();document.querySelector('.wheel').focus()});
+  document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.b!=null)bandChange(e.target)});
   document.addEventListener('submit',async e=>{e.preventDefault();const q=e.target.elements.q.value.trim(),m=e.target.parentElement.querySelector('.msg');if(!q)return;if(SNAP){m.textContent='Adding a place works once the app has its own address.';return}m.textContent='Looking…';
     try{found=await find(q);if(!found.length)m.textContent='No match. Try a 5-digit zip code.';else if(found.length==1)add(found[0]);else m.innerHTML='Which one?'+found.map((p,i)=>`<div class="pl2"><button data-found="${i}"><b>${esc(p.name)}</b><span>${esc(p.county)}</span></button></div>`).join('')}catch(x){m.textContent=x.stop?'No match for that zip code.':'The lookup didn’t answer. Try again in a moment.'}});
   document.addEventListener('click',e=>{if(armed&&here()&&!dlg().open&&!e.target.closest('input,[data-do=share],[data-do=settings]'))goFull(true)},true);
-  dlg().addEventListener('close',()=>{const b=document.querySelector('.ib[data-do=settings]');if(b)b.focus({preventScroll:true})});
+  dlg().addEventListener('close',()=>{const b=document.querySelector(SH=='set'?'.ib[data-do=settings]':'.ed');if(b)b.focus({preventScroll:true})});
   document.addEventListener('click',e=>{
     if(e.target===dlg()){dlg().close();return}
     const b=e.target.closest('button'),g=e.target.closest('.hr');
@@ -182,16 +276,26 @@ function boot(){
     else if(d.face!=null){S.face=+d.face;save();draw()}
     else if(d.dark!=null){S.dark=+d.dark;draw()}
     else if(d.moon!=null){S.moon=+d.moon;draw()}
+    else if(d.sw)flip(d.sw);
+    else if(d.set=='look'){S.look=d.v;save();theme();shown='';draw();paint()}
+    else if(d.edit!=null){SH='edit:'+d.edit;paint();dlg().showModal();dlg().querySelector('.sheet').scrollTop=0}
+    else if(d.up){const L=S.ord.slice(),i=L.indexOf(d.up);if(i>0){[L[i-1],L[i]]=[L[i],L[i-1]];reorder(L)}}
+    else if(d.bs)bandStep(+d.bs,+d.by);
+    else if(d.bx!=null){if(b.classList.contains('sure'))bandDrop(+d.bx);else{dlg().querySelectorAll('.bx.sure').forEach(x=>x.classList.remove('sure'));b.classList.add('sure');b.setAttribute('aria-label','Tap again to remove')}}
+    else if(d.do=='bandEd'){bandEd=!bandEd;paint()}
+    else if(d.do=='bandAdd')bandAdd();
+    else if(d.do=='bandReset'){setBands(null)}
+    else if(d.do=='partReset'){const p=+SH.slice(5);if(p==MY){S.ord=ALL.slice();S.myOff=[]}else{const L=partsOf(p).map(x=>x[0]);S.off=S.off.filter(x=>!L.includes(x))}save();draw();paint();if(wantsRadar())loadRadar()}
     else if(d.do=='radar')loadRadar(true);
     else if(d.do=='alerts'){const q=dlg();q.setAttribute('aria-label','Weather warnings');q.innerHTML=alertSheet(alerts(),nowMs(),M.src.tz);q.showModal()}
     else if(d.place!=null){S.at=+d.place;S.sel=null;save();dlg().close();S.err=false;draw();refresh()}
     else if(d.found!=null)add(found[+d.found]);
-    else if(d.rm!=null){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap to remove'}else{const i=+d.rm,cur=here();S.places=S.places.filter((_,k)=>k!=i);S.at=Math.max(0,S.places.indexOf(cur));save();dlg().innerHTML=sheet();draw();refresh()}}
-    else if(d.do=='settings'){dlg().setAttribute('aria-label','Settings');dlg().innerHTML=sheet();dlg().showModal()}
+    else if(d.rm!=null){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap to remove'}else{const i=+d.rm,cur=here();S.places=S.places.filter((_,k)=>k!=i);S.at=Math.max(0,S.places.indexOf(cur));save();paint();draw();refresh()}}
+    else if(d.do=='settings'){SH='set';bandEd=false;dlg().innerHTML='';paint();dlg().showModal()}
     else if(d.do=='close')dlg().close();
     else if(d.do=='full'){S.full=!isFull();save();dlg().close();goFull(S.full,true)}
     else if(d.do=='locate')locate(b.parentElement.querySelector('.msg'));
-    else if(d.do=='xl'){S.xl=!S.xl;save();dlg().close();draw()}
+    else if(d.do=='xl'){S.xl=!S.xl;save();draw();paint()}
     else if(d.do=='share')share();
     else if(d.do=='refresh'){if(SNAP)toast('Live refresh works once the app has its own address');else refresh()}
   });

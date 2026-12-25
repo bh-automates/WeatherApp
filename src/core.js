@@ -1,7 +1,16 @@
-// ---- meaning of the numbers: the bands from the original Excel dashboard ----
-const TEMP=[[-99,'Subzero','#44546a'],[10.01,'Freezing','#4472c4'],[20.01,'Cold','#5b9bd5'],[30.01,'Chilly','#00a3dd'],[40.01,'Brisk','#92d050'],[50.01,'Refreshing','#00a14a'],[65.01,'Warmer','#ffc000'],[75.01,'Hot','#ed7d31'],[82.01,'Sweltering','#c00000'],[100,'Scorching','#7a0000']];
+// ---- meaning of the numbers: the bands from the original Excel dashboard, until someone sets their own ----
+const BASE=[[-99,'Subzero','#44546a'],[10.01,'Freezing','#4472c4'],[20.01,'Cold','#5b9bd5'],[30.01,'Chilly','#00a3dd'],[40.01,'Brisk','#92d050'],[50.01,'Refreshing','#00a14a'],[65.01,'Warmer','#ffc000'],[75.01,'Hot','#ed7d31'],[82.01,'Sweltering','#c00000'],[100,'Scorching','#7a0000']];
+let TEMP=BASE,DARK=false;
 const band=t=>TEMP.reduce((a,b)=>t>=b[0]?b:a);
-const inkOn=c=>['#92d050','#ffc000','#5b9bd5','#ed7d31'].includes(c)?'#1a1a1a':'#fff';
+const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),lum=c=>rgb(c).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0),ratio=(a,b)=>{const x=lum(a)+.05,y=lum(b)+.05;return x>y?x/y:y/x};
+const own=c=>BASE.findIndex(b=>b[2]==c);
+const inkOn=c=>own(c)<0?(ratio(c,'#1a1a1a')>=ratio(c,'#ffffff')?'#1a1a1a':'#fff'):['#92d050','#ffc000','#5b9bd5','#ed7d31'].includes(c)?'#1a1a1a':'#fff';
+// a band's color as text on the page: a color someone picked is darkened or lightened until it can be read
+function tint(b){const i=own(b[2]);if(i>=0)return `var(--t${i})`;const to=DARK?255:0;for(let k=0;k<1;k+=.05){const c='#'+rgb(b[2]).map(v=>Math.round(v+(to-v)*k).toString(16).padStart(2,'0')).join('');if(ratio(c,DARK?'#1d2024':'#f3f4f5')>=4.5)return c}return DARK?'#ffffff':'#000000'}
+// bands someone changed: whole degrees, lowest first, plain words. Anything odd in the saved copy is ignored
+function cleanBands(a){if(!Array.isArray(a)||a.length<2||a.length>12)return null;const o=a.map((b,i)=>Array.isArray(b)?[i?Math.round(+b[0]):-99,String(b[1]).replace(/[<>&"]/g,'').trim().slice(0,14),String(b[2]).toLowerCase()]:[]);
+  return o.every((b,i)=>b[1]&&/^#[0-9a-f]{6}$/.test(b[2])&&Number.isFinite(b[0])&&(!i||b[0]>o[i-1][0]))?o:null}
+const wholeBands=()=>TEMP.map((b,i)=>[i?Math.ceil(b[0]):-99,b[1],b[2]]);
 const rainLvl=p=>p>=60?3:p>=35?2:p>=10?1:0;
 const skyLvl=s=>s>=75?3:s>=45?2:s>=25?1:0;
 const SKY=['Clear','Open','Partly','Cloudy'];
@@ -25,7 +34,7 @@ function sun(date,lat,lon,off){ // sunrise and sunset in local decimal hours
 const clock=x=>{let h=Math.floor(x),m=Math.round((x-h)*60);if(m==60){h++;m=0}return ((h%12)||12)+':'+String(m).padStart(2,'0')+(h<12?' AM':' PM')};
 // the correction from the original Excel dashboard, hour by hour: 5% up, then clear sky, humid air and wind
 const excel=x=>({...x,raw:x.t,t:Math.round(x.t*1.05+(x.sky!=null&&x.sky<40?3:0)+(x.hum>70?4:0)-(x.wind>7?3:0))});
-function model(src,ms,xl){ // src: {hours,tz,lat,lon}; ms: the present moment; xl: use the Excel correction
+function model(src,ms,xl,amt={rain:1,snow:1}){ // src: {hours,tz,lat,lon}; ms: the present moment; xl: use the Excel correction; amt: which amounts to show
   const z=zoned(src.tz),q=z(ms),nd=q.d,nh=q.h+q.m/60,all=xl?src.hours.map(excel):src.hours;
   let i0=all.findIndex(x=>x.ms+36e5>ms);if(i0<0)return null;
   const H=all.slice(i0),now=H[0],noon=Date.parse(nd+'T12:00Z'),lz=z(noon),off=lz.h+lz.m/60-12+(lz.d>nd?24:lz.d<nd?-24:0);
@@ -33,7 +42,7 @@ function model(src,ms,xl){ // src: {hours,tz,lat,lon}; ms: the present moment; x
   const curP=nh<6?-1:nh<12?0:nh<20?1:2;
   const days=dates.map((d,k)=>{const a=all.filter(x=>x.d==d);if(!a.length)return null;const dy=a.filter(x=>x.h>=7&&x.h<20),nt=a.filter(x=>x.h>=20).concat(all.filter(x=>x.d==nextDate(d)&&x.h<7));
     const live=k?dy:dy.filter(x=>x.ms+36e5>ms),w=k?a:a.filter(x=>x.ms+36e5>ms),ww=w.length?w:a;
-    return {d,snow:snowIn(w),hi:max(a.map(x=>x.t)),lo:min(a.map(x=>x.t)),dew:max(ww.map(x=>x.dew)),wind:max(ww.map(x=>x.wind)),gust:max(ww.map(x=>x.gust)),dir:mode(ww.map(x=>x.dir)),
+    return {d,snow:sumIn(w,'snow'),rain:sumIn(w,'rain'),hi:max(a.map(x=>x.t)),lo:min(a.map(x=>x.t)),dew:max(ww.map(x=>x.dew)),wind:max(ww.map(x=>x.wind)),gust:max(ww.map(x=>x.gust)),dir:mode(ww.map(x=>x.dir)),
       popD:live.length?max(live.map(x=>x.pop)):null,popN:nt.length?max(nt.map(x=>x.pop)):null,
       per:PER.map((p,pi)=>{const night=pi==3,dd=night?nextDate(d):d,q=all.filter(x=>x.d==dd&&x.h>=p[2]&&x.h<p[3]&&(k||pi!=curP||x.ms+36e5>ms)),past=k==0&&!night&&nh>=p[3];if(!q.length)return past?{past,empty:1}:null;
         return {past,t:Math.round(avg(q.map(x=>x.t))),wind:max(q.map(x=>x.wind)),dir:mode(q.map(x=>x.dir)),sky:avg(q.map(x=>x.sky)),pop:max(q.map(x=>x.pop)),night,dark:pi>1}})}});
@@ -42,13 +51,17 @@ function model(src,ms,xl){ // src: {hours,tz,lat,lon}; ms: the present moment; x
   const say=pk.pop==null?'weather.gov gives no rain or snow chance right now.':pk.pop>=60?`${K} ${/s$/.test(kind)?'are':'is'} likely, ${pk.pop}% ${at}.`:pk.pop>=15?`${/^(8|11|18)/.test(pk.pop)?'An':'A'} ${pk.pop}% chance of ${kind} ${at}.`:`Dry for the next 24 hours.`;
   const hiH=n24.reduce((a,b)=>b.t>a.t?b:a),loH=n24.reduce((a,b)=>b.t<a.t?b:a);
   const fl=now.feels!=null&&Math.abs(now.feels-now.t)>=4?`, feels like ${now.feels}°`:'';
-  return {src,xl:!!xl,H,n24,now,nd,nh,sun:s,days,curP,up,hiH,loH,line:`${band(now.t)[1]} now${fl}. ${say}`};
+  return {src,amt,xl:!!xl,H,n24,now,nd,nh,sun:s,days,curP,up,hiH,loH,line:`${band(now.t)[1]} now${fl}. ${say}`};
 }
-// inches of snow over some hours: a sum of what is given; null when weather.gov gives none of them, and 'part' when it stops partway
-const snowIn=a=>{const g=a.filter(x=>x.snow!=null);return g.length?{v:g.reduce((s,x)=>s+x.snow,0),part:g.length<a.length}:null};
+// inches of rain or snow over some hours: a sum of what is given; null when weather.gov gives none of them, and 'part' when it stops partway
+const sumIn=(a,k)=>{const g=a.filter(x=>x[k]!=null);return g.length?{v:g.reduce((s,x)=>s+x[k],0),part:g.length<a.length}:null};
 const inch=v=>v<.02?'0':v<.1?'trace':v>=9.95?String(Math.round(v)):String(+v.toFixed(1));
+const winch=v=>v<.005?'0':v<.995?String(+v.toFixed(2)):String(+v.toFixed(1));
+const drop=(z=14)=>`<svg class="dp" width="${z}" height="${z}" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6C10.4 5 12.6 7.5 12.6 10.100a4.6 4.6 0 0 1-9.2 0C3.4 7.5 5.6 5 8 1.600Z"/></svg>`;
 const flake=(z=14)=>`<svg class="fk" width="${z}" height="${z}" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2v13.6M2.1 4.6l11.8 6.8M2.1 11.4l11.8-6.8M6.2 2.4 8 4l1.8-1.6M6.2 13.6 8 12l1.8 1.6M2.2 7l2.3-.8-.4-2.4M13.8 9l-2.3.8.4 2.4M2.2 9l2.3.8-.4 2.4M13.8 7l-2.3-.8.4-2.4"/></svg>`;
 // ---- drawing ----
+// how each kind of amount is written and drawn. 'min' is the least that counts as any at all
+const AMT={rain:{min:.005,say:winch,ic:drop,name:'Rain',row:'rnw',box:'rbk',txt:'kr'},snow:{min:.02,say:inch,ic:flake,name:'Snow',row:'snw',box:'sbk',txt:'ks'}},KINDS=['rain','snow'];
 const P=(r,a)=>{const x=(a-90)*Math.PI/180;return [200+r*Math.cos(x),200+r*Math.sin(x)]};
 const seg=(r0,r1,a0,a1)=>{const [a,b]=P(r1,a0),[c,d]=P(r1,a1),[e,f]=P(r0,a1),[g,h]=P(r0,a0);return `M${a.toFixed(1)} ${b.toFixed(1)}A${r1} ${r1} 0 0 1 ${c.toFixed(1)} ${d.toFixed(1)}L${e.toFixed(1)} ${f.toFixed(1)}A${r0} ${r0} 0 0 0 ${g.toFixed(1)} ${h.toFixed(1)}Z`};
 const arrow=(x,y,dir,w,s=1)=>{if(!dir||w==null)return '';const k=`M0 5V-5M-3-1.8 0-5 3-1.8`;return `<g class="wi" transform="translate(${x} ${y}) rotate(${DEG[dir]+180}) scale(${s})">${w>8?`<path d="${k}" transform="translate(-2.6 0)"/><path d="${k}" transform="translate(2.6 0)"/>`:`<path d="${k}"/>`}</g>`};
@@ -72,33 +85,36 @@ function wheel(M,sel){
   const c=sel!=null?M.n24[sel]:M.now,b=band(c.t);
   o+=`<circle class="handb" cx="${x1}" cy="${y1}" r="4.5"/>`;
   const C=(y,s,t,k='',w=400)=>`<text x="200" y="${y}" font-size="${s}" font-weight="${w}" class="${k}">${t}</text>`,on=sel!=null;
-  o+=C(149,14,on?`${day(c.d)}, ${hr(c.h)}`:`${day(M.nd)}, ${clock(M.nh)}`,'mid')+`<text x="204" y="201" font-size="58" font-weight="700" style="fill:var(--t${TEMP.indexOf(b)})">${c.t}°</text>`+C(222,18,b[1],'',700)+C(241,14,on?(c.feels!=null?`Feels like ${c.feels}°`:c.sky==null?'':`${SKY[skyLvl(c.sky)]} sky`):`High ${M.hiH.t}°, low ${M.loH.t}°`,'mid')+C(258,14,c.wind==null?'Wind –':`${c.dir||''} ${c.wind} mph`,'wtx',700);
+  o+=C(149,14,on?`${day(c.d)}, ${hr(c.h)}`:`${day(M.nd)}, ${clock(M.nh)}`,'mid')+`<text x="204" y="201" font-size="58" font-weight="700" style="fill:${tint(b)}">${c.t}°</text>`+C(222,18,b[1],'',700)+C(241,14,on?(c.feels!=null?`Feels like ${c.feels}°`:c.sky==null?'':`${SKY[skyLvl(c.sky)]} sky`):`High ${M.hiH.t}°, low ${M.loH.t}°`,'mid')+C(258,14,c.wind==null?'Wind –':`${c.dir||''} ${c.wind} mph`,'wtx',700);
   const nd=nextDate(M.nd);
   return `<svg class="wheel" viewBox="0 0 400 400" role="img" tabindex="0" aria-label="Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
    <text class="cor" x="4" y="14">Sunrise</text><text class="cob" x="4" y="31">${clock(M.sun[0])}</text><text class="cor e" x="396" y="14">Sunset</text><text class="cob e" x="396" y="31">${clock(M.sun[1])}</text>
    <text class="cor" x="4" y="380">After midnight</text><text class="cob" x="4" y="396">${day(nd)}</text><text class="cor e" x="396" y="380">Before midnight</text><text class="cob e" x="396" y="396">${day(M.nd)}</text></svg>`}
 function key(){return `<p class="key">Rings, outside in: sky, hour, <b class="kr">rain or snow %</b>, <b class="kt">temperature</b>, <b class="kw">wind mph</b>. Tap an hour for its details.</p>`}
 const XL=M=>M.xl?' Temperatures include your Excel adjustment.':'';
-const snowRow=s=>{const on=s&&s.v>=.02;return `<div class="snw${on?' on':''}">${on?flake(13)+inch(s.v)+(s.part?'+':'')+(s.v<.1?'':' in'):!s||s.part?'–':'0 in'}</div>`};
-// with no snow in the amounts, one line says so and how far they reach, but only when it is cold enough to wonder
-const noSnow=D=>{let k=0;while(k<D.length&&D[k].snow&&!D[k].snow.part)k++;return k&&min(D.map(x=>x.lo))<=40?`<p class="nosnow">${flake(14)}0 inches of snow expected ${k==1?'today':'through '+day(D[k-1].d)}</p>`:''};
-function five(M){const D=M.days.slice(0,5).filter(Boolean),SN=D.some(x=>x.snow&&x.snow.v>=.02),ns=SN?'':noSnow(D),hi=max(D.map(x=>x.hi)),lo=min(D.map(x=>x.lo)),sp=Math.max(hi-lo,1);
+const amtRow=(k,s)=>{const A=AMT[k],on=s&&s.v>=A.min,t=on&&A.say(s.v);return `<div class="${A.row}${on?' on':''}">${on?A.ic(13)+t+(s.part?'+':'')+(t=='trace'?'':' in'):!s||s.part?'–':'0 in'}</div>`};
+// when nothing is coming, one line says so and how far the amounts reach. Snow is only named when it is cold enough to wonder
+const noAmt=(D,ks)=>{const cold=min(D.map(x=>x.lo))<=40,L=ks.filter(k=>D[0][k]&&!D[0][k].part&&(k=='rain'||cold));if(!L.length)return '';let n=0;while(n<D.length&&L.every(k=>D[n][k]&&!D[n][k].part))n++;
+  return `<p class="nosnow">${AMT[L[L.length-1]].ic(14)}0 inches of ${L.join(' or ')} expected ${n==1?'today':'through '+day(D[n-1].d)}</p>`};
+function five(M){const D=M.days.slice(0,5).filter(Boolean),want=KINDS.filter(k=>M.amt[k]),K=want.filter(k=>D.some(x=>x[k]&&x[k].v>=AMT[k].min)),ns=K.length?'':noAmt(D,want),hi=max(D.map(x=>x.hi)),lo=min(D.map(x=>x.lo)),sp=Math.max(hi-lo,1);
   return `<section id="five"><h2>5 days</h2><div class="cols">${D.map((x,i)=>{const b=band(x.hi),h=58+Math.round((x.hi-lo)/sp*62);
    return `<div class="c"><b>${i?day(x.d):'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOn(b[2])}"><strong>${x.hi}°</strong><span>${x.lo}°</span></div></div>
-   <div class="rn"><i class="r${rainLvl(x.popD||0)}"><em>Day</em>${x.popD==null?'–':x.popD+'%'}</i><i class="r${rainLvl(x.popN||0)}"><em>Night</em>${x.popN==null?'–':x.popN+'%'}</i></div>${SN?snowRow(x.snow):''}
-   <small>${arrowI(x.dir,x.wind,14)}${val(x.wind)}${x.gust>=x.wind+10&&x.gust>=20?`<u> to ${x.gust}</u>`:''}</small><small>Dew ${val(x.dew,'°')}</small></div>`}).join('')}</div>${ns}<p class="cap">Big number is the high, small is the low. Blue boxes are the highest chance of rain or snow.${SN?` Purple is inches of snow, midnight to midnight${D.some(x=>!x.snow||x.snow.part)?'. A dash or a plus means weather.gov hasn’t given the whole day yet':''}.`:''} Wind is in mph, with gusts after “to”. Today’s rain, wind and dew point count only the hours left.${XL(M)}</p></section>`}
-function cell(p){if(!p)return '<td class="none">–</td>';if(p.empty)return '<td class="none past">Past</td>';return `<td class="${p.night?'ov':''}${p.past?' past':''}"><div><b style="color:var(--t${TEMP.indexOf(band(p.t))})">${p.t}°</b>${arrowI(p.dir,p.wind,16)}</div><div>${skyI(p.sky,p.dark,20)}<i class="r${rainLvl(p.pop)}">${val(p.pop,"%")}</i></div></td>`}
+   <div class="rn"><i class="r${rainLvl(x.popD||0)}"><em>Day</em>${x.popD==null?'–':x.popD+'%'}</i><i class="r${rainLvl(x.popN||0)}"><em>Night</em>${x.popN==null?'–':x.popN+'%'}</i></div>${K.map(k=>amtRow(k,x[k])).join('')}
+   <small>${arrowI(x.dir,x.wind,14)}${val(x.wind)}${x.gust>=x.wind+10&&x.gust>=20?`<u> to ${x.gust}</u>`:''}</small><small>Dew ${val(x.dew,'°')}</small></div>`}).join('')}</div>${ns}<p class="cap">Big number is the high, small is the low. Blue boxes are the highest chance of rain or snow.${K.length?` ${K.map((k,i)=>`${i?'the ':'The '}${k=='rain'?'drop':'purple snowflake'} is inches of ${k}`).join(', ')}, midnight to midnight${D.some(x=>K.some(k=>!x[k]||x[k].part))?'. A dash or a plus means weather.gov hasn’t given the whole day yet':''}.`:''} Wind is in mph, with gusts after “to”. Today’s rain, wind and dew point count only the hours left.${XL(M)}</p></section>`}
+function cell(p){if(!p)return '<td class="none">–</td>';if(p.empty)return '<td class="none past">Past</td>';return `<td class="${p.night?'ov':''}${p.past?' past':''}"><div><b style="color:${tint(band(p.t))}">${p.t}°</b>${arrowI(p.dir,p.wind,16)}</div><div>${skyI(p.sky,p.dark,20)}<i class="r${rainLvl(p.pop)}">${val(p.pop,"%")}</i></div></td>`}
 function seven(M){return `<section id="seven"><h2>7 days by time of day</h2><table class="grid"><thead><tr><th><span class="vh">Day</span></th>${PER.map((p,i)=>`<th scope="col" class="${i==M.curP?'cur':''}">${p[0]}<small>${p[1]}</small></th>`).join('')}</tr></thead><tbody>${M.days.map((d,i)=>d?`<tr><th scope="row">${i?day(d.d).replace(' ',' <br>'):'Today'}</th>${d.per.map(cell).join('')}</tr>`:'').join('')}</tbody></table><p class="cap">Average temperature, strongest wind and highest chance of rain or snow in each part of the day. The part under way counts only the hours left. Two arrows mean wind over 8 mph.${XL(M)}${M.days.some(d=>!d||d.per.some(x=>!x))?' A dash fills in at weather.gov’s next update.':''}</p></section>`}
 function today(M){const d=M.days[0];return `<section id="today"><h2>Today</h2><div class="big4">${PER.map((p,i)=>{const x=d.per[i];if(!x)return '';const n=`<span class="nm">${p[0]}<small>${x.past?'Earlier today':i==M.curP?'Now to '+hr(p[3]%24).replace(' ','').toLowerCase():p[1]}</small></span>`;
-  return x.empty?`<div class="p past">${n}<span class="gone">Already over</span></div>`:`<div class="p${i==M.curP?' now':''}${x.past?' past':''}">${n}<span class="T" style="color:var(--t${TEMP.indexOf(band(x.t))})">${x.t}°</span><span class="m"><span>${skyI(x.sky,x.dark,24)}${x.sky==null?'–':SKY[skyLvl(x.sky)]}</span><span>${arrowI(x.dir,x.wind,16)}${x.dir||''} ${val(x.wind)}</span></span><i class="r${rainLvl(x.pop)}">${val(x.pop,"%")}</i></div>`}).join('')}</div></section>`}
+  return x.empty?`<div class="p past">${n}<span class="gone">Already over</span></div>`:`<div class="p${i==M.curP?' now':''}${x.past?' past':''}">${n}<span class="T" style="color:${tint(band(x.t))}">${x.t}°</span><span class="m"><span>${skyI(x.sky,x.dark,24)}${x.sky==null?'–':SKY[skyLvl(x.sky)]}</span><span>${arrowI(x.dir,x.wind,16)}${x.dir||''} ${val(x.wind)}</span></span><i class="r${rainLvl(x.pop)}">${val(x.pop,"%")}</i></div>`}).join('')}</div></section>`}
 function curve(M,t,ks,unit,lab,W=360,Hh=84){const H=M.H.slice(0,48),main=ks[0][0],all=ks.flatMap(k=>H.map(x=>x[k[0]]));if(max(H.map(x=>x[main]))==null)return '';let lo=unit=='%'?0:min(all),hi=unit=='%'?100:max(all);if(unit==' mph')lo=0;const X=i=>i/Math.max(H.length-1,1)*W,Y=v=>10+(1-(v-lo)/((hi-lo)||1))*(Hh-14);
   const runs=k=>{const r=[];let c=null;H.forEach((x,i)=>{if(x[k]==null)c=null;else{if(!c)r.push(c=[]);c.push([X(i),Y(x[k])])}});return r},ln=r=>'M'+r.map(p=>p.map(n=>n.toFixed(1)).join(' ')).join('L');
   let ax='';H.forEach((x,i)=>{if(x.h%12==0&&i>2&&i<46)ax+=`<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh+14}">${x.h?'Noon':day(x.d)}</text>`});
   const pk=H.reduce((a,b,i)=>b[main]!=null&&(H[a][main]==null||b[main]>H[a][main])?i:a,0),lx=Math.min(Math.max(X(pk),30),W-30);
   return `<div class="cv"><h3>${t}<span>${lab}</span></h3><svg viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="${t}, next 48 hours">${ax}${runs(main).map(r=>`<path class="${ks[0][1]} ar0" d="${ln(r)}L${r[r.length-1][0].toFixed(1)} ${Hh}L${r[0][0].toFixed(1)} ${Hh}Z"/>`).join('')}${ks.map(k=>runs(k[0]).map(r=>`<path class="${k[1]} li" d="${ln(r)}"/>`).join('')).reverse().join('')}<text class="pk" x="${lx}" y="${Math.max(Y(H[pk][main])-4,10)}">${H[pk][main]}${unit}</text></svg></div>`}
-function snow48(M,W=360,Hh=84){
-  const H=M.H.slice(0,48),B=[];H.forEach((x,i)=>{if(x.snow==null)return;const l=B[B.length-1];if(l&&l.sb===x.sb&&l.b==i)l.v+=x.snow,l.b=i+1;else B.push({sb:x.sb,a:i,b:i+1,v:x.snow})});
-  const tot=B.reduce((s,b)=>s+b.v,0);if(tot<.02)return '';const more=H.some(x=>x.snow==null)?'+':'';const X=i=>i/Math.max(H.length-1,1)*W,top=Math.max(...B.map(b=>b.v),1);
+function amt48(M,k,W=360,Hh=84){
+  const A=AMT[k],bk=k[0]+'b',H=M.H.slice(0,48),B=[];H.forEach((x,i)=>{if(x[k]==null)return;const l=B[B.length-1];if(l&&l.id===x[bk]&&l.b==i)l.v+=x[k],l.b=i+1;else B.push({id:x[bk],a:i,b:i+1,v:x[k]})});
+  const tot=B.reduce((s,b)=>s+b.v,0),T=A.say(tot);if(tot<A.min)return '';const more=H.some(x=>x[k]==null)?'+':'';const X=i=>i/Math.max(H.length-1,1)*W,top=Math.max(...B.map(b=>b.v),k=='snow'?1:.1);
   let ax='';H.forEach((x,i)=>{if(x.h%12==0&&i>2&&i<46)ax+=`<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh+14}">${x.h?'Noon':day(x.d)}</text>`});
-  return `<div class="cv"><h3>Snow<span><b class="ks">${inch(tot)}${more} ${tot<.1?'of snow':inch(tot)=='1'?'inch':'inches'}</b> in all</span></h3><svg viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="Snow, next 48 hours: ${inch(tot)} inches in all">${ax}<path class="gl" d="M0 ${Hh}H${W}"/>${B.filter(b=>b.v>=.02).map(b=>{const x0=X(b.a)+1,x1=Math.min(X(b.b),W)-1,h=Math.max(b.v/top*(Hh-20),2);return `<rect class="sbk" x="${x0.toFixed(1)}" y="${(Hh-h).toFixed(1)}" width="${(x1-x0).toFixed(1)}" height="${h.toFixed(1)}" rx="2"/>${x1-x0<13?'':`<text class="pk" x="${Math.min(Math.max((x0+x1)/2,10),W-10).toFixed(1)}" y="${(Hh-h-4).toFixed(1)}">${inch(b.v)}</text>`}`}).join('')}</svg></div>`}
-function curves(M,W,Hh,Hs){const sn=snow48(M,W,Hs||Hh),z=[W,sn&&Hs||Hh];return `<section id="hours48"><h2>Next 48 hours</h2>${sn}${curve(M,'Rain, snow and cloud',[['pop','kr'],['sky','kc']],'%','<b class="kr">rain or snow</b>, <b class="kc">cloud</b>',...z)}${curve(M,'Temperature',[['t','kt'],['dew','kd']],'°','<b class="kt">temperature</b>, <b class="kd">dew point</b>',...z)}${curve(M,'Wind',[['wind','kw']],' mph','<b class="kw">speed</b>',...z)}</section>`}
+  return `<div class="cv"><h3>${A.name}<span><b class="${A.txt}">${T}${more} ${T=='trace'?'of snow':T=='1'?'inch':'inches'}</b> in all</span></h3><svg viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="${A.name}, next 48 hours: ${T} inches in all">${ax}<path class="gl" d="M0 ${Hh}H${W}"/>${B.filter(b=>b.v>=A.min).map(b=>{const x0=X(b.a)+1,x1=Math.min(X(b.b),W)-1,h=Math.max(b.v/top*(Hh-20),2);return `<rect class="${A.box}" x="${x0.toFixed(1)}" y="${(Hh-h).toFixed(1)}" width="${(x1-x0).toFixed(1)}" height="${h.toFixed(1)}" rx="2"/>${x1-x0<(k=='rain'?22:13)?'':`<text class="pk" x="${Math.min(Math.max((x0+x1)/2,12),W-12).toFixed(1)}" y="${(Hh-h-4).toFixed(1)}">${A.say(b.v)}</text>`}`}).join('')}</svg></div>`}
+const CHARTS=['amt','pop','temp','wind'];
+function curves(M,W,Hh,Hs,ids=CHARTS){const am=ids.includes('amt')?KINDS.filter(k=>M.amt[k]).map(k=>amt48(M,k,W,Hs||Hh)).join(''):'',z=[W,am&&Hs||Hh],C={amt:()=>am,pop:()=>curve(M,'Rain, snow and cloud',[['pop','kr'],['sky','kc']],'%','<b class="kr">rain or snow</b>, <b class="kc">cloud</b>',...z),temp:()=>curve(M,'Temperature',[['t','kt'],['dew','kd']],'°','<b class="kt">temperature</b>, <b class="kd">dew point</b>',...z),wind:()=>curve(M,'Wind',[['wind','kw']],' mph','<b class="kw">speed</b>',...z)},o=ids.map(k=>C[k]()).join('');
+  return o&&`<section id="hours48"><h2>Next 48 hours</h2>${o}</section>`}

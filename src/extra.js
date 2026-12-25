@@ -17,15 +17,16 @@ function orbit(p){
   return `<svg class="orbit" viewBox="0 0 360 280" role="img" aria-label="The Moon's place in its orbit, seen from above. Sunlight comes from the right.">${o}<text class="ol" x="356" y="16" text-anchor="end">Sunlight</text></svg>`;
 }
 const miles=km=>(Math.round(km/1.609344/1000)*1000).toLocaleString('en-US');
-function moonView(ms,at,tz,sel){ // sel: a day tapped in the calendar, as a time
+function moonView(ms,at,tz,sel,on=['moon','orbit','cal']){ // sel: a day tapped in the calendar, as a time; on: which of its three parts to draw
   const t=sel||ms,p=phase(t),z=zoned(tz),q=z(ms),nm=phaseName(t,tz),mt=moonTimes(t,at),ck=x=>{const a=z(x);return clock(a.h+a.m/60)},dd=x=>day(z(x).d),MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),md=x=>{const a=z(x).d;return MON[+a.slice(5,7)-1]+' '+ +a.slice(8)};
   const T=[mt.up&&['Rises',mt.up],mt.down&&['Sets',mt.down]].filter(Boolean).sort((a,b)=>a[1]-b[1]),dn=x=>z(x).d==z(t).d?'':' '+dd(x).slice(0,3),one=T.length==2&&dn(T[0][1])==dn(T[1][1]),tm=T.map(([a,b],i)=>`${i?a.toLowerCase():a} ${ck(b)}${one&&!i?'':dn(b)}`).join(', ');
   // calendar: five weeks from this Sunday, each day as it looks at 9 PM
   const noon=Date.parse(q.d+'T12:00Z'),wd=new Date(noon).getUTCDay(),nine=ms+((21-q.h)*60-q.m)*6e4,full=[0,1,2,3].flatMap(k=>{const a=nextPhase(ms-8*864e5,k);return [a,nextPhase(a+5*864e5,k)]}).map(x=>z(x).d);
   let cal='';for(let i=0;i<35;i++){const x=nine+(i-wd)*864e5,g=z(x),on=sel?z(sel).d==g.d:i==wd,a=phase(x);cal+=`<button data-moon="${i==wd?0:x}" class="${on?'on':''}${i<wd?' was':''}${full.includes(g.d)?' ph':''}" aria-label="${md(x)}, ${phaseName(x,tz)}">${moonI(a.age,26)}<span>${+g.d.slice(8)==1||!i?md(x):+g.d.slice(8)}</span></button>`}
-  return `<section id="moon" class="moonv"><div class="mtop">${moonI(p.age,118,nm)}<div><h2>${nm}</h2><p>${sel?`${dd(t)} at 9 PM. `:''}<b>${Math.round(p.lit*100)}% lit</b></p><p>${tm}</p><p>${miles(p.km)} miles away</p>${sel?'<button class="chip" data-moon="0">Back to today</button>':''}</div></div>
-  <div class="morb"><h3>Why it looks that way</h3>${orbit(p)}<p class="cap">${WHY.find(w=>p.age<w[0])[1]} The thick line marks the side we see. Not to scale.</p></div>
-  <div class="mcal"><h3>Next phases</h3><div class="nx">${nextPhases(ms).map(x=>`<div>${moonI(x.k*90,38)}<b>${x.n}</b><span>${dd(x.ms).slice(0,3)}, ${md(x.ms)}</span></div>`).join('')}</div><h3>Five weeks</h3><div class="cal">${DOW.map(d=>`<i>${d}</i>`).join('')}${cal}</div></div></section>`;
+  const O={moon:()=>`<div class="mtop">${moonI(p.age,118,nm)}<div><h2>${nm}</h2><p>${sel?`${dd(t)} at 9 PM. `:''}<b>${Math.round(p.lit*100)}% lit</b></p><p>${tm}</p><p>${miles(p.km)} miles away</p>${sel?'<button class="chip" data-moon="0">Back to today</button>':''}</div></div>`,
+  orbit:()=>`<div class="morb"><h3>Why the Moon looks that way</h3>${orbit(p)}<p class="cap">${WHY.find(w=>p.age<w[0])[1]} The thick line marks the side we see. Not to scale.</p></div>`,
+  cal:()=>`<div class="mcal"><h3>Next Moon phases</h3><div class="nx">${nextPhases(ms).map(x=>`<div>${moonI(x.k*90,38)}<b>${x.n}</b><span>${dd(x.ms).slice(0,3)}, ${md(x.ms)}</span></div>`).join('')}</div><h3>Five weeks</h3><div class="cal">${DOW.map(d=>`<i>${d}</i>`).join('')}${cal}</div></div>`};
+  return on.length?`<section id="moon" class="moonv">${on.map(k=>O[k]()).join('')}</section>`:'';
 }
 // ---- night sky ----
 const SEASON=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Fall','Fall','Fall','Winter'];
