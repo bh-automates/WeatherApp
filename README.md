@@ -19,7 +19,7 @@ Forecasts come from the National Weather Service (weather.gov). Places in the Un
 
 The inches under each percent on the 24 hours tab are for that part of the day. Rain and snow amounts come from weather.gov, usually for six hours at a time. Its water amount counts melted snow, so the app takes the snow back out (ten inches of snow to one of water) to show the rain. Some of its offices give a full week and some only about three days; a dash means no amount yet. Days run from midnight to midnight, and today counts only the hours left.
 
-Temperatures use the original Excel adjustment (5% up, then clear sky, humidity and wind) unless you switch it off in Settings.
+Temperatures are weather.gov's own. "Feels like" is worked out in `src/core.js`: the wind chill formula up to 50 degrees (wind over 3 mph), easing to 3 off by 80 in wind over 7 mph; up to 5 on for daytime sun over freezing, less with cloud; and humidity from 50 degrees, becoming the National Weather Service heat index at 80.
 
 To change the app, edit the files in `src/`, then run `python3 build.py`.
 

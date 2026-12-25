@@ -2,7 +2,7 @@
 const SNAP=window.SNAP||null,KEY='bh-weather-v1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
-const saved=store.get(),S={places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false,xl:saved.xl!==false,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,al:saved.al||{},frame:0,moon:0,dark:0,
+const saved=store.get(),S={places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false,xl:saved.xl,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,al:saved.al||{},frame:0,moon:0,dark:0,
   look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),home:saved.home===true};
 // ---- what can be shown: every part, its name and the tab it lives on. Each tab, and My page, can leave parts out; My page has its own order ----
 const PARTS=[['wheel','24-hour wheel',0],['today','Today in four parts',0],['five','Next 5 days',1],['amt','Rain and snow bars',1],['pop','Rain chance and cloud',1],['temp','Temperature curve',1],['wind','Wind curve',1],['radar','Radar',3],['seven','7 days by time of day',2],['moon','Moon tonight',4],['orbit','Why the Moon looks that way',4],['cal','Moon phases and calendar',4],['sky','Night sky',4]];
@@ -88,11 +88,11 @@ let PT=null;
 function view(){
   mk=0;PT=null;
   if(!here())return `<main class="load hi"><h1>Weather</h1><p>Type your zip code to start. This device will remember it.</p>${FORM}${LOC}<div class="msg" role="status"></div></main>`;
-  const p=here(),src=S.data[id(p)];M=src?model(src,nowMs(),S.xl,S.amt):null;
+  const p=here(),src=S.data[id(p)];M=src?model(src,nowMs(),S.amt):null;
   if(M&&S.sel!=null){const i=M.n24.findIndex(x=>x.ms==S.selMs);S.sel=i<0?null:i} // a tapped hour stays the same hour as time moves on
   const old=src&&nowMs()-src.at>3*36e5;
   const L=shape(),dt=L=='desk'&&M?`<div class="dt" role="group" aria-label="Views">${[['Forecast',tabs().find(i=>i<3)??-1],['Radar',3],['Sky',4],['My page',MY]].filter(([n,i])=>tabs().includes(i)).map(([n,i])=>`<button data-tab="${i}" class="${S.tab==i||S.tab<3&&i<3?'on':''}">${n}</button>`).join('')}</div>`:'';
-  const head=`<header><button class="pl" data-do="settings" aria-label="Change place"><b>${p.me?I.pin:''}${esc(p.name||p.zip||'Your location')}</b><span>${S.xl?'Excel temps, ':esc(p.zip?p.zip+', ':'')}${S.busy?'updating…':src?'updated '+stamp(src.at):'not loaded yet'}</span></button>${dt}<button class="ib${S.busy?' spin':''}" data-do="refresh" aria-label="Refresh">${I.re}<span class="lb">Refresh</span></button><button class="ib" data-do="share" aria-label="Share a picture">${I.sh}<span class="lb">Share</span></button><button class="ib" data-do="settings" aria-label="Settings">${I.se}<span class="lb">Settings</span></button></header>`;
+  const head=`<header><button class="pl" data-do="settings" aria-label="Change place"><b>${p.me?I.pin:''}${esc(p.name||p.zip||'Your location')}</b><span>${esc(p.zip?p.zip+', ':'')}${S.busy?'updating…':src?'updated '+stamp(src.at):'not loaded yet'}</span></button>${dt}<button class="ib${S.busy?' spin':''}" data-do="refresh" aria-label="Refresh">${I.re}<span class="lb">Refresh</span></button><button class="ib" data-do="share" aria-label="Share a picture">${I.sh}<span class="lb">Share</span></button><button class="ib" data-do="settings" aria-label="Settings">${I.se}<span class="lb">Settings</span></button></header>`;
   if(!M)return head+`<main class="load">${S.busy?'Getting the forecast from weather.gov…':`<div>${S.err=='far'?'weather.gov has no forecast for this spot. It covers the United States only.':S.err?'weather.gov didn’t answer. Check your connection, then try again.':'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`;
   const warn=SNAP?`<div class="warn">${esc(SNAP.note)}</div>`:S.err?`<div class="warn">weather.gov isn’t answering right now. This is the forecast from ${stamp(src.at)}. ${unsure()?'Storm warnings can’t be checked either. ':''}Tap refresh to try again.</div>`:old&&!S.busy?`<div class="warn">This forecast is from ${stamp(src.at)}. Tap refresh for a new one.</div>`:unsure()?'<div class="warn">weather.gov isn’t answering about storm warnings right now, so none are shown.</div>':'';
   const bar=alertBar(alerts(),nowMs(),src.tz),say=`<div class="say">${M.line}</div>`,W=`<div id="wh">${safe(wheel,M,S.sel)}</div>`;
@@ -188,7 +188,7 @@ function sheet(msg=''){
   ${FORM}${LOC}<div class="msg" role="status">${msg}</div></div>
   <div class="fold"><h3>Light or dark</h3>${pick('look',S.look,[['auto','Automatic'],['light','Light'],['dark','Dark']],'Light or dark')}<p>${S.look=='auto'?'Automatic follows your device.':'Stays this way, whatever your device does.'}</p></div>
   ${fold('amt','Rain and snow amounts',S.amt.rain&&S.amt.snow?'Both':S.amt.rain?'Rain':S.amt.snow?'Snow':'Off',`<p>Inches for each day, and bars for the next 48 hours. Each one shows only when some is coming, so summer has rain and winter has mostly snow.</p>${sw_('rain',S.amt.rain,'Inches of rain')}${sw_('snow',S.amt.snow,'Inches of snow')}`)}
-  ${fold('xl','Excel temperatures',S.xl?'On':'Off',`<p>${S.xl?'Each hour goes up 5%. Then add 3° under a mostly clear sky and 4° in humid air (over 70%), and take off 3° in wind over 7 mph. “Feels like” stays weather.gov’s.':'You’re seeing weather.gov’s own temperatures.'}</p><button class="tg" role="switch" aria-checked="${S.xl}" data-do="xl"><span>Use my Excel adjustment</span><i></i></button>`)}
+  ${fold('feels','How “feels like” works','Wind, sun, humidity',`<p>The big temperatures are weather.gov’s own. “Feels like” is worked out here.</p><p><b>Wind:</b> the wind chill chart up to 50°, easing to 3° off by 80° in wind over 7 mph.</p><p><b>Sun:</b> over freezing, daytime sun adds up to 5°, less with more cloud.</p><p><b>Humidity:</b> counts a little more with each degree over 50°. From 80° it is the official heat index.</p>`)}
   ${fold('bands','Temperature words and colors',S.bands?'Changed':'Excel’s own',bandFold())}
   ${fold('tabs','Tabs and pages',S.noTab.length?`${6-S.noTab.length} of 6 showing`:'All showing',`<p>Turn off a tab you don’t use. To choose what a page holds, tap Edit this page on it.</p>${TABS.map((t,i)=>sw_('tab:'+i,!S.noTab.includes(i),t)).join('')}`)}
   ${fullRow()}
@@ -230,7 +230,7 @@ function card(){
   const words=M.line.split(' ');let lines=[''];const A0=alerts();if(A0.length)lines=[A0[0].event+', '+endWords(A0[0],nowMs(),M.src.tz,1).replace(/^[A-Z]/,x=>x.toLowerCase()),''];words.forEach(w=>{if((lines[lines.length-1]+' '+w).length>44)lines.push(w);else lines[lines.length-1]=(lines[lines.length-1]+' '+w).trim()});
   const D=M.days.slice(0,5).filter(Boolean),hi=max(D.map(x=>x.hi)),lo=min(D.map(x=>x.lo)),y0=1130+lines.length*40;
   const cols=D.map((x,i)=>{const c=band(x.hi),h=90+(x.hi-lo)/Math.max(hi-lo,1)*70,X=40+i*146,k=inkOn(c[2]);return T(X+67,y0-178,24,i?day(x.d):'Today',`${b} ${mid} fill="${v('ink')}"`)+`<rect x="${X}" y="${y0-h}" width="134" height="${h}" rx="8" fill="${c[2]}"/>`+T(X+67,y0-h+46,44,x.hi+'°',`${b} ${mid} fill="${k}"`)+T(X+67,y0-14,26,x.lo+'°',`${mid} fill="${k}"`)+T(X+67,y0+34,22,(x.popD==null?x.popN:Math.max(x.popD,x.popN||0))+'% rain/snow',`${mid} ${g}`)}).join('');
-  const H=y0+60;return {w:800,h:H,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${H}" viewBox="0 0 800 ${H}" class="${document.documentElement.className}" font-family="Carlito,Calibri,sans-serif"><style>${css}</style><rect width="800" height="${H}" fill="${v('bg')}"/>${T(40,66,42,esc(here().name),`${b} fill="${v('ink')}"`)}${T(40,100,24,`${day(M.nd)}, ${clock(M.nh)}. Forecast from weather.gov${M.xl?', Excel temps':''}`,g)}${lines.map((l,i)=>T(40,150+i*40,34,l,`${b} fill="${v('ink')}"`)).join('')}${wheel(M,null).replace('<svg class="wheel"',`<svg class="wheel" x="40" y="${130+lines.length*40}" width="720" height="720" style="width:720px;height:720px;max-width:none"`)}${cols}</svg>`};
+  const H=y0+60;return {w:800,h:H,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${H}" viewBox="0 0 800 ${H}" class="${document.documentElement.className}" font-family="Carlito,Calibri,sans-serif"><style>${css}</style><rect width="800" height="${H}" fill="${v('bg')}"/>${T(40,66,42,esc(here().name),`${b} fill="${v('ink')}"`)}${T(40,100,24,`${day(M.nd)}, ${clock(M.nh)}. Forecast from weather.gov`,g)}${lines.map((l,i)=>T(40,150+i*40,34,l,`${b} fill="${v('ink')}"`)).join('')}${wheel(M,null).replace('<svg class="wheel"',`<svg class="wheel" x="40" y="${130+lines.length*40}" width="720" height="720" style="width:720px;height:720px;max-width:none"`)}${cols}</svg>`};
 }
 async function share(){
   if(!M)return;if(SNAP){toast('Sharing works once the app has its own address');return}
@@ -297,7 +297,6 @@ function boot(){
     else if(d.do=='close')dlg().close();
     else if(d.do=='full'){S.full=!isFull();save();dlg().close();goFull(S.full,true)}
     else if(d.do=='locate')locate(b.parentElement.querySelector('.msg'));
-    else if(d.do=='xl'){S.xl=!S.xl;save();draw();paint()}
     else if(d.do=='share')share();
     else if(d.do=='refresh'){if(SNAP)toast('Live refresh works once the app has its own address');else refresh()}
   });

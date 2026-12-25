@@ -1,9 +1,9 @@
-<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Weather: feels like, real hours</title><body style="font:12px monospace"><pre id="o">loading</pre><iframe src="next/index.html" width="390" height="844" aria-hidden="true" tabindex="-1" style="visibility:hidden"></iframe><script>
-// lists the coming hours in several places with weather.gov's own feels like, to compare the ways of working it out
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Weather: feels like, real hours</title><body style="font:12px monospace"><pre id="o">loading</pre><iframe src="../index.html" width="390" height="844" aria-hidden="true" tabindex="-1" style="visibility:hidden"></iframe><script>
+// lists the coming hours in several places: day, hour, temperature, wind, humidity, cloud, weather.gov's own feels like, this app's feels like
 const P={Minneapolis:[44.98,-93.27],Chicago:[41.88,-87.63],Holland:[42.79,-86.11],Atlanta:[33.75,-84.39],Houston:[29.76,-95.37],SanJuan:[18.4,-66.1],Guam:[13.48,144.79],Denver:[39.74,-104.99],Raleigh:[35.78,-78.64]},q=new URLSearchParams(location.search);
-document.querySelector('iframe').onload=async e=>{const W=e.target.contentWindow,o=[];let n=0,off={steps:0,smooth:0,gov:0},worst='';
- for(const [k,[lat,lon]] of Object.entries(P))try{const s=await W.eval(`load({lat:${lat},lon:${lon}})`);W.__s=s;const M=W.eval(`model(__s,Date.now(),'gov')`);const H=M.H.slice(0,150);
+document.querySelector('iframe').onload=async e=>{const W=e.target.contentWindow,o=[];let n=0,off={gov:0},worst='';
+ for(const [k,[lat,lon]] of Object.entries(P))try{const s=await W.eval(`load({lat:${lat},lon:${lon}})`);W.__s=s;const M=W.eval(`model(__s,Date.now())`);const H=M.H.slice(0,150);
   for(const x of H)if(x.gov!=null){n++;const c=x.t<=50?W.eval(`chill(${x.t},${x.wind})`):x.t>80?W.eval(`heatIndex(${x.t},${x.hum})`):x.t;if(Math.abs(c-x.gov)>1.6){off.gov++;worst=k+JSON.stringify([x.d,x.h,x.t,x.wind,x.hum,x.gov,Math.round(c)])}}
-  o.push(k+' '+H.slice(0,+q.get('n')||40).map(x=>[x.d.slice(8),x.h,x.t,x.wind,x.hum,x.sky,x.gov].join(',')).join(' '))}catch(x){o.push(k+' '+x.message)}
+  o.push(k+' '+H.slice(0,+q.get('n')||40).map(x=>[x.d.slice(8),x.h,x.t,x.wind,x.hum,x.sky,x.gov,x.feels].join(',')).join(' '))}catch(x){o.push(k+' '+x.message)}
  document.getElementById('o').textContent='done '+n+' hours, formula differs from weather.gov by 2 or more in '+off.gov+' '+worst+'\n'+o.join('\n');document.getElementById('o').style.whiteSpace='pre-wrap'}
 </script></body></html>
