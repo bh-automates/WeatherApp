@@ -3,7 +3,7 @@ const SNAP=window.SNAP||null,KEY='bh-weather-v1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
 const saved=store.get(),S={places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false,xl:saved.xl,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,al:saved.al||{},frame:0,moon:0,dark:0,
-  look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),home:saved.home===true,c:saved.c===true,act:cleanAct(saved.act),icons:saved.icons!==false,air:saved.air||{},gnd:saved.gnd||{},obs:saved.obs||{}};
+  look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),home:saved.home===true,first:saved.first===true,ed:saved.ed!==false,c:saved.c===true,act:cleanAct(saved.act),icons:saved.icons!==false,air:saved.air||{},gnd:saved.gnd||{},obs:saved.obs||{}};
 // ---- what can be shown: every part, its name and the tab it lives on. Each tab, and My page, can leave parts out; My page has its own order ----
 const PARTS=[['doing','Good to do',0],['wheel','24-hour wheel',0],['today','Today in four parts',0],['five','Next 5 days',1],['air','Air quality',1],['amt','Rain and snow bars',1],['pop','Rain chance and cloud',1],['temp','Temperature curve',1],['wind','Wind curve',1],['radar','Radar',3],['seven','7 days by time of day',2],['moon','Moon tonight',4],['orbit','Why the Moon looks that way',4],['cal','Moon phases and calendar',4],['sky','Night sky',4]];
 const ALL=PARTS.map(p=>p[0]),MY=5,known=a=>Array.isArray(a)?ALL.filter(x=>a.includes(x)):[];
@@ -11,7 +11,7 @@ S.off=known(saved.off);S.myOff=known(saved.myOff);S.ord=Array.isArray(saved.ord)
 S.noTab=Array.isArray(saved.noTab)?[0,1,2,3,4,5].filter(i=>saved.noTab.includes(i)):[];if(S.noTab.length>5)S.noTab=[];
 if(S.bands)TEMP=S.bands;CELS=S.c;
 if(S.at>=S.places.length)S.at=0;
-const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,icons:S.icons,air:S.air,gnd:S.gnd,obs:S.obs});
+const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,first:S.first,ed:S.ed,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,icons:S.icons,air:S.air,gnd:S.gnd,obs:S.obs});
 const nowMs=()=>SNAP?SNAP.now:Date.now();
 const get=async(u,ms=15e3,tries=3)=>{for(let i=0;;i++){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(r.ok)return await r.json();if(r.status==404)throw Object.assign(new Error('not found'),{stop:1});throw new Error(r.status)}catch(e){if(e.stop||i>=tries-1)throw e;await new Promise(z=>setTimeout(z,700*(i+1)))}finally{clearTimeout(t)}}};
 async function load(p){
@@ -75,12 +75,13 @@ const stamp=ms=>{const q=zoned(M?M.src.tz:Intl.DateTimeFormat().resolvedOptions(
 const FORM='<form class="add"><input name="q" placeholder="Zip code or town" aria-label="Zip code or town" autocomplete="off"><button>Add</button></form>';
 const LOC=`<button class="wide" data-do="locate">${I.pin}Use my location</button>`;
 const TABS=['24 hours','5 days','7 days','Radar','Sky','My page'];
-const tabs=()=>TABS.map((_,i)=>i).filter(i=>!S.noTab.includes(i));
+const tabOrder=()=>S.first?[MY,0,1,2,3,4]:[0,1,2,3,4,MY]; // My page can come first
+const tabs=()=>tabOrder().filter(i=>!S.noTab.includes(i));
 // a part that can't be drawn says so in its own place, and never stops the rest of the app
 const safe=(f,...a)=>{try{return f(...a)}catch(e){console.error(e);return '<section class="oops"><p class="cap">This part can’t be drawn right now.</p></section>'}};
 // the parts one page can hold. On a computer the three forecast tabs are one page
 const partsOf=p=>PARTS.filter(x=>p==MY||x[2]==p||p<3&&x[2]<3&&shape()=='desk');
-const edit=p=>`<button class="ed" data-edit="${p}">${I.ed}Edit this page</button>`,bare=p=>`<p class="bare">Every part of this page is turned off.</p>${edit(p)}`;
+const edit=p=>S.ed?holdBtn(p):'',holdBtn=p=>`<button class="ed" data-edit="${p}"><span>${I.ed}Hold to edit this page</span></button>`,bare=p=>`<p class="bare">Every part of this page is turned off.</p>${holdBtn(p)}`;
 // My page: the parts in their own order. Curves that follow each other share one heading, and wide screens fill the shortest column next
 const TALL={doing:110,wheel:480,today:330,five:450,amt:150,pop:130,temp:130,wind:130,air:85,radar:600,seven:500,moon:170,orbit:400,cal:430,sky:900};
 function myPage(L,o){
@@ -100,14 +101,14 @@ function view(){
   const p=here(),src=S.data[id(p)];M=src?model(src,nowMs(),S.amt,airNow(),obsNow()):null;if(M){M.stop=stops((S.al[id(p)]||{L:[]}).L,nowMs());M.gnd=gndNow();M.airErr=!airNow()&&!!(S.air[id(p)]||{}).err;M.gndErr=!M.gnd&&skiable(p)&&!!(S.gnd[id(p)]||{}).err}
   if(M&&S.sel!=null){const i=M.n24.findIndex(x=>x.ms==S.selMs);S.sel=i<0?null:i} // a tapped hour stays the same hour as time moves on
   const old=src&&nowMs()-src.at>3*36e5;
-  const L=shape(),dt=L=='desk'&&M?`<div class="dt" role="group" aria-label="Views">${[['Forecast',tabs().find(i=>i<3)??-1],['Radar',3],['Sky',4],['My page',MY]].filter(([n,i])=>tabs().includes(i)).map(([n,i])=>`<button data-tab="${i}" class="${S.tab==i||S.tab<3&&i<3?'on':''}">${n}</button>`).join('')}</div>`:'';
+  const L=shape(),dt=L=='desk'&&M?`<div class="dt" role="group" aria-label="Views">${[['Forecast',tabs().find(i=>i<3)??-1],['Radar',3],['Sky',4],['My page',MY]].sort((a,b)=>S.first?(b[1]==MY)-(a[1]==MY):0).filter(([n,i])=>tabs().includes(i)).map(([n,i])=>`<button data-tab="${i}" class="${S.tab==i||S.tab<3&&i<3?'on':''}">${n}</button>`).join('')}</div>`:'';
   const head=`<header><button class="pl" data-do="settings" aria-label="Change place"><b>${p.me?I.pin:''}${esc(p.name||p.zip||'Your location')}</b><span>${S.busy&&src&&nowMs()-src.at>20*6e4?`saved ${stamp(src.at)}`+(M&&zoned(src.tz)(src.at).d==M.nd?', updating…':''):esc(p.zip?p.zip+', ':'')+(S.busy?'updating…':src?'updated '+stamp(src.at):'not loaded yet')}</span></button>${dt}<button class="ib${S.busy?' spin':''}" data-do="refresh" aria-label="Refresh">${I.re}<span class="lb">Refresh</span></button><button class="ib" data-do="share" aria-label="Share a picture">${I.sh}<span class="lb">Share</span></button><button class="ib" data-do="settings" aria-label="Settings">${I.se}<span class="lb">Settings</span></button></header>`;
   if(!M)return head+`<main class="load">${S.busy?'Getting the forecast from weather.gov…':`<div>${S.err=='far'?'weather.gov has no forecast for this spot. It covers the United States only.':S.err?'weather.gov didn’t answer. Check your connection, then try again.':'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`;
   const warn=SNAP?`<div class="warn">${esc(SNAP.note)}</div>`:S.err?`<div class="warn">weather.gov isn’t answering right now. This is the forecast from ${stamp(src.at)}. ${unsure()?'Storm warnings can’t be checked either. ':''}Tap refresh to try again.</div>`:S.busy&&S.late&&nowMs()-src.at>20*6e4?`<div class="warn">Still waiting for weather.gov. This is the forecast from ${stamp(src.at)}.${alOld()?' Storm warnings haven’t been checked yet.':''}</div>`:old&&!S.busy?`<div class="warn">This forecast is from ${stamp(src.at)}. Tap refresh for a new one.</div>`:unsure()?'<div class="warn">weather.gov isn’t answering about storm warnings right now, so '+(alerts().some(a=>!a.air)?`the one shown is from ${stamp(S.al[id(p)].at)} and may have changed`:'none are shown')+'.</div>':'';
   const bar=alertBar(alerts(),nowMs(),src.tz),say=`<div class="say">${M.line}</div>`,W=`<div id="wh">${safe(wheel,M,S.sel)}</div>`;
   const nav=`<nav aria-label="Views">${tabs().map(i=>`<button data-tab="${i}" class="${i==S.tab?'on':''}"${i==S.tab?' aria-current="page"':''}>${I.tabs[i]}${TABS[i]}</button>`).join('')}</nav>`;
   const top=bar+warn,where={lat:src.lat,lon:src.lon},ms=Math.floor(nowMs()/6e4)*6e4,moon=k=>safe(moonView,ms,where,src.tz,S.moon,k),stars=()=>safe(skyView,M,ms,where,src.tz,{t:S.dark,face:S.face});
-  if(S.tab==MY){const m=myPage(L,{W,moon,stars}),t=head+top+say+`<div class="edt">${edit(MY)}</div>`;PT.parts.top=t;PT.key+=nav;
+  if(S.tab==MY){const m=myPage(L,{W,moon,stars}),t=head+top+say+(S.ed?`<div class="edt">${edit(MY)}</div>`:'');PT.parts.top=t;PT.key+=nav;
     const T=`<div data-part="top" class="ct0">${PT.parts.top}</div>`;return L=='side'?nav+`<main class="my">${T}${m}</main>`:T+`<main class="my">${m}</main>`+(L=='desk'?'':nav)}
   const p0=partsOf(S.tab<3&&L=='desk'?0:S.tab),some=p0.some(x=>on(x[0])),end=S.tab==2&&L!='desk'||S.tab==3?'':edit(S.tab),only=h=>some?h:bare(S.tab);
   const gd=on('doing')?safe(goodDay,M,S.act):'',wh=on('wheel')?W:'',td=on('today')?safe(today,M):'',fv=on('five')?safe(five,M,safe(dayIcons,M,S.act,S.icons)):'',cv=(w,h,s)=>safe(curves,M,w,h,s,CHARTS.filter(on)),sv=on('seven')?safe(seven,M):'',sky=()=>moon(['moon','orbit','cal'].filter(on))+(on('sky')?stars():''),rd=()=>on('radar')?safe(radar,L):bare(3);
@@ -177,7 +178,7 @@ function editSheet(p){
   const my=p==MY,L=my?S.ord.map(k=>PARTS.find(x=>x[0]==k)):partsOf(p),has=my?onMy:on,n=shape()=='desk'&&p<3?'Forecast':TABS[p];
   return `<div class="sheet"><h2>Edit ${n}<button class="ib" data-do="close" aria-label="Close">${I.x}</button></h2><p class="cap up">${my?'Turn parts on or off. To move one, drag its two lines or tap the arrow.':'Turn parts of this page on or off. My page keeps its own list.'}</p>
   <div class="el">${L.map(([k,t],i)=>`<div class="er" data-id="${k}">${my?`<button class="gr" data-grip="${k}" aria-label="Drag ${t}">${I.gr}</button><button class="mv" data-up="${k}" aria-label="Move ${t} up"${i?'':' disabled'}>${I.up}</button>`:''}${sw_((my?'my:':'at:')+k,has(k),k=='doing'&&!S.act.show?t+' <small>off in Settings</small>':t)}</div>`).join('')}</div>
-  ${my?`<div class="fold">${sw_('home',S.home,'Open the app on My page')}</div>`:''}<button class="wide" data-do="partReset">${my?'Put back the usual order':'Show everything'}</button><button class="wide dn" data-do="close">Done</button></div>`;
+  ${my&&!S.first?`<div class="fold">${sw_('home',S.home,'Open the app on My page')}</div>`:''}<button class="wide" data-do="partReset">${my?'Put back the usual order':'Show everything'}</button><button class="wide dn" data-do="close">Done</button></div>`;
 }
 // draws the open sheet again where it stands: same folds open, same place, same button in focus
 function paint(msg){
@@ -192,10 +193,23 @@ function flip(k){
   else if(a=='acts'){S.act={...S.act,show:!S.act.show};checkSides()}
   else if(a=='act'){S.act={...S.act,off:tog(S.act.off,b)};checkSides()}
   else if(a=='home')S.home=!S.home;
+  else if(a=='first'){S.first=!S.first}
+  else if(a=='ed')S.ed=!S.ed;
   else if(a=='at')S.off=tog(S.off,b);
   else if(a=='my')S.myOff=tog(S.myOff,b);
   else if(a=='tab'){const n=tog(S.noTab,+b);if(n.length>5){toast('Keep at least one tab');return}S.noTab=n;if(S.home&&n.includes(MY))S.home=false;if(n.includes(S.tab))go(tabs()[0])}
   save();draw();paint();if(wantsRadar())loadRadar();
+}
+// the button on a page opens only when it is held for 2 seconds, so a scroll or a stray tap never does. A keyboard or a screen reader presses it as usual
+const HOLD=2000;
+function openEdit(p){SH='edit:'+p;paint();if(!dlg().open)dlg().showModal();dlg().querySelector('.sheet').scrollTop=0}
+function holds(){
+  let t=0,at=null,done=false;const stop=()=>{clearTimeout(t);t=0;at=null;document.querySelectorAll('button.ed.go').forEach(x=>x.classList.remove('go'))};
+  document.addEventListener('pointerdown',e=>{done=false;stop();const b=e.target.closest&&e.target.closest('button.ed');if(!b||e.button)return;at=[e.clientX,e.clientY];b.classList.add('go');t=setTimeout(()=>{stop();done=true;if(navigator.vibrate)try{navigator.vibrate(25)}catch{}openEdit(b.dataset.edit)},HOLD)});
+  document.addEventListener('pointermove',e=>{if(at&&Math.hypot(e.clientX-at[0],e.clientY-at[1])>14)stop()});
+  for(const k of ['pointerup','pointercancel','blur'])addEventListener(k,stop);
+  document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('button.ed'))e.preventDefault()});
+  document.addEventListener('click',e=>{if(done){done=false;e.stopPropagation();e.preventDefault()}},true); // letting go after a hold is not a tap on what just opened
 }
 const reorder=L=>{S.ord=L;save();draw();paint()};
 // drag a part by its two lines: the row follows the finger past its neighbors, and the page follows when you let go
@@ -218,11 +232,11 @@ function sheet(msg=''){
   ${FORM}${LOC}<div class="msg" role="status">${msg}</div></div>
   <div class="fold"><h3>Temperature</h3>${sw_('c',S.c,'Show in Celsius')}</div>
   <div class="fold"><h3>Light or dark</h3>${pick('look',S.look,[['auto','Automatic'],['light','Light'],['dark','Dark']],'Light or dark')}<p>${S.look=='auto'?'Automatic follows your device.':'Stays this way, whatever your device does.'}</p></div>
-  ${fold('amt','Rain and snow amounts',S.amt.rain&&S.amt.snow?'Both':S.amt.rain?'Rain':S.amt.snow?'Snow':'Off',`<p>Inches for each day, and bars for the next 72 hours. Each one shows only when some is coming, so summer has rain and winter has mostly snow.</p>${sw_('rain',S.amt.rain,'Inches of rain')}${sw_('snow',S.amt.snow,'Inches of snow')}`)}
+  ${fold('amt','Rain and snow amounts',S.amt.rain&&S.amt.snow?'Both':S.amt.rain?'Rain':S.amt.snow?'Snow':'Off',`<p>Inches for each day, and bars for the next ${HRS} hours. Each one shows only when some is coming, so summer has rain and winter has mostly snow.</p>${sw_('rain',S.amt.rain,'Inches of rain')}${sw_('snow',S.amt.snow,'Inches of snow')}`)}
   ${fold('act','Activities',S.act.show?`${ACT.length-S.act.off.length} of ${ACT.length} on`:'All off',actFold())}
   ${fold('feels','How “feels like” works','Wind, sun, humidity',`<p>The big temperatures are weather.gov’s own. “Feels like” is worked out here.</p><p><b>Wind:</b> the wind chill chart up to ${dgs(50)}, easing to ${CELS?'about 2':3}° off by ${dgs(80)} in wind over 7 mph.</p><p><b>Sun:</b> over freezing, daytime sun adds up to ${CELS?'about 3':5}°, less with more cloud.</p><p><b>Humidity:</b> counts a little more with each degree over ${dgs(50)}. From ${dgs(80)} it is the official heat index.</p>`)}
   ${fold('bands','Temperature words and colors',S.bands?'Changed':'Excel’s own',bandFold())}
-  ${fold('tabs','Tabs and pages',S.noTab.length?`${6-S.noTab.length} of 6 showing`:'All showing',`<p>Turn off a tab you don’t use. To choose what a page holds, tap Edit this page on it.</p>${TABS.map((t,i)=>sw_('tab:'+i,!S.noTab.includes(i),t)).join('')}`)}
+  ${fold('tabs','Tabs and pages',S.noTab.length?`${6-S.noTab.length} of 6 showing`:'All showing',`${sw_('first',S.first,'My page as the first tab')}${sw_('ed',S.ed,'Edit buttons on the pages')}<p>${S.first?'The app opens on My page. ':''}${S.ed?'Hold an edit button for 2 seconds to use it.':'With the buttons hidden, tap Edit here instead.'}</p><p>Turn off a tab you don’t use, or tap Edit to choose what it holds.</p>${tabOrder().map(i=>`<div class="ar1">${sw_('tab:'+i,!S.noTab.includes(i),TABS[i])}${partsOf(i).length>1?`<button class="lm" data-edit="${i}" aria-label="Edit ${TABS[i]}">Edit</button>`:''}</div>`).join('')}`)}
   ${aboutRow()}${fullRow()}
   <div class="fold"><p>Forecast from weather.gov, the National Weather Service. Air quality is the Copernicus (CAMS) forecast from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, one number for each area about 28 miles wide, so it can miss smoke from something close by. Snow on the ground comes from the Regional Climate Centers’ weather stations and Open-Meteo. Radar pictures come from Iowa State University, and the star map from d3-celestial. This device remembers your places.</p></div></div>`}
 // ---- full screen: browsers only allow it from a tap, so the first tap after opening does it. iPhones allow it only from the home screen ----
@@ -292,7 +306,7 @@ function boot(){
   S.tab=S.home&&tabs().includes(MY)?MY:tabs()[0];
   const link=()=>{const i=['24','5','7','radar','sky','my'].indexOf(location.hash.slice(1).toLowerCase());if(i>=0)go(i)};link();addEventListener('hashchange',link);
   draw();refresh();
-  addEventListener('resize',draw);swipes(document.getElementById('app'));drags(dlg());
+  addEventListener('resize',draw);swipes(document.getElementById('app'));drags(dlg());holds();
   const tick=()=>{if(!here())return;const d=S.data[id(here())];if(!d||nowMs()-d.at>20*6e4)refresh();else{const a=S.al[id(here())];if(!a||a.err||nowMs()-a.at>4.5*6e4)checkAlerts();checkSides();if(wantsRadar())loadRadar();draw()}};
   setInterval(()=>{if(!document.hidden&&!dlg().open)tick()},6e4);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});addEventListener('online',()=>refresh());
@@ -301,7 +315,7 @@ function boot(){
   document.addEventListener('submit',async e=>{e.preventDefault();const q=e.target.elements.q.value.trim(),m=e.target.parentElement.querySelector('.msg');if(!q)return;if(SNAP){m.textContent='Adding a place works once the app has its own address.';return}m.textContent='Looking…';
     try{found=await find(q);if(!found.length)m.textContent='No match. Try a 5-digit zip code.';else if(found.length==1)add(found[0]);else m.innerHTML='Which one?'+found.map((p,i)=>`<div class="pl2"><button data-found="${i}"><b>${esc(p.name)}</b><span>${esc(p.county)}</span></button></div>`).join('')}catch(x){m.textContent=x.stop?'No match for that zip code.':'The lookup didn’t answer. Try again in a moment.'}});
   document.addEventListener('click',e=>{if(armed&&here()&&!dlg().open&&!e.target.closest('input,[data-do=share],[data-do=settings]'))goFull(true)},true);
-  dlg().addEventListener('close',()=>{const b=document.querySelector(SH=='set'?'.ib[data-do=settings]':'.ed');if(b)b.focus({preventScroll:true})});
+  dlg().addEventListener('close',()=>{const b=document.querySelector(SH=='set'?'.ib[data-do=settings]':'button.ed');if(b)b.focus({preventScroll:true})});
   document.addEventListener('click',e=>{
     if(e.target===dlg()){dlg().close();return}
     const b=e.target.closest('button'),g=e.target.closest('.hr');
@@ -315,7 +329,7 @@ function boot(){
     else if(d.moon!=null){S.moon=+d.moon;draw()}
     else if(d.sw)flip(d.sw);
     else if(d.set=='look'){S.look=d.v;save();theme();shown='';draw();paint()}
-    else if(d.edit!=null){SH='edit:'+d.edit;paint();dlg().showModal();dlg().querySelector('.sheet').scrollTop=0}
+    else if(d.edit!=null){if(b.className=='ed'&&e.detail>0){toast('Hold it for 2 seconds to edit this page');return}openEdit(d.edit);}
     else if(d.up){const L=S.ord.slice(),i=L.indexOf(d.up);if(i>0){[L[i-1],L[i]]=[L[i],L[i-1]];reorder(L)}}
     else if(d.bs)bandStep(+d.bs,+d.by);
     else if(d.bx!=null){if(b.classList.contains('sure'))bandDrop(+d.bx);else{dlg().querySelectorAll('.bx.sure').forEach(x=>x.classList.remove('sure'));b.classList.add('sure');b.setAttribute('aria-label','Tap again to remove')}}
