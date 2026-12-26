@@ -83,7 +83,7 @@ const safe=(f,...a)=>{try{return f(...a)}catch(e){console.error(e);return '<sect
 const partsOf=p=>PARTS.filter(x=>p==MY||x[2]==p||p<3&&x[2]<3&&shape()=='desk');
 const edit=p=>S.ed?holdBtn(p):'',holdBtn=p=>`<button class="ed" data-edit="${p}"><span>${I.ed}Hold to edit this page</span></button>`,bare=p=>`<p class="bare">Every part of this page is turned off.</p>${holdBtn(p)}`;
 // My page: the parts in their own order. Curves that follow each other share one heading, and wide screens fill the shortest column next
-const TALL={doing:260,jobs:230,wheel:480,today:330,five:450,amt:150,pop:130,temp:130,wind:130,air:85,radar:600,seven:500,moon:170,orbit:400,cal:430,sky:900};
+const TALL={doing:260,jobs:230,wheel:480,today:330,five:450,amt:150,pop:130,temp:130,wind:130,air:130,radar:600,seven:500,moon:170,orbit:400,cal:430,sky:900};
 function myPage(L,o){
   const B=[];for(const k of S.ord.filter(onMy)){const l=B[B.length-1];if(CHARTS.includes(k)&&l&&CHARTS.includes(l[0]))l.push(k);else B.push([k])}
   const n=L=='desk'?3:L=='side'?2:1,cw=L=='phone'?0:Math.floor((L=='desk'?Math.min(G.W,1440)-68-2*36:G.W-66-20-24-22)/n);

@@ -10,7 +10,7 @@ function aboutOf(M,k,o){
    wheel:()=>['24-hour clock',nowLine()+'</p><p>'+key()],
    today:()=>['Today','Average temperature, strongest wind and highest chance of rain or snow in each part of the day. Inches are for that part alone.'],
    five:()=>['5 days',`Big number is the high, small is the low. Blue boxes are the highest chance of rain or snow.${K.length?` ${K.map((k,i)=>`${i?'the ':'The '}${k=='rain'?'drop':'purple snowflake'} is inches of ${k}`).join(', ')}, midnight to midnight${D.some(x=>K.some(k=>!x[k]||x[k].part))?'. A dash or a plus means weather.gov hasn’t given the whole day yet':''}.`:''} Wind is in mph, with gusts after “to”. Today’s rain, wind and dew point count only the hours left.${o.icons?'</p><p><b>Good to do:</b> '+icon:''}`],
-   air:()=>['Air quality','The U.S. index. Up to 50 is good, and over 100 is unhealthy for some people.'],
+   air:()=>['Air quality','The line is the forecast for each hour on the U.S. index, and the colors behind it are the index’s levels. Up to 50 is good, and over 100 is unhealthy for some people. The number on the line is the highest.'],
    amt:()=>['Rain and snow bars','Inches in each block of hours, usually six. A plus means weather.gov hasn’t given every hour yet.'],
    seven:()=>['7 days by time of day',`Average temperature, strongest wind and highest chance of rain or snow in each part of the day. The part under way counts only the hours left. Two arrows mean wind over 8 mph.${dash?' A dash fills in at weather.gov’s next update.':''}${o.icons&&o.act7?'</p><p><b>Good to do:</b> everything that fits at some point that day. '+icon.replace('an icon for its name','a day’s icons for their names'):''}`],
    radar:()=>['Radar',radarAbout(M.src.tz)],
