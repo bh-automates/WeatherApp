@@ -1108,11 +1108,11 @@ function centers(A,V,at){
 // lines of equal pressure by marching squares over the grid, joined end to end and eased
 function isobars(Z,V,used){
   const step=V.near?2:4,S={};for(let j=0;j<GY-1;j++)for(let i=0;i<GX-1;i++){const c=[Z[j][i],Z[j][i+1],Z[j+1][i+1],Z[j+1][i]];if(c.includes(null))continue;const K=[[j,i],[j,i+1],[j+1,i+1],[j+1,i]];for(let l=Math.ceil(Math.min(...c)/step)*step;l<=Math.max(...c);l+=step){const P=[];for(let e=0;e<4;e++){const a=c[e],b=c[(e+1)%4];if(a<l!=b<l){const t=(l-a)/(b-a),A=K[e],B=K[(e+1)%4];P.push([22+A[0]+(B[0]-A[0])*t,-127+A[1]+(B[1]-A[1])*t])}}for(let k=0;k+1<P.length;k+=2)(S[l]=S[l]||[]).push([P[k],P[k+1]])}}
-  let o='',tag='';const put=used.slice(),key=p=>p[0].toFixed(3)+','+p[1].toFixed(3);
+  let o='',tag='';const put=used.concat(CITY.slice(0,V.near?200:45).map(c=>{const p=V.xy([c.lat,c.lon]);return [p[0],p[1]-9]})),key=p=>p[0].toFixed(3)+','+p[1].toFixed(3);
   for(const l in S){const ends=new Map(),L=S[l].map(s=>({s,u:0}));for(const e of L)for(const p of e.s){const k=key(p);ends.has(k)?ends.get(k).push(e):ends.set(k,[e])}
     const grow=c=>{for(;;){const k=key(c[c.length-1]),e=(ends.get(k)||[]).find(e=>!e.u);if(!e)return;e.u=1;c.push(key(e.s[0])==k?e.s[1]:e.s[0])}};
     for(const e of L){if(e.u)continue;e.u=1;let c=[e.s[0],e.s[1]];grow(c);c.reverse();grow(c);if(c.length<5)continue;for(let r=0;r<2;r++)c=c.map((p,i)=>i&&i<c.length-1?[0,1].map(j=>(c[i-1][j]+2*p[j]+c[i+1][j])/4):p);const q=c.map(V.xy);if(!q.some(p=>p[0]>0&&p[0]<V.W&&p[1]>0&&p[1]<V.H))continue;o+='M'+q.map(p=>p.map(v=>v.toFixed(1)).join()).join('L');
-      const m=q.length>12&&[.5,.3,.7,.15,.85].map(f=>q[Math.floor(q.length*f)]).find(m=>m[0]>20&&m[0]<V.W-20&&m[1]>14&&m[1]<V.H-12&&!(m[1]>V.H-44&&m[0]<195)&&!put.some(u=>Math.abs(u[0]-m[0])<36&&Math.abs(u[1]+5-m[1])<24));if(m){put.push(m);tag+=`<text class="ibt" x="${m[0].toFixed(1)}" y="${(m[1]+3.5).toFixed(1)}">${prN(+l)}</text>`}}}
+      const m=q.length>12&&[.5,.4,.6,.3,.7,.2,.8,.12,.88].map(f=>q[Math.floor(q.length*f)]).find(m=>m[0]>20&&m[0]<V.W-20&&m[1]>14&&m[1]<V.H-12&&!(m[1]>V.H-44&&m[0]<195)&&!put.some(u=>Math.abs(u[0]-m[0])<36&&Math.abs(u[1]+5-m[1])<24));if(m){put.push(m);tag+=`<text class="ibt" x="${m[0].toFixed(1)}" y="${(m[1]+3.5).toFixed(1)}">${prN(+l)}</text>`}}}
   return `<path class="ib0" d="${o}"/>${tag}`}
 // measured wind, one arrow for each small square of the map
 const WCL=[[0,'wa0','Under 5'],[5,'wa1','5 to 11'],[12,'wa2','12 to 19'],[20,'wa3','20 to 29'],[30,'wa4','30 mph and up']];
