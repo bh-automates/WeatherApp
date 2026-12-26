@@ -100,9 +100,9 @@ section.gds{padding-top:22px}.side .gtd{max-width:none;margin:0 0 8px}.side .gtd
 .toast{max-width:min(92vw,520px);width:max-content;text-align:center}
 .wel{padding:12px 0 20px;text-align:center}.who{margin:4px 16px 10px;font-size:14px;color:var(--mid)}.who b{color:var(--ink)}
 .tour{--sh:clamp(190px,calc(var(--H,844px) - 412px),440px)}.tr{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y}.tr::-webkit-scrollbar{display:none}
-.ts{flex:none;width:100%;margin:0;padding:0 16px;box-sizing:border-box;scroll-snap-align:center;scroll-snap-stop:always;text-align:center}
+.ts{flex:none;width:100%;margin:0;padding:9px 16px 0;box-sizing:border-box;scroll-snap-align:center;scroll-snap-stop:always;text-align:center}
 .shot{position:relative;height:var(--sh);border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);pointer-events:none;text-align:left}.si{position:absolute;left:0;top:0;transform-origin:0 0;padding:8px;box-sizing:content-box}.si p{display:none}.si section{padding-top:0}.si section+section{padding-top:14px}.si svg.wheel,.si svg.nsky{width:100%;height:auto;display:block}.si img{display:block;height:auto}
-.shot>i{position:absolute;right:8px;bottom:6px;font-style:normal;font-size:12px;line-height:1;padding:3px 6px;border-radius:5px;background:var(--soft);color:var(--mid)}
+.ts{position:relative}.ts>i{position:absolute;left:50%;top:0;transform:translateX(-50%);font-style:normal;font-size:12px;line-height:1;padding:3px 8px;background:var(--bg);color:var(--mid)}
 .ts h2{font-size:23px;margin:12px 0 4px}.ts p{margin:0 auto;font-size:16px;line-height:1.3;min-height:3.9em;max-width:420px;color:var(--mid)}
 .tn{display:flex;align-items:center;justify-content:center;gap:14px}.tn button{width:52px;height:44px;display:grid;place-items:center;border-radius:10px;background:var(--soft)}.tn button:disabled{opacity:.3}.tn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.tn span{display:flex;gap:8px}.tn i{width:9px;height:9px;border-radius:50%;background:var(--line)}.tn i.on{background:var(--ink)}
 .wf{padding:0 16px;max-width:452px;margin:12px auto 0}.wf h3{display:none}.wf .add{margin:0}.wf .wide{margin-top:8px;min-height:46px}.wf .msg:empty{display:none}.lnk{min-height:44px;padding:0 14px;margin-top:4px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
@@ -545,13 +545,13 @@ function sampleWeek(){
 }
 const TOUR=[
   ['Your day on one clock','Noon is at the top, midnight at the bottom, and the dashed hand is now. Tap any hour for its details.',380,w=>wheel(w.m,null).replace('tabindex="0"','')],
-  ['Five days, with graphs','The big number is the high, the small one the low. Under them, graphs run through the next 72 hours.',366,w=>five(w.m)+curves(w.m,366,62,44,['pop','temp','wind'])],
+  ['Five days, with graphs','The big number is the high, the small one the low. Under them, graphs run through the next 72 hours.',366,w=>five(w.m)+curves(w.m,366,62,44,['pop','temp'])],
   ['Seven days in quarters','Each box has the temperature, an arrow for the way the wind blows, and the chance of rain or snow. No graphs to read.',366,w=>seven(w.m)],
   ['Radar','See the rain or snow around you now, then step through the next 6 hours or press play.',366,()=>'<img src="tour-radar.webp" width="366" alt="">'],
   ['Tonight’s sky','Turn it to the way you face to find the Moon, the planets and the constellations.',380,w=>(skyView(w.m,w.ms,w.at,w.tz,{t:0,face:180}).match(/<svg class="nsky"[^]*?<\/svg>/)||[''])[0]]];
 let tourHtml='';const tourOn=q=>[...q.querySelectorAll('.tn i')].findIndex(x=>x.classList.contains('on'));
 function tour(){ // the pictures are looks, not controls, so nothing in them can be tapped or reached
-  if(!tourHtml||tourHtml.c!==CELS){const w=sampleWeek(),h=TOUR.map(([t,s,W,f])=>`<figure class="ts"><div class="shot" aria-hidden="true" inert><div class="si" style="width:${W}px">${(safe(f,w)||'').replace(/<section id="\w+"/g,'<section')}</div><i>Sample</i></div><figcaption><h2>${t}</h2><p>${s}</p></figcaption></figure>`).join('');tourHtml={c:CELS,h}}
+  if(!tourHtml||tourHtml.c!==CELS){const w=sampleWeek(),h=TOUR.map(([t,s,W,f])=>`<figure class="ts"><div class="shot" aria-hidden="true" inert><div class="si" style="width:${W}px">${(safe(f,w)||'').replace(/<section id="\w+"/g,'<section')}</div></div><i>Sample</i><figcaption><h2>${t}</h2><p>${s}</p></figcaption></figure>`).join('');tourHtml={c:CELS,h}}
   const A=(by,l,d)=>`<button data-tour="${by}" aria-label="${l}"${by<0?' disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`;
   return `<div class="tour"><div class="tr" tabindex="0" role="group" aria-label="A look at each screen, ${TOUR.length} in all">${tourHtml.h}</div><div class="tn">${A(-1,'Screen before','M15 5l-7 7 7 7')}<span role="status" aria-label="1 of ${TOUR.length}">${TOUR.map((x,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</span>${A(1,'Next screen','M9 5l7 7-7 7')}</div></div>`;
 }
@@ -573,7 +573,7 @@ async function install(m){
   if(ask){const a=ask;ask=null;try{await a.prompt()}catch{}return}
   const u=navigator.userAgent;m.textContent=/iPhone|iPad|iPod/.test(u)||/Macintosh/.test(u)&&navigator.maxTouchPoints>1?'Tap Share, then Add to Home Screen.':/Android/.test(u)?'Open your browser’s menu, then tap Add to Home screen.':'In Chrome or Edge, open the menu and look for Install. In Chrome it is under Cast, save, and share.';
 }
-const welcome=()=>`<main class="wel"><p class="who"><b>Weather</b> from the National Weather Service. No ads, no account.</p>${tour()}<div class="wf"><h3>Start with your place</h3>${FORM}${LOC}<div class="msg" role="status"></div>${installed()?'':'<button class="lnk" data-do="install">Install as an app</button>'}</div></main>`;
+const welcome=()=>`<main class="wel"><p class="who"><b>Weather</b> from weather.gov. No ads, no account.</p>${tour()}<div class="wf"><h3>Start with your place</h3>${FORM}${LOC}<div class="msg" role="status"></div>${installed()?'':'<button class="lnk" data-do="install">Install as an app</button>'}</div></main>`;
 const aboutRow=()=>SNAP?'':`<div class="fold"><h3>About this app</h3><button class="wide" data-do="tour">Take the tour</button>${installed()?'':'<button class="wide" data-do="install">Install as an app</button>'}<div class="msg" role="status"></div></div>`;
 
 // ---- the app ----
