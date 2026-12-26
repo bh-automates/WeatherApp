@@ -12,4 +12,4 @@ function ordMode(m){const five0=five;const c0=curves;let on=false;const W=L=>`<s
 // made-up UV for the sample week: five days known, then nothing, as from the real source
 {const k=id(here()),pk=[9.2,8.4,4.1,10.3,8.8];S.air[k].uv=S.data[k].hours.map((x,i)=>{const d=Math.floor(i/24);return d>4?null:Math.max(0,pk[d]*Math.exp(-(((x.h+.5-13.3)/3.1)**2)))});S.warn.air=false}
 
-{const k=id(here()),n=Math.floor(Date.now()/36e5)*36e5,H=[...Array(110).keys()];S.met[k]={at:Date.now(),v:{t:n,h:H,p:H.map(h=>1019-15*Math.exp(-(((h-74)/20)**2))+1.2*Math.sin(h/4)),lo:H.map(()=>0),mi:H.map(()=>0),hi:H.map(()=>0)}}}
+{const k=id(here()),n=Math.floor(Date.now()/36e5)*36e5,H=[...Array(110).keys()];S.met[k]={at:Date.now(),t:n,h:H,p:H.map(h=>1019-15*Math.exp(-(((h-74)/20)**2))+1.2*Math.sin(h/4)),lo:H.map(()=>0),mi:H.map(()=>0),hi:H.map(()=>0)}}
