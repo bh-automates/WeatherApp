@@ -1,0 +1,19 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Air quality sources, checked</title><meta name="robots" content="noindex">
+<style>body{font:14px system-ui;margin:20px}pre{white-space:pre-wrap;font-size:12px}</style><h1>Air quality sources, checked from this site</h1><pre id="o">loading</pre>
+<script>
+const P={Minneapolis:[44.98,-93.27],"Los Angeles":[34.05,-118.24],Truckee:[39.33,-120.18],Fresno:[36.74,-119.79],Holland:[42.79,-86.11],"Salt Lake City":[40.76,-111.89],Fairbanks:[64.84,-147.72]};
+const o=document.getElementById('o');o.textContent='';const say=t=>o.textContent+=t+'\n';
+const B='https://mapservices.weather.noaa.gov/raster/rest/services/air_quality/';
+async function noaa(s,[la,lo]){const g=encodeURIComponent(JSON.stringify({x:lo,y:la,spatialReference:{wkid:4326}}));
+ const u=B+s+'/ImageServer/getSamples?geometry='+g+'&geometryType=esriGeometryPoint&returnFirstValueOnly=false&sampleCount=1&outFields=idp_validtime,idp_validendtime,idp_issueddate,idp_fcst_hour&f=json';
+ const t=Date.now(),r=await fetch(u),j=await r.json();if(!j.samples)return s+' '+JSON.stringify(j).slice(0,300);
+ const a=j.samples.map(x=>({t:x.attributes?.idp_validtime,e:x.attributes?.idp_validendtime,i:x.attributes?.idp_issueddate,v:+x.value})).sort((a,b)=>a.t-b.t);
+ return s+': '+a.length+' values in '+(Date.now()-t)+' ms, run '+(a[0]&&new Date(a[0].i).toISOString())+', '+(a[0]&&new Date(a[0].t).toISOString())+' to '+(a.length&&new Date(a[a.length-1].t).toISOString())+'\n   '+a.map(x=>x.v.toFixed(0)).join(' ')}
+async function om([la,lo]){const t=Date.now(),r=await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&hourly=us_aqi,us_aqi_pm2_5,us_aqi_ozone,pm2_5,ozone,uv_index&forecast_days=5&timezone=GMT&current=us_aqi`),j=await r.json();if(!j.hourly)return JSON.stringify(j).slice(0,300);
+ const n=j.hourly.time.findIndex(x=>new Date(x+'Z')>=Date.now()-36e5),L=k=>j.hourly[k].slice(n,n+73).map(v=>v==null?'-':Math.round(v)).join(' '),last=k=>{const h=j.hourly[k];let q=h.length;while(q&&h[q-1]==null)q--;return j.hourly.time[q-1]};
+ return 'Open-Meteo in '+(Date.now()-t)+' ms, grid '+j.latitude+','+j.longitude+', from '+j.hourly.time[n]+' to '+last('us_aqi')+'\n   aqi '+L('us_aqi')+'\n   pm2.5 '+L('pm2_5')+'\n   ozone aqi '+L('us_aqi_ozone')}
+(async()=>{for(const k in P){say('== '+k);for(const f of [()=>om(P[k]),()=>noaa('ndgd_apm25_hr01',P[k]),()=>noaa('ndgd_apm25_hr01_bc',P[k]),()=>noaa('ndgd_ozone_8hr_avg',P[k]),()=>noaa('ndgd_apm25_hr24_bc',P[k])]){try{say(await f())}catch(e){say('FAILED '+f+' '+e)}}}
+ try{const j=await(await fetch('https://api.weather.gov/alerts/active?event=Air%20Quality%20Alert')).json();say('== weather.gov air quality alerts now: '+j.features.length);j.features.slice(0,6).forEach(f=>say('  '+f.properties.areaDesc.slice(0,120)+' | '+f.properties.headline+' | '+(f.properties.description||'').slice(0,250).replace(/\n/g,' ')))}catch(e){say('alerts '+e)}
+ try{const j=await(await fetch(B.slice(0,-1)+'?f=json')).json();say('services: '+j.services.map(s=>s.name.split('/')[1]).join(', '))}catch(e){say('list '+e)}
+ say('DONE')})();
+</script>
