@@ -5,14 +5,14 @@ A weather page for your phone or computer, rebuilt from an Excel dashboard.
 
 - **First screen:** a tour of the screens, by swipe or with the arrows, with the box for your place under it (later in Settings, under About this app)
 - **24 hours:** a tappable wheel of the next 24 hours, with today's morning, afternoon, evening and overnight under it, and icons on top for the activities that suit the day, each with its best hours
-- **5 days:** highs, lows, chance and inches of rain and snow, and an icon for each activity that fits the day (behind an arrow; a dashed edge means a forecast it needs stops before then), with 72-hour bars and curves and the air quality
+- **5 days:** highs, lows, chance and inches of rain and snow, and an icon for each activity that fits the day (behind an arrow; a dashed edge means a forecast it needs stops before then), with 96-hour bars and curves and the air quality
 - **7 days:** every part of every day
 - **Radar:** the real picture now, then a forecast picture for each of the next 6 hours
 - **Sky:** the Moon tonight, its place in its orbit and the next five weeks, then the night sky over your place, turned to the way you face
 - **My page:** every part in one scroll, in your own order
 - **Warnings:** a bar on every tab when the National Weather Service has one out for your place, or when the air quality forecast goes over 100
 
-Tap "Edit this page" to turn parts on or off, and on My page to move them. Settings holds light or dark, rain and snow amounts, the activities and their limits, the temperature words, colors and starting degrees, and which tabs show. These choices are remembered on your device.
+Hold "Edit this page" for 2 seconds to turn parts on or off, and on My page to move them. Settings can hide those buttons (Edit is then beside each tab's name there) and move My page to the first tab. Settings holds light or dark, rain and snow amounts, the activities and their limits, the temperature words, colors and starting degrees, and which tabs show. These choices are remembered on your device.
 
 Add `#radar`, `#sky`, `#my`, `#5` or `#7` to the address to open that tab.
 
