@@ -168,6 +168,7 @@ section.gds{padding-top:14px}.side .my section.gds{padding-top:8px}
 .nt .cv1{opacity:.3}.nt .cw{opacity:.55}.nt .cg{fill:#6b7890}.nt .cg2{fill:#56627a}.nt .cp{fill:#8492aa}.nt .cd1{fill:#434d61}.nt .crn{stroke:#86aef0}.nt .cgr{fill:#2c4433}.nt .chm{fill:#ffe7a3;stroke:#1a2947}
 .why0{list-style:none;margin:8px 4px 0;padding:0}.why0 li{padding:7px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.32;color:var(--mid)}.why0 li:first-child{border:0}.why0 b{display:block;font-size:15.5px;color:var(--ink)}
 .desk main.skyv{grid-template-areas:"top orb dome" "cal orb dome" "cal cld dome" "cal upl dome" "cal . dome";grid-template-rows:auto auto auto auto 1fr}.desk .mcld{grid-area:cld}
+.mt0{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}.mt0 p{margin:0;color:var(--mid)}.mt0 .wide{width:auto;padding:0 22px}
 </style></head>
 <body><div id="app"></div><dialog id="set" aria-label="Settings"></dialog>
 <script>
@@ -479,7 +480,7 @@ function weatherMap(M,at,W,H,o){
   const tag=fc?`${D[i].n}${/morning|evening|afternoon|night/.test(A.part||'')?' '+A.part:''}, forecast`:sat?`Clouds now, fronts at ${ck(A.ms)}`:wind?'Measured in the last hour or so':`${ck(A.ms)}, drawn by forecasters`;
   const wait=!fc&&!sat&&!st?(o.stErr?'The airport readings didn’t come through, so '+(wind?'there are no wind arrows right now.':'the pressure lines are missing.'):wind?'Getting the wind from every airport…':'Adding the pressure lines…'):'';
   const more=wind?'Air circles a low counterclockwise and a high clockwise, and it blows hardest where the pressure lines crowd together.':sat?'White is cold, high cloud. Gray is low cloud or cold ground.':fc?'Forecasters redraw this once or twice a day. It has no pressure numbers.':'Each thin line joins places with the same pressure. Where they crowd together, it’s windy.';
-  return `<section id="radar"><h2>Weather map</h2>${o.top}<p class="cap up">${wind&&n.wind!=null?`Here it’s ${n.wind} mph${n.dir?' from the '+n.dir:''} this hour${n.gust>n.wind+4?`, with gusts to ${n.gust}`:''}.`:T.f}</p><div class="map${sat?' satm':''}" style="width:${W}px;height:${H}px">${sat?`<div class="fr on">${satPic(V)}<span class="miss"></span></div>`:''}${wmTiles(V)}<svg viewBox="0 0 ${W} ${H}">${body}</svg><b class="tag">${tag}</b></div>${o.low}
+  return `<section id="radar"><h2>Weather map</h2>${o.top}<p class="cap up">${wind&&n.wind!=null?`Here now: ${n.dir?n.dir+' ':''}${n.wind} mph${n.gust>n.wind+4?`, gusts to ${n.gust}`:''}.`:T.f}</p><div class="map${sat?' satm':''}" style="width:${W}px;height:${H}px">${sat?`<div class="fr on">${satPic(V)}<span class="miss"></span></div>`:''}${wmTiles(V)}<svg viewBox="0 0 ${W} ${H}">${body}</svg><b class="tag">${tag}</b></div>${o.low}
   <div class="tms dys" role="group" aria-label="Day">${D.map((d,k)=>`<button data-wday="${k}" class="${k==i?'on':''}">${d.n}</button>`).join('')}</div>
   <div class="sg lay" role="group" aria-label="Show">${[['fronts','Fronts'],['clouds','Clouds'],['wind','Wind']].map(([k,n])=>`<button data-wl="${k}" class="${lay==k?'on':''}" aria-pressed="${lay==k}"${fc&&k!='fronts'?' disabled':''}>${n}</button>`).join('')}</div>
   <p class="arn">${T.c}</p>${wind?`<div class="fk0">${WCL.map(c=>`<span><i class="${c[1]}"></i>${c[2]}</span>`).join('')}</div>`:frontKey(new Set(A.F.map(f=>f.k)))}<p class="cap">${wait||more}${fc?' Clouds and wind are for now only.':''}</p></section>`}
@@ -981,7 +982,7 @@ async function normFor(p){
     L=((await ask('StnMeta',{bbox:[lo-w,la-.9,lo+w,la+.9].map(x=>x.toFixed(1)).join(','),elems:[{name:'maxt'}],meta:['name','ll','elev','sids','valid_daterange']})).meta||[]).filter(m=>m.ll&&m.valid_daterange&&m.valid_daterange[0][0]&&+d.slice(0,4)-+m.valid_daterange[0][0].slice(0,4)>=50&&Date.parse(d)-Date.parse(m.valid_daterange[0][1])<120*864e5&&(el==null||m.elev==null||Math.abs(m.elev-el)<=700))
       .map(m=>({s:m.sids[0],n:stnName(m.name),mi:Math.round(AWAY(p.lat,p.lon,m.ll[1],m.ll[0])),y:+m.valid_daterange[0][0].slice(0,4)})).filter(m=>m.mi<=60).sort((a,b)=>a.mi-b.mi).slice(0,5)}
   for(let i=0;i<L.length;i++){const s=L[i],el2=(n,x)=>['maxt','mint'].map(q=>({name:q,interval:'dly',...x(q)})),n=(await ask('StnData',{sid:s.s,date:d,elems:el2(0,()=>({normal:'1'})),meta:['name']})).data[0].slice(1).map(v=>parseFloat(v));if(n.some(v=>!Number.isFinite(v)))continue;
-    const r=(await ask('StnData',{sid:s.s,sdate:'por',edate:'por',elems:el2(0,q=>({smry:[{reduce:q=='maxt'?'max':'min',add:'date'}],smry_only:1,groupby:['year',md,md]})),meta:['name']})).smry.map(x=>x[0][0]),R=r.map(x=>[parseFloat(x[0]),+String(x[1]).slice(0,4)]);if(R.some(x=>!Number.isFinite(x[0])))continue;
+    const r=(await ask('StnData',{sid:s.s,sdate:'por',edate:'por',elems:el2(0,q=>({smry:[{reduce:q=='maxt'?'max':'min',add:'date'}],smry_only:1,groupby:['year',md,md]})),meta:['name']})).smry.map(x=>{while(Array.isArray(x&&x[0]))x=x[0];return x||[]}),R=r.map(x=>[parseFloat(x[0]),+String(x[1]).slice(0,4)]);if(R.some(x=>!Number.isFinite(x[0])))continue;
     return {st:[s,...L.filter(x=>x!=s)],v:{d,n:s.n,mi:s.mi,y:s.y,nh:Math.round(n[0]),nl:Math.round(n[1]),rh:R[0],rl:R[1]}}}
   return {st:L,v:{d,none:1}}}
 // ---- the Storm Prediction Center's outlook for severe storms, for the lower 48 ----
@@ -1418,18 +1419,19 @@ const halt=()=>{clearInterval(play);play=0};
 function frame(i){S.frame=i;const m=document.querySelector('.map'),f=RD.F[i];if(!m||!f)return;m.querySelectorAll('.fr').forEach((x,k)=>x.classList.toggle('on',k==i));m.querySelector('.tag').textContent=radarTag(f,M.src.tz);document.querySelector('.leg').outerHTML=legend(f);document.querySelectorAll('[data-frame]').forEach((b,k)=>b.classList.toggle('on',k==i));shown=view()}
 const seg2=(k,v,L,n)=>`<div class="sg" role="group" aria-label="${n}">${L.map(([a,t])=>`<button data-${k}="${a}" class="${v==a?'on':''}" aria-pressed="${v==a}">${t}</button>`).join('')}</div>`;
 function radar(L,cw){
-  const p=here(),map=S.rv=='map',top=seg2('rv',S.rv,[['radar','Radar'],['map','Weather map']],'Which map'),low=seg2('wide',S.wide?1:0,[[0,'Near me'],[1,'Whole country']],'How much to show'),none=(t,b='',c=top)=>`<section><h2>${map?'Weather map':'Radar, next 6 hours'}</h2>${c}<p>${t}</p>${b}</section>`;
-  if(SNAP)return none('Radar works once the app has its own address.','','');
-  if(!covers(p))return none('The maps cover the lower 48 states only.','','');
+  const p=here(),map=S.rv=='map',top=seg2('rv',S.rv,[['radar','Radar'],['map','Weather map']],'Which map'),low=seg2('wide',S.wide?1:0,[[0,'Near me'],[1,'Whole country']],'How much to show'),none=t=>`<section><h2>${map?'Weather map':'Radar, next 6 hours'}</h2><p>${t}</p></section>`;
+  if(SNAP)return none('Radar works once the app has its own address.');
+  if(!covers(p))return none('The maps cover the lower 48 states only.');
   // the map stays the same size on every view, so the buttons under it never move
   const r=x=>Math.round(x),bar=alerts().length?1:0,w=cw?[r(cw),r(min([cw*.9,400,max([260,G.H-150])]))]:L=='desk'?[860,r(max([440,min([720,G.H-90-bar*62])]))]:L=='side'?[r(G.W*.41),max([220,r(G.H-68-bar*50)])]:(q=>[q,r(min([q*.94,max([255,G.H-412-bar*56])]))])(r(min([innerWidth,640]))-24);
-  const again='<button class="wide" data-do="radar">Try again</button>',A=frontsOk();
+  // waiting, or no answer: the same frame, so nothing jumps when the picture comes
+  const A=frontsOk(),frame=(t,b)=>`<section id="radar"><h2>${map?'Weather map':'Radar, next 6 hours'}</h2>${top}<p class="cap up"></p><div class="map mt0" style="width:${w[0]}px;height:${w[1]}px"><p>${t}</p>${b?'<button class="wide" data-do="radar">Try again</button>':''}</div>${low}</section>`;
   if(map){
     const D=[{n:'Now',A},...WM.days.filter(d=>d.d>M.nd).slice(0,2).map(d=>({n:d.d==nextDate(M.nd)?'Tomorrow':nm(d.d),A:d}))],i=min([S.wday,D.length-1]);
-    if(!D[i].A)return none(WM.busy||!WM.at?'Getting the weather map…':'The weather map didn’t come through.',WM.busy||!WM.at?'':again);
+    if(!D[i].A)return WM.busy||!WM.at?frame('Getting the weather map…'):frame('The weather map didn’t come through.',1);
     return weatherMap(M,p,w[0],w[1],{A:D[i].A,B:S.wl,near:!S.wide,st:WM.st,stErr:WM.serr&&!WM.sbusy,D,i,top,low,tz:M.src.tz})}
   const old=nowMs()-RD.at>40*6e4;
-  if(!RD.F.length||old)return none(RD.err&&!RD.busy?'The radar service didn’t answer.':'Getting the radar…',RD.err&&!RD.busy?again:'');
+  if(!RD.F.length||old)return RD.err&&!RD.busy?frame('The radar service didn’t answer.',1):frame('Getting the radar…');
   return radarView(M,p,RD.F,min([S.frame,RD.F.length-1]),w[0],w[1],M.src.tz,{top,low,wide:S.wide,A:S.wide?A:null,late:WM.busy||!WM.at?'Adding the fronts…':'The fronts didn’t come through.'});
 }
 const at='viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
