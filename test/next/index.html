@@ -131,7 +131,7 @@ section.gds{padding-top:14px}.side .my section.gds{padding-top:8px}
 .pv{margin:14px 0 0;padding:11px 13px;border-radius:10px;background:var(--windbg);font-size:15.5px;line-height:1.3}.pv b{color:var(--wind)}.err:empty{display:none}.own .err{margin:10px 0 0;font-weight:700;color:var(--t8)}.own .wide.sure{background:#b3141b;color:#fff}.wide:disabled{opacity:.4}
 .gd{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.gd button{height:50px;border-radius:10px;display:grid;place-items:center;background:var(--soft)}.gd .on{background:var(--windbg);outline:2.5px solid var(--wind);color:var(--wind)}
 .pk1{gap:12px;min-height:60px;padding:7px 0;border-top:1px solid var(--line)}.pk1 span{flex:1}.pk1[aria-checked=false] .aci{color:var(--mid)}
-.ft{position:sticky;bottom:0;z-index:1;margin:10px -16px 0;padding:10px 16px max(16px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}.ft .pv{margin:0}.own:has(.ft){padding-bottom:0}
+.ft{position:sticky;bottom:0;z-index:1;margin:10px -16px 0;padding:10px 16px max(16px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}.ft .pv{margin:0}.own:has(.ft){padding-bottom:0;scroll-padding-bottom:140px}@media(max-height:480px){.ft{position:static}}
 .wel{padding:12px 0 20px;text-align:center}.who{margin:4px 16px 10px;font-size:14px;color:var(--mid)}.who b{color:var(--ink)}
 .tour{--sh:clamp(190px,calc(var(--H,844px) - 412px),440px)}.tr{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y}.tr::-webkit-scrollbar{display:none}
 .ts{flex:none;width:100%;margin:0;padding:9px 16px 0;box-sizing:border-box;scroll-snap-align:center;scroll-snap-stop:always;text-align:center}
@@ -731,7 +731,7 @@ function cleanItem(x,job){
 const GO=(o,ty='good')=>({ty,...o}),E_=(e,at,v,o)=>({ty:'ev',e,at,v,...o}),DRY=(v,days,hi,o)=>({ty:'dry',v,days,hi,...o});
 const LIBJ=[
  ['Yard and garden',[
-  ['garden','Water the garden','can',DRY(.25,3,75,{rest:3})],
+  ['garden','Water the garden','can',DRY(.25,4,75,{rest:3})],
   ['trees','Give young trees a deep soak','tree',DRY(.5,5,70,{rest:7})],
   ['seed','Spread grass seed','sprout',E_('rain','b',.1,{vx:.75,mo:'grow',rest:30})],
   ['feed','Fertilize the lawn','leaf',E_('rain','b',.1,{vx:.5,mo:'grow',rest:42})],
@@ -983,7 +983,7 @@ const DIALOG={more:'Add more',form:'Set it up',icons:'Pick an icon',dup:'Duplica
 const PAGES={
  more(){const mine=new Set(ownOf(AD).map(x=>x.l));
   return topBar('Add more')+`<div class="sg" role="group" aria-label="Jobs or activities">${[[1,'House and yard jobs'],[0,'Activities']].map(([j,t])=>`<button data-own="side:${j}" class="${j==AD?'on':''}" aria-pressed="${j==AD}">${t}</button>`).join('')}</div>
-  <button class="mk1" data-own="new"><i>+</i><span><b>Make your own</b><small>Name it, pick an icon and set the weather for it</small></span></button>
+  <button class="mk1" data-own="new"><i>+</i><span><b>Make your own</b><small>Name it, pick an icon, set its weather</small></span></button>
   <p class="cap up">Or start from one of these. Tap + to add it as it is, or tap its name to change it first.</p>
   ${(AD?LIBJ:LIBA).map(([g,L])=>`<h4>${g}</h4>${L.map(([k])=>{const x=libItem(AD,k),on=mine.has(k);return itemRow(x.ic,x.n,ruleSay(x,AD),`lib:${k}`,`<button class="plus${on?' on':''}" data-own="${on?'has':'add'}:${k}" aria-label="${on?x.n+' is on your list. Change it':'Add '+x.n}">${on?'✓':'+'}</button>`)}).join('')}`).join('')}
   <button class="wide" data-own="code">Add from a code someone sent</button>`},
