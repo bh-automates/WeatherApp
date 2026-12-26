@@ -5,7 +5,7 @@ A weather page for your phone or computer, rebuilt from an Excel dashboard.
 
 - **First screen:** a tour of the screens, by swipe or with the arrows, with the box for your place under it (later in Settings, under About this app)
 - **24 hours:** a tappable wheel of the next 24 hours, with today's morning, afternoon, evening and overnight under it. On top, the best times outside today, tomorrow and this weekend, and the jobs around the house that the weather calls for, to tick off
-- **5 days:** highs, lows, chance and inches of rain and snow, and an icon for each activity that fits the day (a dashed edge means a forecast it needs stops before then), with 96-hour bars and curves and the air quality
+- **5 days:** highs, lows, chance and inches of rain and snow, and an icon for each activity that fits the day (a dashed edge means a forecast it needs stops before then), with the next 96 hours of air quality, rain, snow, temperature and wind as lines and bars
 - **7 days:** every part of every day, with small icons at the end for what fits it
 - **Radar:** the real picture now, then a forecast picture for each of the next 6 hours
 - **Sky:** the Moon tonight, its place in its orbit and the next five weeks, then the night sky over your place, turned to the way you face
