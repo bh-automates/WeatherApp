@@ -3,15 +3,15 @@ const SNAP=window.SNAP||null,KEY='bh-weather-v1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
 const saved=store.get(),OWN=setOwn(saved.own),S={own:OWN,places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false,xl:saved.xl,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,al:saved.al||{},frame:0,moon:0,dark:0,
-  look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),home:saved.home===true,first:saved.first===true,ed:saved.ed!==false,c:saved.c===true,act:cleanAct(saved.act),shut:Array.isArray(saved.shut)?['best','jobs','good','orbit','phases','weeks','look'].filter(k=>saved.shut.includes(k)):saved.icons===false?['good']:[],act7:saved.act7!==false,job:cleanJob(saved.job),done:saved.done&&typeof saved.done=='object'?saved.done:{},undo:null,air:saved.air||{},gnd:saved.gnd||{},obs:saved.obs||{}};
+  look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),home:saved.home===true,first:saved.first===true,ed:saved.ed!==false,c:saved.c===true,act:cleanAct(saved.act),shut:Array.isArray(saved.shut)?['best','jobs','baro','norm','nums','clouds','good','orbit','phases','weeks','look'].filter(k=>saved.shut.includes(k)||k=='nums'&&saved.fk!==2):(saved.icons===false?['good']:[]).concat('nums'),act7:saved.act7!==false,job:cleanJob(saved.job),done:saved.done&&typeof saved.done=='object'?saved.done:{},undo:null,air:saved.air||{},gnd:saved.gnd||{},obs:saved.obs||{},met:saved.met||{},stn:saved.stn||{},norm:saved.norm||{},spc:saved.spc||{},warn:{ice:!saved.warn||saved.warn.ice!==false,air:!saved.warn||saved.warn.air!==false},rv:'radar',wide:false,wday:0,wl:'fronts'};
 // ---- what can be shown: every part, its name and the tab it lives on. Each tab, and My page, can leave parts out; My page has its own order ----
-const PARTS=[['doing','Best times outside',0],['jobs','Around the house',0],['wheel','24-hour wheel',0],['today','Today in four parts',0],['five','Next 5 days',1],['air','Air quality',1],['amt','Rain and snow bars',1],['pop','Rain chance and cloud',1],['temp','Temperature curve',1],['wind','Wind curve',1],['radar','Radar',3],['seven','7 days by time of day',2],['moon','Moon tonight',4],['orbit','Why the Moon looks that way',4],['cal','Moon phases and calendar',4],['sky','Night sky',4]];
+const PARTS=[['doing','Best times outside',0],['jobs','Around the house',0],['wheel','24-hour wheel',0],['today','Today in four parts',0],['baro','Air pressure',0],['norm','How today compares',0],['nums','More numbers',0],['five','Next 5 days',1],['air','Air quality',1],['amt','Rain and snow bars',1],['pop','Rain chance and cloud',1],['temp','Temperature curve',1],['wind','Wind, gusts and direction',1],['press','Air pressure curve',1],['radar','Radar',3],['seven','7 days by time of day',2],['moon','Moon tonight',4],['orbit','Why the Moon looks that way',4],['clouds','Clouds now',4],['cal','Moon phases and calendar',4],['sky','Night sky',4]];
 const ALL=PARTS.map(p=>p[0]),MY=5,known=a=>Array.isArray(a)?ALL.filter(x=>a.includes(x)):[];
 S.off=known(saved.off);S.myOff=known(saved.myOff);S.ord=Array.isArray(saved.ord)?[...new Set(saved.ord.filter(x=>ALL.includes(x)))]:[];ALL.forEach((x,i)=>{if(!S.ord.includes(x))S.ord.splice(i?S.ord.indexOf(ALL[i-1])+1:0,0,x)}); // a part that is new since you last looked goes after the one it follows here
 S.noTab=Array.isArray(saved.noTab)?[0,1,2,3,4,5].filter(i=>saved.noTab.includes(i)):[];if(S.noTab.length>5)S.noTab=[];
 if(S.bands)TEMP=S.bands;CELS=S.c;SHUT=S.shut;
 if(S.at>=S.places.length)S.at=0;
-const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,first:S.first,ed:S.ed,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,shut:S.shut,act7:S.act7,own:S.own,job:S.job,done:S.done,air:S.air,gnd:S.gnd,obs:S.obs});
+const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,first:S.first,ed:S.ed,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,shut:S.shut,act7:S.act7,own:S.own,job:S.job,done:S.done,air:S.air,gnd:S.gnd,obs:S.obs,met:S.met,stn:S.stn,norm:S.norm,spc:S.spc,warn:S.warn,fk:2});
 const nowMs=()=>SNAP?SNAP.now:Date.now();
 const get=async(u,ms=15e3,tries=3)=>{for(let i=0;;i++){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(r.ok)return await r.json();if(r.status==404)throw Object.assign(new Error('not found'),{stop:1});throw new Error(r.status)}catch(e){if(e.stop||i>=tries-1)throw e;await new Promise(z=>setTimeout(z,700*(i+1)))}finally{clearTimeout(t)}}};
 async function load(p){
@@ -27,7 +27,7 @@ async function refresh(){
   if(S.busy||SNAP||!here())return;S.busy=true;S.late=false;const p=here(),slow=setTimeout(()=>{S.late=true;draw()},LATE);draw();
   if(p.me)await follow(p);
   checkAlerts();checkSides();if(wantsRadar())loadRadar();
-  try{S.data[id(p)]=await load(p);S.err=false;if(!p.name)p.name=S.data[id(p)].city;const ids=S.places.map(id);for(const k in S.data)if(!ids.includes(k))delete S.data[k];for(const k in S.al)if(!ids.includes(k))delete S.al[k];for(const o of [S.air,S.gnd,S.obs])for(const k in o)if(!ids.includes(k))delete o[k];save();checkSides()}catch(e){S.err=e&&e.stop?'far':true;console.warn("forecast:",e&&e.message)}
+  try{S.data[id(p)]=await load(p);S.err=false;if(!p.name)p.name=S.data[id(p)].city;const ids=S.places.map(id);for(const k in S.data)if(!ids.includes(k))delete S.data[k];for(const k in S.al)if(!ids.includes(k))delete S.al[k];for(const o of [S.air,S.gnd,S.obs,S.met,S.stn,S.norm,S.spc])for(const k in o)if(!ids.includes(k))delete o[k];save();checkSides()}catch(e){S.err=e&&e.stop?'far':true;console.warn("forecast:",e&&e.message)}
   clearTimeout(slow);S.busy=S.late=false;draw();if(p!==here())refresh();
 }
 // ---- warnings are asked for on their own, every few minutes, so a failed forecast can't hide them ----
@@ -39,31 +39,56 @@ async function checkAlerts(){
 }
 // ---- air quality and snow on the ground, each asked for on its own: the air every hour, the snow every six and only when it could matter for skiing ----
 const asked={};
-async function side(o,p,age,f){const k=id(p),n=(o==S.air?'a':o==S.gnd?'g':'o')+k,c=o[k];if(asked[n]||c&&nowMs()-Math.max(c.at||0,c.err||0)<(c.err>(c.at||0)?5*6e4:age))return;asked[n]=1;
+async function side(o,p,age,f){const k=id(p),n=(o==S.air?'a':o==S.gnd?'g':o==S.met?'m':o==S.stn?'s':o==S.norm?'n':o==S.spc?'c':'o')+k,c=o[k];if(asked[n]||c&&nowMs()-Math.max(c.at||0,c.err||0)<(c.err>(c.at||0)?5*6e4:age))return;asked[n]=1;
   try{o[k]={...await f(p,nowMs()),at:nowMs()}}catch(e){o[k]={...c,err:nowMs()};console.warn('extra data:',e&&e.message)}
   delete asked[n];if(S.places.some(x=>id(x)==k))save();else delete o[k];draw();const e=document.getElementById('sn');if(e&&M)e.textContent=snowSay(M.gnd,nowMs(),rules(S.act,'ski').back)}
 const skiable=p=>{const d=S.data[id(p)];return actsOn(S.act).some(a=>a.snow!=null)&&!!d&&d.hours.some(x=>x.t<=45)};
-function checkSides(){const p=here();if(!p||SNAP)return;side(S.air,p,36e5,airFor);if(S.data[id(p)])side(S.obs,p,6*6e4,obsFor);if(skiable(p))side(S.gnd,p,6*36e5,snowFor)}
+// a thaw and a freeze close together: worth knowing whether there is snow on the ground
+const thaws=p=>{const d=S.data[id(p)],t=d?d.hours.filter(x=>x.ms>nowMs()-9*36e5&&x.ms<nowMs()+ICEH*36e5).map(x=>x.t):[];return S.warn.ice&&min(t)<=32&&max(t)>=35};
+const uses=(...K)=>K.some(k=>on(k)||onMy(k)); // is any of these parts switched on somewhere
+function checkSides(){const p=here();if(!p||SNAP)return;const k0=id(p),D0=S.data[k0];
+  if(uses('baro','press','nums','clouds')){side(S.met,p,36e5,metFor);side(S.stn,p,15*6e4,stnFor)}
+  if(D0&&uses('norm')){const v=(S.norm[k0]||{}).v;side(S.norm,p,v&&v.d==zoned(D0.tz)(nowMs()).d?864e5:0,normFor)}
+  if(uses('nums')&&covers(p))side(S.spc,p,36e5,spcFor);
+  side(S.air,p,36e5,airFor);if(S.data[id(p)])side(S.obs,p,6*6e4,obsFor);if(skiable(p)||thaws(p))side(S.gnd,p,6*36e5,snowFor)}
 const airNow=()=>{const a=S.air[id(here())];return a&&a.v&&nowMs()-a.at<24*36e5?a:null},gndNow=()=>{const g=S.gnd[id(here())];return g&&(g.v||g.s)&&nowMs()-g.at<36*36e5?g:null};
-const alerts=()=>{const a=here()&&S.al[id(here())],L=a?a.L.filter(x=>!x.off||x.off>nowMs()):[],w=M&&!L.some(x=>/air quality|smoke/i.test(x.event))&&airAlert(M);return w?L.concat(w):L},alOld=()=>{const a=S.al[id(here())];return !a||!(nowMs()-a.at<=15*6e4)},unsure=()=>{const k=here()&&id(here());return !!k&&alOld()&&!!((S.al[k]||{}).err||alLate==k)};
+const alerts=()=>{const a=here()&&S.al[id(here())],L=a?a.L.filter(x=>!x.off||x.off>nowMs()):[],w=M&&S.warn.air&&!L.some(x=>/air quality|smoke/i.test(x.event))&&airAlert(M),z=M&&S.warn.ice&&!L.some(x=>/freezing (rain|drizzle)|ice storm/i.test(x.event))&&iceAlert(M);return L.concat(z||[],w||[])},alOld=()=>{const a=S.al[id(here())];return !a||!(nowMs()-a.at<=15*6e4)},unsure=()=>{const k=here()&&id(here());return !!k&&alOld()&&!!((S.al[k]||{}).err||alLate==k)};
 // ---- radar: fetched only when its tab is open, and again every ten minutes while it is. On My page it counts as open ----
 const RD={F:[],at:0,busy:false,err:false};let play=0;
 const on=k=>!S.off.includes(k),onMy=k=>!S.myOff.includes(k),wantsRadar=()=>S.tab==3||S.tab==MY&&onMy('radar');
 async function loadRadar(force){
+  loadMap(force);loadAirports(force);
   if(SNAP||RD.busy||!here()||!covers(here())||(!force&&nowMs()-RD.at<10*6e4))return;RD.busy=true;const ms=nowMs();
   try{const [run,seen]=await Promise.all([radarRun(),radarSeen()]);RD.F=radarFrames(run,ms,seen);RD.at=ms;RD.err=false}catch{RD.err=true}
   RD.busy=false;if(S.frame>=RD.F.length)S.frame=0;draw();
 }
+// the wider map: the fronts every half hour, and every airport's reading only while the map that shows them is open
+const WM={now:null,days:[],st:null,at:0,sat:0,busy:false,sbusy:false,err:false,serr:false},wantsMap=()=>!SNAP&&here()&&covers(here())&&wantsRadar()&&(S.rv=='map'||S.wide);
+async function loadMap(force){
+  if(!wantsMap()||WM.busy||!force&&nowMs()-WM.at<30*6e4)return;WM.busy=true;const [a,...D]=await Promise.all([frontsNow(),frontsDay(0),frontsDay(1),frontsDay(2)].map(p=>p.catch(e=>{console.warn('map:',e&&e.message);return null})));
+  if(a)WM.now=a;if(D.some(Boolean))WM.days=D.filter(Boolean);WM.err=!a;WM.at=nowMs()-(a?0:25*6e4);WM.busy=false;draw()}
+async function loadAirports(force){
+  if(!wantsMap()||S.rv!='map'||S.wday||S.wl=='clouds'||WM.sbusy||!force&&nowMs()-WM.sat<30*6e4)return;WM.sbusy=true;
+  try{WM.st=await airports();WM.serr=false;WM.sat=nowMs()}catch(e){WM.serr=true;WM.sat=nowMs()-25*6e4;console.warn('airports:',e&&e.message)}WM.sbusy=false;draw()}
+const frontsOk=()=>WM.now&&nowMs()-WM.now.ms<10*36e5?WM.now:null;
 const halt=()=>{clearInterval(play);play=0};
 function frame(i){S.frame=i;const m=document.querySelector('.map'),f=RD.F[i];if(!m||!f)return;m.querySelectorAll('.fr').forEach((x,k)=>x.classList.toggle('on',k==i));m.querySelector('.tag').textContent=radarTag(f,M.src.tz);document.querySelector('.leg').outerHTML=legend(f);document.querySelectorAll('[data-frame]').forEach((b,k)=>b.classList.toggle('on',k==i));shown=view()}
+const seg2=(k,v,L,n)=>`<div class="sg" role="group" aria-label="${n}">${L.map(([a,t])=>`<button data-${k}="${a}" class="${v==a?'on':''}" aria-pressed="${v==a}">${t}</button>`).join('')}</div>`;
 function radar(L,cw){
-  const p=here(),none=(t,b='')=>`<section><h2>Radar, next 6 hours</h2><p>${t}</p>${b}</section>`;
+  const p=here(),map=S.rv=='map',top=seg2('rv',S.rv,[['radar','Radar'],['map','Weather map']],'Which map'),low=seg2('wide',S.wide?1:0,[[0,'Near me'],[1,'Whole country']],'How much to show'),none=t=>`<section><h2>${map?'Weather map':'Radar, next 6 hours'}</h2><p>${t}</p></section>`;
   if(SNAP)return none('Radar works once the app has its own address.');
-  if(!covers(p))return none('This radar covers the lower 48 states only.');
+  if(!covers(p))return none('The maps cover the lower 48 states only.');
+  // the map stays the same size on every view, so the buttons under it never move
+  const r=x=>Math.round(x),bar=alerts().length?1:0,w=cw?[r(cw),r(min([cw*.9,400,max([260,G.H-150])]))]:L=='desk'?[860,r(max([440,min([720,G.H-90-bar*62])]))]:L=='side'?[r(G.W*.41),max([220,r(G.H-68-bar*50)])]:(q=>[q,r(min([q*.94,max([255,G.H-412-bar*56])]))])(r(min([innerWidth,640]))-24);
+  // waiting, or no answer: the same frame, so nothing jumps when the picture comes
+  const A=frontsOk(),frame=(t,b)=>`<section id="radar"><h2>${map?'Weather map':'Radar, next 6 hours'}</h2>${top}<p class="cap up"></p><div class="map mt0" style="width:${w[0]}px;height:${w[1]}px"><p>${t}</p>${b?'<button class="wide" data-do="radar">Try again</button>':''}</div>${low}</section>`;
+  if(map){
+    const D=[{n:'Now',A},...WM.days.filter(d=>d.d>M.nd).slice(0,2).map(d=>({n:d.d==nextDate(M.nd)?'Tomorrow':nm(d.d),A:d}))],i=min([S.wday,D.length-1]);
+    if(!D[i].A)return WM.busy||!WM.at?frame('Getting the weather map…'):frame('The weather map didn’t come through.',1);
+    return weatherMap(M,p,w[0],w[1],{A:D[i].A,B:S.wl,near:!S.wide,st:WM.st,stErr:WM.serr&&!WM.sbusy,D,i,top,low,tz:M.src.tz})}
   const old=nowMs()-RD.at>40*6e4;
-  if(!RD.F.length||old)return none(RD.err&&!RD.busy?'The radar service didn’t answer.':'Getting the radar…',RD.err&&!RD.busy?'<button class="wide" data-do="radar">Try again</button>':'');
-  const r=x=>Math.round(x),bar=alerts().length?1:0,w=cw?[r(cw),r(min([cw,400,max([300,G.H-150])]))]:L=='desk'?[860,r(max([440,min([760,G.H-90-bar*62])]))]:L=='side'?[r(G.W*.41),max([240,r(G.H-68-bar*50)])]:(q=>[q,min([q,r(max([300,G.H-330-bar*56]))])])(r(min([innerWidth,640]))-24);
-  return radarView(M,p,RD.F,min([S.frame,RD.F.length-1]),w[0],w[1],M.src.tz);
+  if(!RD.F.length||old)return RD.err&&!RD.busy?frame('The radar service didn’t answer.',1):frame('Getting the radar…');
+  return radarView(M,p,RD.F,min([S.frame,RD.F.length-1]),w[0],w[1],M.src.tz,{top,low,wide:S.wide,A:S.wide?A:null,late:WM.busy||!WM.at?'Adding the fronts…':'The fronts didn’t come through.'});
 }
 const at='viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
 const I={re:`<svg ${at}><path d="M20 11a8 8 0 0 0-14.6-3.6L4 9M4 4v5h5M4 13a8 8 0 0 0 14.6 3.6L20 15M20 20v-5h-5"/></svg>`,sh:`<svg ${at}><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>`,se:`<svg ${at}><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>`,x:`<svg ${at}><path d="M6 6l12 12M18 6L6 18"/></svg>`,
@@ -83,11 +108,11 @@ const safe=(f,...a)=>{try{return f(...a)}catch(e){console.error(e);return '<sect
 const partsOf=p=>PARTS.filter(x=>p==MY||x[2]==p||p<3&&x[2]<3&&shape()=='desk');
 const edit=p=>S.ed?holdBtn(p):'',holdBtn=p=>`<button class="ed" data-edit="${p}"><span>${I.ed}Hold to edit this page</span></button>`,bare=p=>`<p class="bare">Every part of this page is turned off.</p>${holdBtn(p)}`;
 // My page: the parts in their own order. Curves that follow each other share one heading, and wide screens fill the shortest column next
-const TALL={doing:260,jobs:230,wheel:480,today:330,five:450,amt:150,pop:130,temp:130,wind:130,air:130,radar:600,seven:500,moon:170,orbit:400,cal:430,sky:900};
+const TALL={baro:300,norm:230,nums:80,clouds:620,press:130,doing:260,jobs:230,wheel:480,today:330,five:450,amt:150,pop:130,temp:130,wind:130,air:130,radar:600,seven:500,moon:170,orbit:400,cal:430,sky:900};
 function myPage(L,o){
   const B=[];for(const k of S.ord.filter(onMy)){const l=B[B.length-1];if(CHARTS.includes(k)&&l&&CHARTS.includes(l[0]))l.push(k);else B.push([k])}
   const n=L=='desk'?3:L=='side'?2:1,cw=L=='phone'?0:Math.floor((L=='desk'?Math.min(G.W,1440)-68-2*36:G.W-66-20-24-22)/n);
-  const D={doing:()=>{const g=ahead(M,S.act);return g&&`<section class="gds">${g}</section>`},jobs:()=>{const g=houseNow();return g&&`<section class="gds">${g}</section>`},wheel:()=>`<section><h2>Next 24 hours</h2>${o.W}</section>`,today:()=>today(M),five:()=>five(M,safe(dayIcons,M,S.act)),seven:()=>seven(M,S.act7&&safe(weekIcons,M,S.act)),radar:()=>radar(L,cw),sky:o.stars};
+  const D={doing:()=>{const g=ahead(M,S.act);return g&&`<section class="gds">${g}</section>`},jobs:()=>{const g=houseNow();return g&&`<section class="gds">${g}</section>`},wheel:()=>`<section><h2>Next 24 hours</h2>${o.W}</section>`,today:()=>today(M),five:()=>five(M,safe(dayIcons,M,S.act)),seven:()=>seven(M,S.act7&&safe(weekIcons,M,S.act)),radar:()=>radar(L,cw),sky:o.stars,...Object.fromEntries([['baro',baroCard],['norm',normCard],['nums',numsCard],['clouds',()=>CLOUDS]].map(([k,f])=>[k,()=>{const g=f(M);return g&&`<section class="gds">${g}</section>`}]))};
   const C=Array.from({length:n},()=>({h:0,b:[]}));PT={parts:{}};
   for(const b of B){const h=CHARTS.includes(b[0])?safe(curves,M,360,84,0,b):D[b[0]]?safe(D[b[0]]):o.moon([b[0]]).replace(' id="moon"','');if(!h)continue;const c=C.reduce((a,c)=>c.h<a.h?c:a),i=b.join('-');c.b.push(i);c.h+=b.reduce((s,k)=>s+TALL[k],0);PT.parts[i]=h}
   PT.key=L+C.map(c=>c.b).join('|');
@@ -95,10 +120,15 @@ function myPage(L,o){
   return B.length?(n>1?`<div class="mc"><div>${cols}</div></div>`:cols):bare(MY).split('<button')[0];
 }
 let PT=null;
+// what the other services gave, as long as it is fresh enough to stand for now
+function extras(p){
+  const k=id(p),ms=nowMs(),ok=(o,h)=>{const a=o[k];return !SNAP&&a&&ms-(a.at||0)<h*36e5?a:null},s=ok(S.stn,2),c=ok(S.spc,6),a=airNow();
+  M.ms=ms;M.met=ok(S.met,12);M.stn=s&&s.v&&ms-s.v.ms<3*36e5?s.v:null;M.norm=!SNAP&&S.norm[k]?S.norm[k].v:null;M.spc=c&&c.v;M.uv=a&&a.uv&&a.uv.length?{t:a.t,v:a.uv}:null;M.metErr=!M.met&&!!(S.met[k]||{}).err;M.stnErr=!M.stn&&!!(S.stn[k]||{}).err;
+  M.smoke=((S.al[k]||{}).L||[]).some(x=>/air quality|smoke|dust|fire weather/i.test(x.event)&&(!x.off||x.off>ms))}
 function view(){
   mk=0;PT=null;
   if(!here())return welcome();
-  const p=here(),src=S.data[id(p)];M=src?model(src,nowMs(),S.amt,airNow(),obsNow()):null;if(M){M.stop=stops((S.al[id(p)]||{L:[]}).L,nowMs());M.gnd=gndNow();M.airErr=!airNow()&&!!(S.air[id(p)]||{}).err;M.gndErr=!M.gnd&&skiable(p)&&!!(S.gnd[id(p)]||{}).err}
+  const p=here(),src=S.data[id(p)];M=src?model(src,nowMs(),S.amt,airNow(),obsNow()):null;if(M){M.stop=stops((S.al[id(p)]||{L:[]}).L,nowMs());M.gnd=gndNow();M.airErr=!airNow()&&!!(S.air[id(p)]||{}).err;M.gndErr=!M.gnd&&skiable(p)&&!!(S.gnd[id(p)]||{}).err;extras(p)}CLOUDS=M?safe(cloudCard,M):'';
   if(M&&S.sel!=null){const i=M.n24.findIndex(x=>x.ms==S.selMs);S.sel=i<0?null:i} // a tapped hour stays the same hour as time moves on
   const old=src&&nowMs()-src.at>3*36e5;
   const L=shape(),dt=L=='desk'&&M?`<div class="dt" role="group" aria-label="Views">${[['Forecast',tabs().find(i=>i<3)??-1],['Radar',3],['Sky',4],['My page',MY]].sort((a,b)=>S.first?(b[1]==MY)-(a[1]==MY):0).filter(([n,i])=>tabs().includes(i)).map(([n,i])=>`<button data-tab="${i}" class="${S.tab==i||S.tab<3&&i<3?'on':''}">${n}</button>`).join('')}</div>`:'';
@@ -111,7 +141,7 @@ function view(){
   if(S.tab==MY){const m=myPage(L,{W,moon,stars}),t=head+top+sayI(MY)+(S.ed?`<div class="edt">${edit(MY)}</div>`:'');PT.parts.top=t;PT.key+=nav;
     const T=`<div data-part="top" class="ct0">${PT.parts.top}</div>`;return L=='side'?nav+`<main class="my">${T}${m}</main>`:T+`<main class="my">${m}</main>`+(L=='desk'?'':nav)}
   const p0=partsOf(S.tab<3&&L=='desk'?0:S.tab),some=p0.some(x=>on(x[0])),end=S.tab==2&&L!='desk'||S.tab==3?'':edit(S.tab),say=some?sayI(S.tab):sayI(S.tab).replace(/<button[^]*<\/button>/,''),inf=h=>withInfo(h,S.tab,L!='phone'),only=h=>some?h:bare(S.tab);
-  const gd=on('doing')?safe(ahead,M,S.act):'',jb=on('jobs')?safe(houseNow):'',wh=on('wheel')?W:'',td=on('today')?safe(today,M):'',fv=on('five')?safe(five,M,safe(dayIcons,M,S.act)):'',cv=(w,h,s)=>safe(curves,M,w,h,s,CHARTS.filter(on)),sv=on('seven')?(L=='desk'?x=>x:inf)(safe(seven,M,S.act7&&safe(weekIcons,M,S.act))):'',sky=()=>moon(['moon','orbit','cal'].filter(on))+(on('sky')?stars():''),rd=()=>on('radar')?inf(safe(radar,L)):bare(3);
+  const gd=on('doing')?safe(ahead,M,S.act):'',jb=on('jobs')?safe(houseNow):'',wh=on('wheel')?W:'',td=(on('today')?safe(today,M):'')+(x=>x&&`<div class="xs">${x}</div>`)([['baro',baroCard],['norm',normCard],['nums',numsCard]].filter(x=>on(x[0])).map(x=>safe(x[1],M)).join('')),fv=on('five')?safe(five,M,safe(dayIcons,M,S.act)):'',cv=(w,h,s)=>safe(curves,M,w,h,s,CHARTS.filter(on)),sv=on('seven')?(L=='desk'?x=>x:inf)(safe(seven,M,S.act7&&safe(weekIcons,M,S.act))):'',sky=()=>moon(['moon','orbit','clouds','cal'].filter(on))+(on('sky')?stars():''),rd=()=>on('radar')?inf(safe(radar,L)):bare(3);
   if(L=='desk'&&S.tab>2)return head+top+(S.tab==3?`<main class="radv">${rd()}</main>`:`<main class="skyv">${only(inf(sky()))}</main>${some?`<div class="edb">${end}</div>`:''}`);
   if(L=='desk')return head+top+say+(gd&&`<div class="band">${gd}</div>`)+(some?`<main class="d3">${[fv+cv(500,84,56),sv+jb,(wh&&`<section><h2>Next 24 hours</h2>${wh}</section>`)+td].filter(Boolean).map(x=>`<div>${x}</div>`).join('')}</main><div class="edb">${end}</div>`:`<main>${bare(0)}</main>`);
   if(L=='side')return nav+[()=>`<main class="v0">${wh}<div class="col">${head+top+say+(some?gd+jb+td+end:bare(0))}</div></main>`,()=>`<main class="v1">${head+top}${some?`<div class="two">${inf([fv,cv(380,50,42)].filter(Boolean).join(''))}</div>${end}`:bare(1)}</main>`,()=>`<main class="v2">${head+top+(sv||bare(2))}</main>`,()=>`<main class="radv">${head+top+rd()}</main>`,()=>`<main>${head+top}${some?`<div class="skyv">${inf(sky())}</div>${end}`:bare(4)}</main>`][S.tab]();
@@ -131,7 +161,7 @@ let shown='',tabNow=-1,io=null;
 function feedSoon(el){const m=document.querySelector('.map');if(io){io.disconnect();io=null}if(!m)return;if(S.tab!=MY||!window.IntersectionObserver)return feed(el);io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){io.disconnect();feed(el)}},{rootMargin:'500px'});io.observe(m)}
 function draw(){
   fit();const was=PT,html=view();if(html===shown){tourFit();return}shown=html;
-  const el=document.getElementById('app'),f=document.activeElement,on=f&&el.contains&&el.contains(f)&&f.closest&&f.closest('[data-do],[data-tab],[data-edit],[data-face],[data-dark],[data-moon],[data-frame],[data-play],[data-fold],[data-info],[data-job],.wheel'),key=on&&['face','dark','moon','frame','play','fold','info','job'].find(x=>on.dataset[x]!=null),k=on&&(key?`[data-${key}="${on.dataset[key]}"]`:on.dataset.do?`.${on.className.split(' ')[0]}[data-do="${on.dataset.do}"]`:on.dataset.tab?`[data-tab="${on.dataset.tab}"]`:'.wheel');
+  const el=document.getElementById('app'),f=document.activeElement,on=f&&el.contains&&el.contains(f)&&f.closest&&f.closest('[data-do],[data-tab],[data-edit],[data-face],[data-dark],[data-moon],[data-frame],[data-play],[data-rv],[data-wide],[data-wday],[data-wl],[data-fold],[data-info],[data-job],.wheel'),key=on&&['face','dark','moon','frame','play','rv','wide','wday','wl','fold','info','job'].find(x=>on.dataset[x]!=null),k=on&&(key?`[data-${key}="${on.dataset[key]}"]`:on.dataset.do?`.${on.className.split(' ')[0]}[data-do="${on.dataset.do}"]`:on.dataset.tab?`[data-tab="${on.dataset.tab}"]`:'.wheel');
   const mn=tabNow==S.tab&&document.querySelector('main'),y=mn?mn.scrollTop:0;tabNow=S.tab;
   // My page is long and holds the radar, so only the parts that changed are drawn again
   if(mn&&was&&PT&&was.key===PT.key&&document.querySelector('.my')){let map=false;for(const i in PT.parts)if(PT.parts[i]!==was.parts[i]){document.querySelector(`[data-part="${i}"]`).innerHTML=PT.parts[i];map=map||i=='radar'}if(map)feedSoon(el)}
@@ -206,6 +236,7 @@ function flip(k){
   else if(a=='g7')S.act7=!S.act7;
   else if(a=='jobs')S.job={...S.job,show:!S.job.show};
   else if(a=='job')S.job={...S.job,off:tog(S.job.off,b)};
+  else if(a=='w'){S.warn={...S.warn,[b]:!S.warn[b]};checkSides()}
   else if(a=='home')S.home=!S.home;
   else if(a=='first'){S.first=!S.first}
   else if(a=='ed')S.ed=!S.ed;
@@ -249,11 +280,12 @@ function sheet(msg=''){
   ${fold('amt','Rain and snow amounts',S.amt.rain&&S.amt.snow?'Both':S.amt.rain?'Rain':S.amt.snow?'Snow':'Off',`<p>Inches for each day, and bars for the next ${HRS} hours. Each one shows only when some is coming, so summer has rain and winter has mostly snow.</p>${sw_('rain',S.amt.rain,'Inches of rain')}${sw_('snow',S.amt.snow,'Inches of snow')}`)}
   ${fold('act','Activities',S.act.show?`${ACT.length-S.act.off.length} of ${ACT.length} on`:'All off',actFold())}
   ${fold('jobs','House and yard jobs',S.job.show?`${JOBS.length-S.job.off.length} of ${JOBS.length} on`:'All off',jobFold())}
+  ${fold('warn','The app’s own warnings',S.warn.ice&&S.warn.air?'Both':S.warn.ice?'Ice':S.warn.air?'Air':'Off',`<p>Official warnings always show, and always come first. These two are the app’s own, worked out from the forecast.</p>${sw_('w:ice',S.warn.ice,'Possible ice')}<p>For the next 2 days: rain, or a thaw with snow around, and then ${dgs(32)} or colder within 12 hours. It can’t see the ground, so no ice warning doesn’t mean the ground is clear.</p>${sw_('w:air',S.warn.air,'Unhealthy air')}<p>When the air quality index is over 100 in the next ${HRS} hours.</p>`)}
   ${fold('feels','How “feels like” works','Wind, sun, humidity',`<p>The big temperatures are weather.gov’s own. “Feels like” is worked out here.</p><p><b>Wind:</b> the wind chill chart up to ${dgs(50)}, easing to ${CELS?'about 2':3}° off by ${dgs(80)} in wind over 7 mph.</p><p><b>Sun:</b> over freezing, daytime sun adds up to ${CELS?'about 3':5}°, less with more cloud.</p><p><b>Humidity:</b> counts a little more with each degree over ${dgs(50)}. From ${dgs(80)} it is the official heat index.</p>`)}
   ${fold('bands','Temperature words and colors',S.bands?'Changed':'Excel’s own',bandFold())}
   ${fold('tabs','Tabs and pages',S.noTab.length?`${6-S.noTab.length} of 6 showing`:'All showing',`${sw_('first',S.first,'My page as the first tab')}${sw_('ed',S.ed,'Edit buttons on the pages')}<p>${S.first?'The app opens on My page. ':''}${S.ed?'Hold an edit button for 2 seconds to use it.':'With the buttons hidden, tap Edit here instead.'}</p><p>Turn off a tab you don’t use, or tap Edit to choose what it holds.</p>${tabOrder().map(i=>`<div class="ar1">${sw_('tab:'+i,!S.noTab.includes(i),TABS[i])}${partsOf(i).length>1?`<button class="lm" data-edit="${i}" aria-label="Edit ${TABS[i]}">Edit</button>`:''}</div>`).join('')}`)}
   ${aboutRow()}${fullRow()}
-  <div class="fold"><p>Forecast from weather.gov, the National Weather Service. Air quality is the Copernicus (CAMS) forecast from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, one number for each area about 28 miles wide, so it can miss smoke from something close by. Snow on the ground comes from the Regional Climate Centers’ weather stations and Open-Meteo. Radar pictures come from Iowa State University, and the star map from d3-celestial. This device remembers your places.</p></div></div>`}
+  <div class="fold"><p>Forecast from weather.gov, the National Weather Service. Air quality is the Copernicus (CAMS) forecast from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, one number for each area about 28 miles wide, so it can miss smoke from something close by. Snow on the ground comes from the Regional Climate Centers’ weather stations and Open-Meteo. Air pressure ahead and cloud heights are based on data from <a href="https://www.met.no/en" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>). UV is from the Copernicus (CAMS) forecast too. Normals and records come from the Regional Climate Centers. Fronts, severe storm risk and the satellite picture are NOAA’s. Radar pictures and airport readings come from Iowa State University, and the star map from d3-celestial. This device remembers your places.</p></div></div>`}
 // ---- full screen: browsers only allow it from a tap, so the first tap after opening does it. iPhones allow it only from the home screen ----
 const canFull=()=>!!document.fullscreenEnabled,isFull=()=>!!document.fullscreenElement,home=()=>navigator.standalone===true||matchMedia('(display-mode: fullscreen)').matches&&!isFull();
 let armed=!SNAP&&S.full&&canFull()&&!home();
@@ -307,7 +339,7 @@ async function share(){
 }
 // ---- tabs: tap one, or swipe sideways. A swipe has to be quick and mostly level, so scrolling and taps on the wheel stay as they are,
 // and one that starts at the very edge is left to the phone's own back gesture ----
-function go(i,from=0){if(!(i>=0&&i<TABS.length)||i===S.tab)return;halt();S.tab=i;S.sel=S.undo=null;S.moon=S.dark=S.frame=0;draw();if(wantsRadar())loadRadar();scrollTo(0,0);const m=document.querySelector('main');if(from&&m&&m.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches)m.animate([{transform:`translateX(${from*48}px)`,opacity:.3},{transform:'none',opacity:1}],{duration:170,easing:'ease-out'})}
+function go(i,from=0){if(!(i>=0&&i<TABS.length)||i===S.tab)return;halt();S.tab=i;S.sel=S.undo=null;S.moon=S.dark=S.frame=S.wday=0;draw();if(wantsRadar())loadRadar();scrollTo(0,0);const m=document.querySelector('main');if(from&&m&&m.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches)m.animate([{transform:`translateX(${from*48}px)`,opacity:.3},{transform:'none',opacity:1}],{duration:170,easing:'ease-out'})}
 let sw=null;
 function swipes(el){
   el.addEventListener('touchstart',e=>{const t=e.touches[0],edge=28;sw=e.touches.length==1&&M&&!dlg().open&&shape()!='desk'&&!(window.visualViewport&&visualViewport.scale>1.05)&&t.clientX>edge&&t.clientX<innerWidth-edge?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
@@ -339,6 +371,7 @@ function boot(){
     if(!b)return;const d=b.dataset;
     if(d.tab!=null)go(+d.tab);
     else if(d.frame!=null){halt();frame(+d.frame)}
+    else if(d.rv||d.wide!=null||d.wday!=null||d.wl){halt();if(d.rv){S.rv=d.rv;S.frame=S.wday=0}else if(d.wide!=null)S.wide=d.wide=='1';else if(d.wday!=null)S.wday=+d.wday;else S.wl=d.wl;draw();loadRadar()}
     else if(d.play!=null){if(play)halt();else{let n=0;const T=RD.F.length;play=setInterval(()=>{frame((S.frame+1)%T);if(++n>=T*2)halt()},800)}}
     else if(d.face!=null){S.face=+d.face;save();draw()}
     else if(d.dark!=null){S.dark=+d.dark;draw()}

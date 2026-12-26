@@ -46,4 +46,4 @@ const ICO={
  peak:'<path d="M2.500 19.500 9 7l4 7 2.500-3.500 6 9ZM7 11l2 1.500 2-1.500M9 7V3.500l3 1.200-3 1.200"/>',
  blinds:'<path d="M4 4h16M6 4v14h12V4M6 8h12M6 11.500h12M6 15h12M12 18v3"/>'};
 for(const a of ACT)ICO[a.k]=a.i;for(const j of JOBS)ICO[j.k]=j.i;
-const ICOS=[['Outside','walk run hike bike photo stars swim sail surf ski golf ball fish tent kite sled dog bird racket kayak peak sunrise table grill'],['Yard','mow can rake tree pot sprout flower leaf water drop flame shade'],['House','house car window shirt ladder bin paint tap salt shovel blinds package'],['Weather and more','sun flake wind bolt therm clock star heart baby gift pin book']].map(([t,s])=>[t,s.split(' ')]);
+const ICOS=[['Outside','walk run hike bike photo stars swim sail surf ski golf ball fish tent kite sled dog bird racket kayak peak sunrise table grill'],['Yard','mow can rake tree pot sprout flower leaf water drop flame shade'],['House','house car window shirt ladder bin paint tap salt shovel blinds leak package'],['Weather and more','sun sunin flake wind bolt therm clock star heart baby gift pin book']].map(([t,s])=>[t,s.split(' ')]);

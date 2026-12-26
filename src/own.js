@@ -40,10 +40,8 @@ const LIBJ=[
   ['sticks','Pick up fallen branches','tree',E_('wind','a',40)]]],
  ['House',[
   ['gutters','Clean the gutters before rain','ladder',GO({f:[38,85],w:[0,12],p:20,db:24,soon:5,r:2,rest:90})],
-  ['airing','Open the windows','window',GO({f:[60,76],w:[0,15],p:20,dew:60,air:60,lit:'any',r:3})],
   ['laundry','Hang laundry outside','shirt',GO({f:[50,100],w:[3,18],p:10,dew:65,r:4,rest:2})],
   ['glass','Wash the windows','window',GO({f:[45,80],w:[0,12],p:15,sky:[40,100],da:24,r:2,rest:60})],
-  ['blinds','Close the blinds','blinds',E_('hot','d',88)],
   ['stain','Stain the deck','paint',GO({f:[50,85],w:[0,12],p:15,dew:65,db:48,da:48,r:4,mo:[4,10],rest:180})],
   ['seal','Seal the driveway','paint',GO({f:[55,90],w:[0,15],p:15,db:24,da:48,r:4,mo:[5,9],rest:300})],
   ['drains','Clear the drains and downspouts','rake',E_('rain','b',.75,{rest:7})],
@@ -120,7 +118,8 @@ function copyOf(job,k,so){
   if(!job){const a=rules(so.act,k);return cleanItem({...a,n:'Copy of '+a.n,ic:a.own?a.ic:k,lit:a.lit||'day',sea:a.no==WATER,l:null},0)}
   const j=JOBS.find(x=>x.k==k),L=f=>jobLim(so.job,f);if(j.own)return cleanItem({...j,n:'Copy of '+j.n,l:null},1);
   const R={salt:E_('snow','b',L('snow')),shovel:E_('snow','a',L('snow')),tap:E_('cold','d',L('cold'),{rest:2}),wind:E_('wind','b',L('gust')),water:E_('rain','s',L('rain'),{hrs:48,mo:'grow'}),
-   mow:GO({f:[45,95],w:[0,25],p:25,db:8,soon:4,r:2,mo:'grow',rest:4}),paint:GO({f:[50,90],w:[0,15],p:25,db:48,da:24,r:4,mo:'grow',rest:13})};
+   mow:GO({f:[45,95],w:[0,25],p:25,db:8,soon:4,r:2,mo:'grow',rest:4}),paint:GO({f:[50,90],w:[0,15],p:25,db:48,da:24,r:4,mo:'grow',rest:13}),
+   fresh:GO({f:[L('wlo'),L('whi')],w:[0,15],p:20,dew:60,air:60,lit:'any',r:3}),shut:E_('hot','d',L('sunhot')),sunin:GO({f:[-40,45],p:100,sky:[0,40],r:3}),leak:GO({f:[-40,32],w:[15,60],p:100,r:3,rest:30})};
   return cleanItem({n:'Copy of '+j.n,ic:k,...R[k]},1)}
 // ---- a rule in one line, always written from the rule itself, so it stays true after a change ----
 const inOf=v=>v==1?'1 inch':v+' inches',hrsOf=n=>n%24?`${n} hour${n==1?'':'s'}`:`${n/24} day${n==24?'':'s'}`,degR=([a,b])=>a<=-40&&b>=120?'':a<=-40?`up to ${dgs(b)}`:b>=120?`${dgs(a)} or warmer`:`${dg(a)} to ${dgs(b)}`,andL=(L,w='and')=>L.length<3?L.join(` ${w} `):L.slice(0,-1).join(', ')+` ${w} `+L[L.length-1];
@@ -135,7 +134,7 @@ const evSay=x=>{const w=evWhat(x);return ({b:x.e=='cold'||x.e=='hot'?'Before it�
 const drySay=x=>`Under ${inOf(x.v)} of rain in the next ${x.days==1?'day':x.days+' days'}${x.hi!=null?`, and highs of ${dgs(x.hi)} or more`:''}${x.mo?', '+moSay(x.mo):''}`;
 const ruleSay=(x,job)=>Cap(!job||x.ty=='good'?goodSay(x):x.ty=='ev'?evSay(x):drySay(x));
 // the seven that came with the app, said the same way with their limits as they are now
-const jobSay=(k,o)=>{const L=f=>jobLim(o,f);return ({salt:()=>`Before ${inOf(L('snow'))} of snow or more, or freezing rain`,shovel:()=>`After ${inOf(L('snow'))} of snow or more, by the next morning`,tap:()=>`When it’s ${dgs(L('cold'))} or colder`,mow:()=>'Dry grass, before the next rain, in the growing season',water:()=>`Hold off until 2 days after ${inOf(L('rain'))} of rain or more`,wind:()=>`Before gusts of ${L('gust')} mph or more`,paint:()=>`${dg(50)} to ${dgs(90)}, light wind, dry for 2 days before and 1 day after`})[k]()};
+const jobSay=(k,o)=>{const L=f=>jobLim(o,f);return ({salt:()=>`Before ${inOf(L('snow'))} of snow or more, or freezing rain`,shovel:()=>`After ${inOf(L('snow'))} of snow or more, by the next morning`,tap:()=>`When it’s ${dgs(L('cold'))} or colder`,mow:()=>'Dry grass, before the next rain, in the growing season',water:()=>`Hold off until 2 days after ${inOf(L('rain'))} of rain or more`,wind:()=>`Before gusts of ${L('gust')} mph or more`,paint:()=>`${dg(50)} to ${dgs(90)}, light wind, dry for 2 days before and 1 day after`,fresh:()=>`${dg(L('wlo'))} to ${dgs(L('whi'))}, dry, calm and clean air, or 10 minutes at the mildest hour`,shut:()=>`Sunny days of ${dgs(L('sunhot'))} or more`,sunin:()=>`Sunny days of ${dgs(45)} or colder`,leak:()=>`Wind of 15 mph or more at ${dgs(32)} or colder`})[k]()};
 // ---- when a job of someone's own shows ----
 const inMo=(M,mo,d)=>{if(!mo)return true;if(mo=='grow')return growing(M);const m=+d.slice(5,7);return mo[0]<=mo[1]?m>=mo[0]&&m<=mo[1]:m>=mo[0]||m<=mo[1]};
 // stretches of hours that pass a test, with breaks of up to 'gap' hours between them

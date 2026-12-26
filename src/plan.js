@@ -40,9 +40,13 @@ const JOBS=[
  {k:'mow',n:'Mow the lawn',i:'<circle cx="6.800" cy="18" r="2.400"/><circle cx="16" cy="18" r="2.400"/><path d="M4.400 15.500V12h8.800l3.300 3.500M13.200 12 19 4.500h2M9.200 18h4.400"/>'},
  {k:'water',n:'Skip the sprinklers',i:'<path d="M12 3.500c3.500 4.300 5.500 7.200 5.500 10a5.500 5.500 0 0 1-11 0c0-2.800 2-5.700 5.500-10ZM4 5l16 15"/>'},
  {k:'wind',n:'Bring in or tie down loose things',i:'<path d="M3 9h11a2.500 2.500 0 1 0-2.500-2.500M3 13h15a2.500 2.500 0 1 1-2.500 2.500M3 17h8"/>'},
- {k:'paint',n:'Paint or stain outside',i:'<path d="M4 4.500h13v5H4ZM17 7h3v5.500h-9V16M9.500 16h3v5h-3Z"/>'}];
+ {k:'paint',n:'Paint or stain outside',i:'<path d="M4 4.500h13v5H4ZM17 7h3v5.500h-9V16M9.500 16h3v5h-3Z"/>'},
+ {k:'fresh',n:'Open the windows',i:'<path d="M5 4h14v16H5ZM12 4v16M5 12h14"/>'},
+ {k:'shut',n:'Close the blinds on hot days',i:'<path d="M4 4h16M5.500 8h13M5.500 12h13M5.500 16h13M5.500 20h13M17 4v16"/>'},
+ {k:'sunin',n:'Let the winter sun in',i:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M18.400 5.600l-1.800 1.800M7.400 16.600l-1.800 1.800"/>'},
+ {k:'leak',n:'Look for drafts',i:'<path d="M5 21V3.500h9V21M3 21h13M11.300 12.500h.01M17 8h2.500a1.700 1.700 0 1 0-1.700-1.700M17 12h4M17 16h2a1.600 1.600 0 1 1-1.600 1.600"/>'}];
 // the limits someone can change: name, unit, least, most and the starting value
-const JLIM={snow:['Salt and clear for snow of at least','in',.5,24,1],cold:['Drip a faucet at or below','°',-40,32,5],rain:['Skip sprinklers for rain of at least','in',.1,5,.25],gust:['Tie things down for gusts of at least','mph',15,90,35]};
+const JLIM={snow:['Salt and clear for snow of at least','in',.5,24,1],cold:['Drip a faucet at or below','°',-40,32,5],rain:['Skip sprinklers for rain of at least','in',.1,5,.25],gust:['Tie things down for gusts of at least','mph',15,90,35],wlo:['Open the windows from','°',45,80,60],whi:['Open the windows up to','°',55,95,76],sunhot:['Close the blinds for highs of at least','°',65,115,85]};
 const jobLim=(o,f)=>o.lim[f]??JLIM[f][4];
 function cleanJob(o){o=o&&typeof o=='object'?o:{};const lim={};for(const f in JLIM){const v=o.lim&&o.lim[f];if(v==null||v===''||!Number.isFinite(+v))continue;const x=Math.min(JLIM[f][3],Math.max(JLIM[f][2],JLIM[f][1]=='in'?+(+v).toFixed(2):Math.round(+v)));if(x!==JLIM[f][4])lim[f]=x}return {show:o.show!==false,off:Array.isArray(o.off)?JOBS.map(j=>j.k).filter(k=>o.off.includes(k)):[],lim}}
 const jobI=(j,z=26)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${j.i}</svg>`;
@@ -55,6 +59,8 @@ function jobsFor(M,o){ // each job: when, why, and the stretch of time it is abo
   // snow, and freezing rain, which wants salt too
   const S=spells(H,'snow',.02).filter(s=>s.v>=L('snow')),s1=S.find(s=>s.a>i0&&s.a<i0+72),ice=H.findIndex((x,i)=>i>i0&&i<i0+72&&x.kind=='freezing rain'&&x.pop>=50),sa=s1&&!(ice>=0&&ice<s1.a)?s1.a:ice;
   if(sa>=0){const x=H[sa],deep=lowOver(sa,sa+12)<15;add('salt',deep?'Put down ice melt for deep cold':'Put salt down','Before '+at(x),deep?`It falls to ${dgs(lowOver(sa,sa+12))}, and plain rock salt stops working near ${dgs(15)}.`:x.kind=='freezing rain'?'Freezing rain is likely, and salt keeps steps and walks from icing over.':'A thin layer under the snow keeps it from sticking.',x.ms,s1&&sa==s1.a?end(s1.e):x.ms+12*H1,x.ms,12)}
+  // rain or meltwater that freezes later on
+  else{const z=iceAhead(M);if(z)add('salt','Put salt on the wet spots',z.now?'Now':'Before '+at(H[z.a]),z.k=='melt'?'Melted snow can freeze again on steps and walks.':'Rain can freeze on steps and walks.',z.from,z.to,z.from,12)}
   const morn=s=>{const x=hh(s.e);return x.h<8?x.d:nextDate(x.d)},s2=S.find(s=>s.a<i0+96&&(morn(s)>M.nd||morn(s)==M.nd&&M.nh<12));
   if(s2){const d=morn(s2),x=hh(s2.e),c=lowOver(s2.e,s2.e+36),done=s2.e<=i0;add('shovel','Clear the drive',d==M.nd?'This morning':`By ${d==tm?'tomorrow':nm(d)} morning`,`${inches(s2,inch)}, ${done?'which has ended':`ending around ${at(x)}`}.${c<=20&&s2.e<H.length?` It hardens as it falls to ${dgs(c)}.`:''}`,H[s2.a].ms,end(s2.e),Date.parse(d+'T14:00Z'),12)}
   // deep cold
@@ -70,9 +76,10 @@ function jobsFor(M,o){ // each job: when, why, and the stretch of time it is abo
   if(g>=0){let e=g;H.slice(g,g+24).forEach((x,i)=>{if(x.gust>=L('gust'))e=g+i+1});add('wind',warm?'Bring in cushions and umbrellas':'Tie down loose things outside',g==i0?'Now':'Before '+at(H[g]),`Gusts up to ${max(H.slice(g,e).map(x=>x.gust))} mph.`,H[g].ms,end(e),H[g].ms,12)}
   // paint needs two dry days before it, one after, and mild air all along
   if(grow){const p=dd.find(x=>{const a=H.findIndex(y=>y.d==x.d&&y.h==9);if(a<48||a<i0)return false;const all=H.slice(a-48,a+34),day=H.slice(a,a+9);return all.length==82&&all.every(y=>y.pop!=null&&y.pop<=25&&!(y.rain>=.008))&&day.every(y=>y.t>=50&&y.t<=90&&y.wind<=15)&&H.slice(a,a+34).every(y=>y.t>=40)});if(p){const a=H.findIndex(y=>y.d==p.d&&y.h==9);add('paint','Paint or stain outside',Cap(W(p.d)),'Two dry days before it, one after, and mild air.',H[a].ms,H[a].ms+24*H1,H[a].ms,13*24)}}
+  J.push(...saverJobs(M,L,o.off));
   // and the ones this person added, which all run on the rules in own.js
   for(const j of JOBS)if(j.own&&!o.off.includes(j.k)){const r=ownJob(M,j);if(r)J.push({k:j.k,t:j.n,...r})}
-  return J.sort((a,b)=>a.due-b.due)}
+  const late=j=>['fresh','shut','sunin','leak'].includes(j.k)?1:0;return J.sort((a,b)=>late(a)-late(b)||a.due-b.due)}
 // ticked off: gone until this spell of weather is over. 'done' holds when each one may come back
 const jobsLeft=(M,o,done={})=>jobsFor(M,o).filter(j=>!(done[j.k]>j.from));
 const jobUntil=(j,ms)=>Math.max(j.to,ms)+j.rest*36e5;
