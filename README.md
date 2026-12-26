@@ -4,15 +4,17 @@ https://bh-automates.github.io/WeatherApp/
 A weather page for your phone or computer, rebuilt from an Excel dashboard.
 
 - **First screen:** a tour of the screens, by swipe or with the arrows, with the box for your place under it (later in Settings, under About this app)
-- **24 hours:** a tappable wheel of the next 24 hours, with today's morning, afternoon, evening and overnight under it, and icons on top for the activities that suit the day, each with its best hours
-- **5 days:** highs, lows, chance and inches of rain and snow, and an icon for each activity that fits the day (behind an arrow; a dashed edge means a forecast it needs stops before then), with 96-hour bars and curves and the air quality
-- **7 days:** every part of every day
+- **24 hours:** a tappable wheel of the next 24 hours, with today's morning, afternoon, evening and overnight under it. On top, the best times outside today, tomorrow and this weekend, and the jobs around the house that the weather calls for, to tick off
+- **5 days:** highs, lows, chance and inches of rain and snow, and an icon for each activity that fits the day (a dashed edge means a forecast it needs stops before then), with 96-hour bars and curves and the air quality
+- **7 days:** every part of every day, with small icons at the end for what fits it
 - **Radar:** the real picture now, then a forecast picture for each of the next 6 hours
 - **Sky:** the Moon tonight, its place in its orbit and the next five weeks, then the night sky over your place, turned to the way you face
 - **My page:** every part in one scroll, in your own order
 - **Warnings:** a bar on every tab when the National Weather Service has one out for your place, or when the air quality forecast goes over 100
 
-Hold "Edit this page" for 2 seconds to turn parts on or off, and on My page to move them. Settings can hide those buttons (Edit is then beside each tab's name there) and move My page to the first tab. Settings holds light or dark, rain and snow amounts, the activities and their limits, the temperature words, colors and starting degrees, and which tabs show. These choices are remembered on your device.
+Sections with an arrow fold, all in the same way, and stay as you leave them. The i at the top right of each page says what its parts mean.
+
+Hold "Edit this page" for 2 seconds to turn parts on or off, and on My page to move them. Settings can hide those buttons (Edit is then beside each tab's name there) and move My page to the first tab. Settings holds light or dark, rain and snow amounts, the activities and their limits, the house jobs and theirs, the temperature words, colors and starting degrees, and which tabs show. These choices are remembered on your device.
 
 Add `#radar`, `#sky`, `#my`, `#5` or `#7` to the address to open that tab.
 
@@ -21,6 +23,8 @@ Forecasts come from the National Weather Service (weather.gov). Places in the Un
 The inches under each percent on the 24 hours tab are for that part of the day. Rain and snow amounts come from weather.gov, usually for six hours at a time. Its water amount counts melted snow, so the app takes the snow back out (ten inches of snow to one of water) to show the rain. Some of its offices give a full week and some only about three days; a dash means no amount yet. Days run from midnight to midnight, and today counts only the hours left.
 
 The big number in the middle of the wheel is measured: the newest reading from the closest weather.gov station within 12 miles, no more than 90 minutes old and at about the same height as your place. The line under the wheel says when and how far away. Without such a reading the number is the forecast for this hour, and the line says so. Everything else is the forecast. Temperatures are weather.gov's own. "Feels like" is worked out in `src/core.js`: the wind chill formula up to 50 degrees (wind over 3 mph), easing to 3 off by 80 in wind over 7 mph; up to 5 on for daytime sun over freezing, less with cloud; and humidity from 50 degrees, becoming the National Weather Service heat index at 80.
+
+The best times outside are the longest stretch of each day that meets the Walking limits, and the weekend line compares Saturday, Sunday and the days before. The seven jobs are in `src/plan.js`: salt before at least 1 inch of snow or freezing rain, clearing it afterward, a dripping faucet at 5 degrees or below, mowing before rain, skipping the sprinklers after a quarter inch, tying things down for gusts of 35 mph, and painting on a mild day with two dry days before it and one after. Settings can turn each one off and change those limits. A job you tick off stays away until that spell of weather is over, on this device only.
 
 The ten activities and their starting limits are in `src/doing.js`, and each person can change them in Settings. One switch there hides all the icons on every screen and keeps those choices. Every limit has to hold for a few hours in a row. All need daylight except stargazing, which needs full dark, little cloud and little moonlight. Thunderstorms, official storm warnings and air quality over 100 rule everything out. Skiing needs at least 4 inches on the ground with no more than half of the deepest snow of the last 5 days gone. The inches are the middle reading of the five nearest weather stations within 16 miles (from the Regional Climate Centers' ACIS service), carried forward with the change Open-Meteo forecasts, or Open-Meteo's estimate alone where no station measures. Nothing here knows about waves, water temperature, ice, trails or lifts.
 
