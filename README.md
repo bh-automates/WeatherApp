@@ -3,6 +3,7 @@ https://bh-automates.github.io/WeatherApp/
 
 A weather page for your phone or computer, rebuilt from an Excel dashboard.
 
+- **First screen:** a tour of the screens, by swipe or with the arrows, with the box for your place under it (later in Settings, under About this app)
 - **24 hours:** a tappable wheel of the next 24 hours, with today's morning, afternoon, evening and overnight under it, and icons on top for the activities that suit the day, each with its best hours
 - **5 days:** highs, lows, chance and inches of rain and snow, and an icon for each activity that fits the day (behind an arrow; a dashed edge means a forecast it needs stops before then), with 72-hour bars and curves and the air quality
 - **7 days:** every part of every day
@@ -15,15 +16,17 @@ Tap "Edit this page" to turn parts on or off, and on My page to move them. Setti
 
 Add `#radar`, `#sky`, `#my`, `#5` or `#7` to the address to open that tab.
 
-Forecasts come from the National Weather Service (weather.gov). Places in the United States only. Zip codes are looked up with zippopotam.us and town names with Open-Meteo. The places you add are remembered on your device. "Use my location" is rounded to about half a mile and kept on your device. It goes to weather.gov, rounded to about 7 miles to Open-Meteo for the air quality, and in cold weather to Open-Meteo and the Regional Climate Centers for the snow on the ground (switch Skiing off to stop that). Radar pictures, real and forecast (the HRRR model), come from Iowa State University's Mesonet, which sees which part of the map you load. The sky is worked out on your device.
+Forecasts come from the National Weather Service (weather.gov). Places in the United States only. Zip codes are looked up in a list that comes with the app (`zips/`, one small file for each first digit) and town names with Open-Meteo. The places you add are remembered on your device. "Use my location" is rounded to about half a mile and kept on your device. It goes to weather.gov, rounded to about 7 miles to Open-Meteo for the air quality, and in cold weather to Open-Meteo and the Regional Climate Centers for the snow on the ground (switch Skiing off to stop that). Radar pictures, real and forecast (the HRRR model), come from Iowa State University's Mesonet, which sees which part of the map you load. The sky is worked out on your device.
 
 The inches under each percent on the 24 hours tab are for that part of the day. Rain and snow amounts come from weather.gov, usually for six hours at a time. Its water amount counts melted snow, so the app takes the snow back out (ten inches of snow to one of water) to show the rain. Some of its offices give a full week and some only about three days; a dash means no amount yet. Days run from midnight to midnight, and today counts only the hours left.
 
-Temperatures are weather.gov's own. "Feels like" is worked out in `src/core.js`: the wind chill formula up to 50 degrees (wind over 3 mph), easing to 3 off by 80 in wind over 7 mph; up to 5 on for daytime sun over freezing, less with cloud; and humidity from 50 degrees, becoming the National Weather Service heat index at 80.
+The big number in the middle of the wheel is measured: the newest reading from the closest weather.gov station within 12 miles, no more than 90 minutes old and at about the same height as your place. The line under the wheel says when and how far away. Without such a reading the number is the forecast for this hour, and the line says so. Everything else is the forecast. Temperatures are weather.gov's own. "Feels like" is worked out in `src/core.js`: the wind chill formula up to 50 degrees (wind over 3 mph), easing to 3 off by 80 in wind over 7 mph; up to 5 on for daytime sun over freezing, less with cloud; and humidity from 50 degrees, becoming the National Weather Service heat index at 80.
 
 The ten activities and their starting limits are in `src/doing.js`, and each person can change them in Settings. One switch there hides all the icons on every screen and keeps those choices. Every limit has to hold for a few hours in a row. All need daylight except stargazing, which needs full dark, little cloud and little moonlight. Thunderstorms, official storm warnings and air quality over 100 rule everything out. Skiing needs at least 4 inches on the ground with no more than half of the deepest snow of the last 5 days gone. The inches are the middle reading of the five nearest weather stations within 16 miles (from the Regional Climate Centers' ACIS service), carried forward with the change Open-Meteo forecasts, or Open-Meteo's estimate alone where no station measures. Nothing here knows about waves, water temperature, ice, trails or lifts.
 
 Air quality is the U.S. index, 0 to 500, from the Copernicus Atmosphere Monitoring Service (CAMS) through [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use): one number for each area about 28 miles wide, so it can miss smoke from something close by.
+
+The app opens from the copy on your device, with your last forecast and its age, while the new one loads. A new version of the app is fetched at the same time and shows the next time you open it.
 
 To change the app, edit the files in `src/`, then run `python3 build.py`.
 
