@@ -32,8 +32,10 @@ const LIM={f:['Feels like','°',-40,120],w:['Wind','mph',0,60],g:['Gusts up to',
 // a saved copy keeps only what differs, and anything odd in it is dropped
 function cleanAct(o){o=o&&typeof o=='object'?o:{};const L={},num=(v,f)=>v!==null&&v!==''&&Number.isFinite(+v)?Math.min(LIM[f][3],Math.max(LIM[f][2],Math.round(+v))):null;
   for(const a of ACT){const s=o.lim&&o.lim[a.k];if(!s||typeof s!='object')continue;for(const f in LIM){if(a[f]==null||s[f]==null)continue;const two=Array.isArray(a[f]),v=two?Array.isArray(s[f])&&s[f].length==2?s[f].map(x=>num(x,f)):[null]:num(s[f],f);if(two?v.includes(null)||v[0]>v[1]||v.join()==a[f].join():v==null||v===a[f])continue;(L[a.k]=L[a.k]||{})[f]=v}}
-  return {off:Array.isArray(o.off)?ACT.map(a=>a.k).filter(k=>o.off.includes(k)):[],lim:L,air:o.air>=0&&o.air<=500?Math.round(o.air):100}}
+  return {show:o.show!==false,off:Array.isArray(o.off)?ACT.map(a=>a.k).filter(k=>o.off.includes(k)):[],lim:L,air:o.air>=0&&o.air<=500?Math.round(o.air):100}}
 const rules=(o,k)=>({...ACT.find(a=>a.k==k),...o.lim[k]});
+// 'show' is the one switch for all of them. The single switches and limits are kept while it is off
+const actsOn=o=>o.show===false?[]:ACT.filter(a=>!o.off.includes(a.k)).map(a=>rules(o,a.k));
 const actI=(a,z=24)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${a.i}</svg>`;
 // how high the sun is 10, 30 and 50 minutes into an hour, and how much moonlight there is. Worked out once for each hour
 const sunIn=(M,x)=>x.alt||(x.alt=[6e5,18e5,3e6].map(m=>sunAlt(x.ms+m,M.src))),moonIn=(M,x)=>x.lit??(x.lit=moonAlt(x.ms+18e5,M.src).alt>0?Math.round(phase(x.ms+18e5).lit*100):0);
@@ -55,7 +57,7 @@ function wins(M,a,air,n=HRS,sure){const R=[];M.H.slice(0,n).forEach((x,i)=>{if(!
 const span2=r=>{const a=hr(r.h,1),b=hr((r.h+r.e-r.a)%24,1);return r.a==0?'to '+b:(a.slice(-1)==b.slice(-1)&&r.e-r.a<12?a.slice(0,-1):a)+'–'+b};
 // icons with their best hours. Once the sun is down, tonight's stars and tomorrow's daytime each get a row
 function goodDay(M,o){
-  const A=ACT.filter(a=>!o.off.includes(a.k)).map(a=>rules(o,a.k));if(!A.length)return '';
+  const A=actsOn(o);if(!A.length)return '';
   const W=A.map(a=>[a,wins(M,a,o.air)]),dark=!M.up&&M.nh>12,tm=nextDate(M.nd),best=(q,d)=>q.filter(r=>r.d==d||r.a==0&&d==M.nd).sort((x,y)=>(y.a==0)-(x.a==0)||(y.e-y.a)-(x.e-x.a))[0],of=(d,f=()=>true)=>W.filter(([a])=>f(a)).map(([a,q])=>[a,best(q,d)]).filter(x=>x[1]);
   const T=(t,L)=>L.length?`<h3>${t}</h3><div class="${L.length>7?'g5':''}">${L.map(([a,r])=>`<button class="${r.a==0?'nw':''}" data-act="${a.k}" aria-label="${a.n}, ${r.a==0?'now ':''}${span2(r)}. See its limits">${actI(a,26)}<b>${a.s}</b><small>${span2(r)}</small></button>`).join('')}</div>`:'';
   const h=dark?T('Good tonight',of(M.nd))+T('Good tomorrow',of(tm)):T('Good today',of(M.nd))||T('Good tomorrow',of(tm));
@@ -63,7 +65,7 @@ function goodDay(M,o){
 // under the 5 days: just the icons, two across, behind an arrow. An activity that fits as far as anyone can tell, but where a forecast stops short, gets a dashed edge
 const longSpan=r=>{const b=hr((r.h+r.e-r.a)%24);return r.a==0?'now to '+b:hr(r.h)+' to '+b};
 function dayIcons(M,o,open){
-  const A=ACT.filter(a=>!o.off.includes(a.k)).map(a=>rules(o,a.k));if(!A.length)return '';
+  const A=actsOn(o);if(!A.length)return '';
   const D=M.days.slice(0,5).filter(Boolean),head=`<button class="dof" data-do="dayIcons" aria-expanded="${!!open}">Good to do<i></i></button>`;if(!open)return head;
   M.has={air:M.H.some(x=>x.air!=null),gust:M.H.some(x=>x.gust!=null)};const short=new Set(),n=150,top=q=>q.sort((x,y)=>(y.a==0)-(x.a==0)||(y.e-y.a)-(x.e-x.a))[0];
   const W=A.map(a=>[a,wins(M,a,o.air,n,1),wins(M,a,o.air,n)]),mine=(q,d)=>q.filter(r=>r.d==d||r.a==0&&d==M.nd);

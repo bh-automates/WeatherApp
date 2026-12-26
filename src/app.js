@@ -41,7 +41,7 @@ const asked={};
 async function side(o,p,age,f){const k=id(p),n=(o==S.air?'a':'g')+k,c=o[k];if(asked[n]||c&&nowMs()-Math.max(c.at||0,c.err||0)<(c.err>(c.at||0)?5*6e4:age))return;asked[n]=1;
   try{o[k]={...await f(p,nowMs()),at:nowMs()}}catch(e){o[k]={...c,err:nowMs()};console.warn('extra data:',e&&e.message)}
   delete asked[n];if(S.places.some(x=>id(x)==k))save();else delete o[k];draw();const e=document.getElementById('sn');if(e&&M)e.textContent=snowSay(M.gnd,nowMs(),rules(S.act,'ski').back)}
-const skiable=p=>{const d=S.data[id(p)];return !S.act.off.includes('ski')&&!!d&&d.hours.some(x=>x.t<=45)};
+const skiable=p=>{const d=S.data[id(p)];return S.act.show&&!S.act.off.includes('ski')&&!!d&&d.hours.some(x=>x.t<=45)};
 function checkSides(){const p=here();if(!p||SNAP)return;side(S.air,p,36e5,airFor);if(skiable(p))side(S.gnd,p,6*36e5,snowFor)}
 const airNow=()=>{const a=S.air[id(here())];return a&&a.v&&nowMs()-a.at<24*36e5?a:null},gndNow=()=>{const g=S.gnd[id(here())];return g&&(g.v||g.s)&&nowMs()-g.at<36*36e5?g:null};
 const alerts=()=>{const a=here()&&S.al[id(here())],L=a?a.L.filter(x=>!x.off||x.off>nowMs()):[],w=M&&!L.some(x=>/air quality|smoke/i.test(x.event))&&airAlert(M);return w?L.concat(w):L},unsure=()=>{const a=here()&&S.al[id(here())];return !!(a&&a.err&&nowMs()-a.at>15*6e4)};
@@ -85,7 +85,7 @@ const TALL={doing:110,wheel:480,today:330,five:450,amt:150,pop:130,temp:130,wind
 function myPage(L,o){
   const B=[];for(const k of S.ord.filter(onMy)){const l=B[B.length-1];if(CHARTS.includes(k)&&l&&CHARTS.includes(l[0]))l.push(k);else B.push([k])}
   const n=L=='desk'?3:L=='side'?2:1,cw=L=='phone'?0:Math.floor((L=='desk'?Math.min(G.W,1440)-68-2*36:G.W-66-20-24-22)/n);
-  const D={doing:()=>`<section class="gds">${goodDay(M,S.act)}</section>`,wheel:()=>`<section><h2>Next 24 hours</h2>${o.W}${key()}</section>`,today:()=>today(M),five:()=>five(M,safe(dayIcons,M,S.act,S.icons)),seven:()=>seven(M),radar:()=>radar(L,cw),sky:o.stars};
+  const D={doing:()=>{const g=goodDay(M,S.act);return g&&`<section class="gds">${g}</section>`},wheel:()=>`<section><h2>Next 24 hours</h2>${o.W}${key()}</section>`,today:()=>today(M),five:()=>five(M,safe(dayIcons,M,S.act,S.icons)),seven:()=>seven(M),radar:()=>radar(L,cw),sky:o.stars};
   const C=Array.from({length:n},()=>({h:0,b:[]}));PT={parts:{}};
   for(const b of B){const h=CHARTS.includes(b[0])?safe(curves,M,360,84,0,b):D[b[0]]?safe(D[b[0]]):o.moon([b[0]]).replace(' id="moon"','');if(!h)continue;const c=C.reduce((a,c)=>c.h<a.h?c:a),i=b.join('-');c.b.push(i);c.h+=b.reduce((s,k)=>s+TALL[k],0);PT.parts[i]=h}
   PT.key=L+C.map(c=>c.b).join('|');
@@ -157,7 +157,8 @@ let actEd='';
 const limShow=(f,v)=>LIM[f][1]=='°'?dg(v):v,limUnit=f=>LIM[f][1]=='°'?DC():LIM[f][1];
 function limRow(k,f,v){const two=Array.isArray(v),[t]=LIM[f],n=(i,x)=>`<input type="number" inputmode="numeric" value="${limShow(f,x)}" data-lim="${k}.${f}.${i}" aria-label="${t}${two?i?', most':', least':''}">`;return `<div class="lmr"><span>${k=='ski'&&f=='p'?'Chance of rain up to':t}</span>${two?`${n(0,v[0])}<em>to</em>${n(1,v[1])}`:n(0,v)}<u>${limUnit(f)}</u></div>`}
 function actFold(){
-  return `<p>Each one shows on the 24 hours tab when the weather suits it. Tap Limits to change what counts as good.</p>${ACT.map(a=>{const r=rules(S.act,a.k),open=actEd==a.k,own=!!S.act.lim[a.k];
+  const all=sw_('acts',S.act.show,'<b>Show activity icons</b>');if(!S.act.show)return all+'<p>Off on every screen. Your choices and limits are kept for when you turn it back on.</p>';
+  return `${all}<p>Icons show on 24 hours, 5 days and My page when the weather suits them. Tap Limits to change what counts as good.</p>${ACT.map(a=>{const r=rules(S.act,a.k),open=actEd==a.k,own=!!S.act.lim[a.k];
    return `<div class="ar1" data-row="${a.k}">${sw_('act:'+a.k,!S.act.off.includes(a.k),`${actI(a,24)}${a.n}`)}<button class="lm" data-lims="${a.k}" aria-expanded="${open}" aria-label="Limits for ${a.n}">Limits</button></div>${open?`<div class="lims">${Object.keys(LIM).filter(f=>a[f]!=null).map(f=>limRow(a.k,f,r[f])).join('')}${a.when?`<p>${a.when}</p>`:''}${a.k=='ski'&&M?`<p id="sn">${snowSay(M.gnd,nowMs(),r.back)}</p>`:''}${a.no?`<p>${a.no}</p>`:''}<button class="wide" data-limr="${a.k}"${own?'':' hidden'}>Put back the starting limits</button></div>`:''}`}).join('')}
   <div class="lmr all"><span>Air quality up to, for all of them</span><input type="number" inputmode="numeric" value="${S.act.air}" data-lim="air" aria-label="Air quality up to, for all of them"></div><p>All but stargazing need daylight, and thunderstorms or an official storm warning rule everything out.</p>`}
 // a typed limit is kept within reason, and the two ends of a range can't cross. The sheet isn't drawn again, so moving from box to box is smooth
@@ -173,7 +174,7 @@ let SH='set';
 function editSheet(p){
   const my=p==MY,L=my?S.ord.map(k=>PARTS.find(x=>x[0]==k)):partsOf(p),has=my?onMy:on,n=shape()=='desk'&&p<3?'Forecast':TABS[p];
   return `<div class="sheet"><h2>Edit ${n}<button class="ib" data-do="close" aria-label="Close">${I.x}</button></h2><p class="cap up">${my?'Turn parts on or off. To move one, drag its two lines or tap the arrow.':'Turn parts of this page on or off. My page keeps its own list.'}</p>
-  <div class="el">${L.map(([k,t],i)=>`<div class="er" data-id="${k}">${my?`<button class="gr" data-grip="${k}" aria-label="Drag ${t}">${I.gr}</button><button class="mv" data-up="${k}" aria-label="Move ${t} up"${i?'':' disabled'}>${I.up}</button>`:''}${sw_((my?'my:':'at:')+k,has(k),t)}</div>`).join('')}</div>
+  <div class="el">${L.map(([k,t],i)=>`<div class="er" data-id="${k}">${my?`<button class="gr" data-grip="${k}" aria-label="Drag ${t}">${I.gr}</button><button class="mv" data-up="${k}" aria-label="Move ${t} up"${i?'':' disabled'}>${I.up}</button>`:''}${sw_((my?'my:':'at:')+k,has(k),k=='doing'&&!S.act.show?t+' <small>off in Settings</small>':t)}</div>`).join('')}</div>
   ${my?`<div class="fold">${sw_('home',S.home,'Open the app on My page')}</div>`:''}<button class="wide" data-do="partReset">${my?'Put back the usual order':'Show everything'}</button><button class="wide dn" data-do="close">Done</button></div>`;
 }
 // draws the open sheet again where it stands: same folds open, same place, same button in focus
@@ -186,6 +187,7 @@ function flip(k){
   const [a,b]=k.split(':'),tog=(L,x)=>L.includes(x)?L.filter(y=>y!=x):L.concat(x);
   if(a=='rain'||a=='snow')S.amt={...S.amt,[a]:!S.amt[a]};
   else if(a=='c')CELS=S.c=!S.c;
+  else if(a=='acts'){S.act={...S.act,show:!S.act.show};checkSides()}
   else if(a=='act'){S.act={...S.act,off:tog(S.act.off,b)};checkSides()}
   else if(a=='home')S.home=!S.home;
   else if(a=='at')S.off=tog(S.off,b);
@@ -215,7 +217,7 @@ function sheet(msg=''){
   <div class="fold"><h3>Temperature</h3>${sw_('c',S.c,'Show in Celsius')}</div>
   <div class="fold"><h3>Light or dark</h3>${pick('look',S.look,[['auto','Automatic'],['light','Light'],['dark','Dark']],'Light or dark')}<p>${S.look=='auto'?'Automatic follows your device.':'Stays this way, whatever your device does.'}</p></div>
   ${fold('amt','Rain and snow amounts',S.amt.rain&&S.amt.snow?'Both':S.amt.rain?'Rain':S.amt.snow?'Snow':'Off',`<p>Inches for each day, and bars for the next 72 hours. Each one shows only when some is coming, so summer has rain and winter has mostly snow.</p>${sw_('rain',S.amt.rain,'Inches of rain')}${sw_('snow',S.amt.snow,'Inches of snow')}`)}
-  ${fold('act','Activities',`${ACT.length-S.act.off.length} of ${ACT.length} on`,actFold())}
+  ${fold('act','Activities',S.act.show?`${ACT.length-S.act.off.length} of ${ACT.length} on`:'All off',actFold())}
   ${fold('feels','How “feels like” works','Wind, sun, humidity',`<p>The big temperatures are weather.gov’s own. “Feels like” is worked out here.</p><p><b>Wind:</b> the wind chill chart up to ${dgs(50)}, easing to ${CELS?'about 2':3}° off by ${dgs(80)} in wind over 7 mph.</p><p><b>Sun:</b> over freezing, daytime sun adds up to ${CELS?'about 3':5}°, less with more cloud.</p><p><b>Humidity:</b> counts a little more with each degree over ${dgs(50)}. From ${dgs(80)} it is the official heat index.</p>`)}
   ${fold('bands','Temperature words and colors',S.bands?'Changed':'Excel’s own',bandFold())}
   ${fold('tabs','Tabs and pages',S.noTab.length?`${6-S.noTab.length} of 6 showing`:'All showing',`<p>Turn off a tab you don’t use. To choose what a page holds, tap Edit this page on it.</p>${TABS.map((t,i)=>sw_('tab:'+i,!S.noTab.includes(i),t)).join('')}`)}
