@@ -44,7 +44,7 @@ const JOBS=[
 // the limits someone can change: name, unit, least, most and the starting value
 const JLIM={snow:['Salt and clear for snow of at least','in',.5,24,1],cold:['Drip a faucet at or below','°',-40,32,5],rain:['Skip sprinklers for rain of at least','in',.1,5,.25],gust:['Tie things down for gusts of at least','mph',15,90,35]};
 const jobLim=(o,f)=>o.lim[f]??JLIM[f][4];
-function cleanJob(o){o=o&&typeof o=='object'?o:{};const lim={};for(const f in JLIM){const v=o.lim&&o.lim[f];if(v==null||v===''||!Number.isFinite(+v))continue;const x=Math.min(JLIM[f][3],Math.max(JLIM[f][2],JLIM[f][1]=='in'?+(+v).toFixed(2):Math.round(+v)));if(x!==JLIM[f][4])lim[f]=x}return {off:Array.isArray(o.off)?JOBS.map(j=>j.k).filter(k=>o.off.includes(k)):[],lim}}
+function cleanJob(o){o=o&&typeof o=='object'?o:{};const lim={};for(const f in JLIM){const v=o.lim&&o.lim[f];if(v==null||v===''||!Number.isFinite(+v))continue;const x=Math.min(JLIM[f][3],Math.max(JLIM[f][2],JLIM[f][1]=='in'?+(+v).toFixed(2):Math.round(+v)));if(x!==JLIM[f][4])lim[f]=x}return {show:o.show!==false,off:Array.isArray(o.off)?JOBS.map(j=>j.k).filter(k=>o.off.includes(k)):[],lim}}
 const jobI=(j,z=26)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${j.i}</svg>`;
 // one spell of rain or snow: hours with some, and breaks of up to 6 hours between them
 function spells(H,k,least){const R=[];H.forEach((x,i)=>{if(!(x[k]>=least))return;const l=R[R.length-1];if(l&&i-l.e<=6){l.e=i+1;l.v+=x[k]}else R.push({a:i,e:i+1,v:x[k]})});return R.map(r=>({...r,more:r.e<H.length?H[r.e][k]==null:true}))}
@@ -74,5 +74,6 @@ function jobsFor(M,o){ // each job: when, why, and the stretch of time it is abo
 const jobsLeft=(M,o,done={})=>jobsFor(M,o).filter(j=>!(done[j.k]>j.from));
 const jobUntil=(j,ms)=>Math.max(j.to,ms)+j.rest*36e5;
 function house(M,o,done,undo){
+  if(o.show===false)return ''; // the one switch for all of them. The single switches and limits are kept while it is off
   const L=jobsLeft(M,o,done);if(!L.length&&!undo)return '';
   return foldSec('jobs','Around the house',L.map(j=>`<div class="jb">${jobI(JOBS.find(x=>x.k==j.k))}<span><b>${j.t}</b><strong>${j.by}</strong><small>${j.y}</small></span><button class="tick" data-job="${j.k}" aria-label="${j.t}: tick off"><i></i></button></div>`).join('')+(undo?`<p class="undo">${undo} is ticked off. <button data-job="undo">Undo</button></p>`:''),L.length?L.length+' to do':'All done')}

@@ -187,9 +187,9 @@ function tickOff(k){
   if(k=='undo'){if(S.undo){S.done={...S.done};if(S.undo.was)S.done[p+S.undo.k]=S.undo.was;else delete S.done[p+S.undo.k];S.undo=null}}
   else{const j=jobsLeft(M,S.job,doneNow()).find(j=>j.k==k);if(!j)return;S.undo={p:id(here()),k,t:j.t,was:S.done[p+k]};S.done=Object.fromEntries(Object.entries(S.done).filter(([,v])=>v>ms-864e5));S.done[p+k]=jobUntil(j,ms)}
   save();draw()}
-const jobFold=()=>`<p>They show on 24 hours and My page when the weather calls for them.</p>${JOBS.map(j=>`<div class="ar1">${sw_('job:'+j.k,!S.job.off.includes(j.k),`${jobI(j,24)}${j.n}`)}</div>`).join('')}${Object.keys(JLIM).map(f=>{const [t,u]=JLIM[f],v=jobLim(S.job,f);return `<div class="lmr"><span>${t}</span><input type="number" inputmode="decimal" step="any" value="${u=='°'?dg(v):v}" data-jlim="${f}" aria-label="${t}"><u>${u=='°'?DC():u}</u></div>`}).join('')}`;
+const jobFold=()=>{const all=sw_('jobs',S.job.show,'<b>Show house and yard jobs</b>');if(!S.job.show)return all+'<p>Off on every screen. Your choices and limits are kept for when you turn it back on.</p>';return `${all}<p>They show on 24 hours and My page when the weather calls for them.</p>${JOBS.map(j=>`<div class="ar1">${sw_('job:'+j.k,!S.job.off.includes(j.k),`${jobI(j,24)}${j.n}`)}</div>`).join('')}${Object.keys(JLIM).map(f=>{const [t,u]=JLIM[f],v=jobLim(S.job,f);return `<div class="lmr"><span>${t}</span><input type="number" inputmode="decimal" step="any" value="${u=='°'?dg(v):v}" data-jlim="${f}" aria-label="${t}"><u>${u=='°'?DC():u}</u></div>`}).join('')}`};
 function jobChange(e){const f=e.dataset.jlim,deg=JLIM[f][1]=='°',raw=e.value.trim()===''?NaN:+e.value,was=jobLim(S.job,f);if(Number.isFinite(raw)&&raw!=(deg?dg(was):was))S.job=cleanJob({...S.job,lim:{...S.job.lim,[f]:deg?undg(Math.round(raw)+1)-1:raw}});const v=jobLim(S.job,f);e.value=deg?dg(v):v;save();draw()}
-function about(p){const L=p==MY?S.ord.filter(onMy):partsOf(p<3&&shape()=='desk'?0:p).map(x=>x[0]).filter(on),q=dlg();SH='info';q.setAttribute('aria-label','About this page');q.innerHTML=aboutSheet(M,L,{act:S.act,act7:S.act7,icons:actsOn(S.act).length>0});if(!q.open)q.showModal();q.querySelector('.sheet').scrollTop=0}
+function about(p){const L=(p==MY?S.ord.filter(onMy):partsOf(p<3&&shape()=='desk'?0:p).map(x=>x[0]).filter(on)).filter(k=>k!='jobs'||S.job.show),q=dlg();SH='info';q.setAttribute('aria-label','About this page');q.innerHTML=aboutSheet(M,L,{act:S.act,act7:S.act7,icons:actsOn(S.act).length>0});if(!q.open)q.showModal();q.querySelector('.sheet').scrollTop=0}
 // draws the open sheet again where it stands: same folds open, same place, same button in focus
 function paint(msg){
   const q=dlg(),b=q.querySelector&&q.querySelector('.sheet'),y=b?b.scrollTop:0,open=b?[...q.querySelectorAll('details[open]')].map(x=>x.dataset.k):[],f=document.activeElement,ks=['do','sw','v','up','bs','b','bx','lims','jlim'].filter(k=>f&&q.contains(f)&&f.dataset&&f.dataset[k]!=null).map(k=>`[data-${k}="${f.dataset[k]}"]`).join('')+(f&&f.dataset&&f.dataset.by?`[data-by="${f.dataset.by}"]`:'')+(f&&f.dataset&&f.dataset.f?`[data-f="${f.dataset.f}"]`:'');
@@ -203,6 +203,7 @@ function flip(k){
   else if(a=='acts'){S.act={...S.act,show:!S.act.show};checkSides()}
   else if(a=='act'){S.act={...S.act,off:tog(S.act.off,b)};checkSides()}
   else if(a=='g7')S.act7=!S.act7;
+  else if(a=='jobs')S.job={...S.job,show:!S.job.show};
   else if(a=='job')S.job={...S.job,off:tog(S.job.off,b)};
   else if(a=='home')S.home=!S.home;
   else if(a=='first'){S.first=!S.first}
@@ -246,7 +247,7 @@ function sheet(msg=''){
   <div class="fold"><h3>Light or dark</h3>${pick('look',S.look,[['auto','Automatic'],['light','Light'],['dark','Dark']],'Light or dark')}<p>${S.look=='auto'?'Automatic follows your device.':'Stays this way, whatever your device does.'}</p></div>
   ${fold('amt','Rain and snow amounts',S.amt.rain&&S.amt.snow?'Both':S.amt.rain?'Rain':S.amt.snow?'Snow':'Off',`<p>Inches for each day, and bars for the next ${HRS} hours. Each one shows only when some is coming, so summer has rain and winter has mostly snow.</p>${sw_('rain',S.amt.rain,'Inches of rain')}${sw_('snow',S.amt.snow,'Inches of snow')}`)}
   ${fold('act','Activities',S.act.show?`${ACT.length-S.act.off.length} of ${ACT.length} on`:'All off',actFold())}
-  ${fold('jobs','House and yard jobs',`${JOBS.length-S.job.off.length} of ${JOBS.length} on`,jobFold())}
+  ${fold('jobs','House and yard jobs',S.job.show?`${JOBS.length-S.job.off.length} of ${JOBS.length} on`:'All off',jobFold())}
   ${fold('feels','How “feels like” works','Wind, sun, humidity',`<p>The big temperatures are weather.gov’s own. “Feels like” is worked out here.</p><p><b>Wind:</b> the wind chill chart up to ${dgs(50)}, easing to ${CELS?'about 2':3}° off by ${dgs(80)} in wind over 7 mph.</p><p><b>Sun:</b> over freezing, daytime sun adds up to ${CELS?'about 3':5}°, less with more cloud.</p><p><b>Humidity:</b> counts a little more with each degree over ${dgs(50)}. From ${dgs(80)} it is the official heat index.</p>`)}
   ${fold('bands','Temperature words and colors',S.bands?'Changed':'Excel’s own',bandFold())}
   ${fold('tabs','Tabs and pages',S.noTab.length?`${6-S.noTab.length} of 6 showing`:'All showing',`${sw_('first',S.first,'My page as the first tab')}${sw_('ed',S.ed,'Edit buttons on the pages')}<p>${S.first?'The app opens on My page. ':''}${S.ed?'Hold an edit button for 2 seconds to use it.':'With the buttons hidden, tap Edit here instead.'}</p><p>Turn off a tab you don’t use, or tap Edit to choose what it holds.</p>${tabOrder().map(i=>`<div class="ar1">${sw_('tab:'+i,!S.noTab.includes(i),TABS[i])}${partsOf(i).length>1?`<button class="lm" data-edit="${i}" aria-label="Edit ${TABS[i]}">Edit</button>`:''}</div>`).join('')}`)}
