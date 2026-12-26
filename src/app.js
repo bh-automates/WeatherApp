@@ -3,7 +3,7 @@ const SNAP=window.SNAP||null,KEY='bh-weather-v1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
 const saved=store.get(),S={places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false,xl:saved.xl,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,al:saved.al||{},frame:0,moon:0,dark:0,
-  look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),home:saved.home===true,c:saved.c===true,act:cleanAct(saved.act),air:saved.air||{},gnd:saved.gnd||{}};
+  look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),home:saved.home===true,c:saved.c===true,act:cleanAct(saved.act),icons:saved.icons!==false,air:saved.air||{},gnd:saved.gnd||{}};
 // ---- what can be shown: every part, its name and the tab it lives on. Each tab, and My page, can leave parts out; My page has its own order ----
 const PARTS=[['doing','Good to do',0],['wheel','24-hour wheel',0],['today','Today in four parts',0],['five','Next 5 days',1],['air','Air quality',1],['amt','Rain and snow bars',1],['pop','Rain chance and cloud',1],['temp','Temperature curve',1],['wind','Wind curve',1],['radar','Radar',3],['seven','7 days by time of day',2],['moon','Moon tonight',4],['orbit','Why the Moon looks that way',4],['cal','Moon phases and calendar',4],['sky','Night sky',4]];
 const ALL=PARTS.map(p=>p[0]),MY=5,known=a=>Array.isArray(a)?ALL.filter(x=>a.includes(x)):[];
@@ -11,7 +11,7 @@ S.off=known(saved.off);S.myOff=known(saved.myOff);S.ord=Array.isArray(saved.ord)
 S.noTab=Array.isArray(saved.noTab)?[0,1,2,3,4,5].filter(i=>saved.noTab.includes(i)):[];if(S.noTab.length>5)S.noTab=[];
 if(S.bands)TEMP=S.bands;CELS=S.c;
 if(S.at>=S.places.length)S.at=0;
-const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,air:S.air,gnd:S.gnd});
+const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,icons:S.icons,air:S.air,gnd:S.gnd});
 const nowMs=()=>SNAP?SNAP.now:Date.now();
 const get=async(u,ms=15e3,tries=3)=>{for(let i=0;;i++){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(r.ok)return await r.json();if(r.status==404)throw Object.assign(new Error('not found'),{stop:1});throw new Error(r.status)}catch(e){if(e.stop||i>=tries-1)throw e;await new Promise(z=>setTimeout(z,700*(i+1)))}finally{clearTimeout(t)}}};
 async function load(p){
@@ -81,11 +81,11 @@ const safe=(f,...a)=>{try{return f(...a)}catch(e){console.error(e);return '<sect
 const partsOf=p=>PARTS.filter(x=>p==MY||x[2]==p||p<3&&x[2]<3&&shape()=='desk');
 const edit=p=>`<button class="ed" data-edit="${p}">${I.ed}Edit this page</button>`,bare=p=>`<p class="bare">Every part of this page is turned off.</p>${edit(p)}`;
 // My page: the parts in their own order. Curves that follow each other share one heading, and wide screens fill the shortest column next
-const TALL={doing:110,wheel:480,today:330,five:330,amt:150,pop:130,temp:130,wind:130,air:85,radar:600,seven:500,moon:170,orbit:400,cal:430,sky:900};
+const TALL={doing:110,wheel:480,today:330,five:450,amt:150,pop:130,temp:130,wind:130,air:85,radar:600,seven:500,moon:170,orbit:400,cal:430,sky:900};
 function myPage(L,o){
   const B=[];for(const k of S.ord.filter(onMy)){const l=B[B.length-1];if(CHARTS.includes(k)&&l&&CHARTS.includes(l[0]))l.push(k);else B.push([k])}
   const n=L=='desk'?3:L=='side'?2:1,cw=L=='phone'?0:Math.floor((L=='desk'?Math.min(G.W,1440)-68-2*36:G.W-66-20-24-22)/n);
-  const D={doing:()=>`<section class="gds">${goodDay(M,S.act)}</section>`,wheel:()=>`<section><h2>Next 24 hours</h2>${o.W}${key()}</section>`,today:()=>today(M),five:()=>five(M),seven:()=>seven(M),radar:()=>radar(L,cw),sky:o.stars};
+  const D={doing:()=>`<section class="gds">${goodDay(M,S.act)}</section>`,wheel:()=>`<section><h2>Next 24 hours</h2>${o.W}${key()}</section>`,today:()=>today(M),five:()=>five(M,safe(dayIcons,M,S.act,S.icons)),seven:()=>seven(M),radar:()=>radar(L,cw),sky:o.stars};
   const C=Array.from({length:n},()=>({h:0,b:[]}));PT={parts:{}};
   for(const b of B){const h=CHARTS.includes(b[0])?safe(curves,M,360,84,0,b):D[b[0]]?safe(D[b[0]]):o.moon([b[0]]).replace(' id="moon"','');if(!h)continue;const c=C.reduce((a,c)=>c.h<a.h?c:a),i=b.join('-');c.b.push(i);c.h+=b.reduce((s,k)=>s+TALL[k],0);PT.parts[i]=h}
   PT.key=L+C.map(c=>c.b).join('|');
@@ -96,7 +96,7 @@ let PT=null;
 function view(){
   mk=0;PT=null;
   if(!here())return `<main class="load hi"><h1>Weather</h1><p>Type your zip code to start. This device will remember it.</p>${FORM}${LOC}<div class="msg" role="status"></div></main>`;
-  const p=here(),src=S.data[id(p)];M=src?model(src,nowMs(),S.amt,airNow()):null;if(M){M.stop=stops((S.al[id(p)]||{L:[]}).L,nowMs());M.gnd=gndNow();M.airErr=!airNow()&&!!(S.air[id(p)]||{}).err}
+  const p=here(),src=S.data[id(p)];M=src?model(src,nowMs(),S.amt,airNow()):null;if(M){M.stop=stops((S.al[id(p)]||{L:[]}).L,nowMs());M.gnd=gndNow();M.airErr=!airNow()&&!!(S.air[id(p)]||{}).err;M.gndErr=!M.gnd&&skiable(p)&&!!(S.gnd[id(p)]||{}).err}
   if(M&&S.sel!=null){const i=M.n24.findIndex(x=>x.ms==S.selMs);S.sel=i<0?null:i} // a tapped hour stays the same hour as time moves on
   const old=src&&nowMs()-src.at>3*36e5;
   const L=shape(),dt=L=='desk'&&M?`<div class="dt" role="group" aria-label="Views">${[['Forecast',tabs().find(i=>i<3)??-1],['Radar',3],['Sky',4],['My page',MY]].filter(([n,i])=>tabs().includes(i)).map(([n,i])=>`<button data-tab="${i}" class="${S.tab==i||S.tab<3&&i<3?'on':''}">${n}</button>`).join('')}</div>`:'';
@@ -109,7 +109,7 @@ function view(){
   if(S.tab==MY){const m=myPage(L,{W,moon,stars}),t=head+top+say+`<div class="edt">${edit(MY)}</div>`;PT.parts.top=t;PT.key+=nav;
     const T=`<div data-part="top" class="ct0">${PT.parts.top}</div>`;return L=='side'?nav+`<main class="my">${T}${m}</main>`:T+`<main class="my">${m}</main>`+(L=='desk'?'':nav)}
   const p0=partsOf(S.tab<3&&L=='desk'?0:S.tab),some=p0.some(x=>on(x[0])),end=S.tab==2&&L!='desk'||S.tab==3?'':edit(S.tab),only=h=>some?h:bare(S.tab);
-  const gd=on('doing')?safe(goodDay,M,S.act):'',wh=on('wheel')?W:'',td=on('today')?safe(today,M):'',fv=on('five')?safe(five,M):'',cv=(w,h,s)=>safe(curves,M,w,h,s,CHARTS.filter(on)),sv=on('seven')?safe(seven,M):'',sky=()=>moon(['moon','orbit','cal'].filter(on))+(on('sky')?stars():''),rd=()=>on('radar')?safe(radar,L):bare(3);
+  const gd=on('doing')?safe(goodDay,M,S.act):'',wh=on('wheel')?W:'',td=on('today')?safe(today,M):'',fv=on('five')?safe(five,M,safe(dayIcons,M,S.act,S.icons)):'',cv=(w,h,s)=>safe(curves,M,w,h,s,CHARTS.filter(on)),sv=on('seven')?safe(seven,M):'',sky=()=>moon(['moon','orbit','cal'].filter(on))+(on('sky')?stars():''),rd=()=>on('radar')?safe(radar,L):bare(3);
   if(L=='desk'&&S.tab>2)return head+top+(S.tab==3?`<main class="radv">${rd()}</main>`:`<main class="skyv">${only(sky())}</main>${some?`<div class="edb">${end}</div>`:''}`);
   if(L=='desk')return head+top+`<div class="sgd">${say+gd}</div>`+(some?`<main class="d3">${[fv+cv(500,84,56),sv,(wh&&`<section><h2>Next 24 hours</h2>${wh}${key()}</section>`)+td].filter(Boolean).map(x=>`<div>${x}</div>`).join('')}</main><div class="edb">${end}</div>`:`<main>${bare(0)}</main>`);
   if(L=='side')return nav+[()=>`<main class="v0">${wh}<div class="col">${head+top+say+(some?gd+td+end:bare(0))}</div></main>`,()=>`<main class="v1">${head+top}${some?`<div class="two">${[fv,cv(380,50,42)].filter(Boolean).join('')}</div>${end}`:bare(1)}</main>`,()=>`<main class="v2">${head+top+(sv||bare(2))}</main>`,()=>`<main class="radv">${head+top+rd()}</main>`,()=>`<main>${head+top}${some?`<div class="skyv">${sky()}</div>${end}`:bare(4)}</main>`][S.tab]();
@@ -314,6 +314,8 @@ function boot(){
     else if(d.bx!=null){if(b.classList.contains('sure'))bandDrop(+d.bx);else{dlg().querySelectorAll('.bx.sure').forEach(x=>x.classList.remove('sure'));b.classList.add('sure');b.setAttribute('aria-label','Tap again to remove')}}
     else if(d.do=='bandEd'){bandEd=!bandEd;paint()}
     else if(d.lims){actEd=actEd==d.lims?'':d.lims;paint()}
+    else if(d.say)toast(d.say);
+    else if(d.do=='dayIcons'){S.icons=!S.icons;save();draw()}
     else if(d.limr){const l={...S.act.lim};delete l[d.limr];S.act={...S.act,lim:l};save();draw();paint()}
     else if(d.act){SH='set';bandEd=false;actEd=d.act;dlg().innerHTML='';paint();const f=dlg().querySelector('details[data-k="act"]');f.open=true;dlg().showModal();const r=dlg().querySelector(`[data-row="${d.act}"]`);if(r&&r.scrollIntoView)r.scrollIntoView({block:'start'})}
     else if(d.do=='bandAdd')bandAdd();

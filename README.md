@@ -4,7 +4,7 @@ https://bh-automates.github.io/WeatherApp/
 A weather page for your phone or computer, rebuilt from an Excel dashboard.
 
 - **24 hours:** a tappable wheel of the next 24 hours, with today's morning, afternoon, evening and overnight under it, and icons on top for the activities that suit the day, each with its best hours
-- **5 days:** highs, lows, chance and inches of rain and snow, with 72-hour bars and curves and the air quality
+- **5 days:** highs, lows, chance and inches of rain and snow, and an icon for each activity that fits the day (behind an arrow; a dashed edge means a forecast it needs stops before then), with 72-hour bars and curves and the air quality
 - **7 days:** every part of every day
 - **Radar:** the real picture now, then a forecast picture for each of the next 6 hours
 - **Sky:** the Moon tonight, its place in its orbit and the next five weeks, then the night sky over your place, turned to the way you face

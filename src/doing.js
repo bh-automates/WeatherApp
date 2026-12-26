@@ -47,9 +47,11 @@ function fits(M,a,x,air=100){if(M.stop&&M.stop.some(s=>x.ms+36e5>s.from&&x.ms<s.
   if(a.moon!=null&&moonIn(M,x)>a.moon)return false;
   if(a.snow!=null){const g=M.gnd&&groundAt(M.gnd,x.ms,a.back);if(!g||g.now<a.snow||g.now<g.top*(1-a.melt/100))return false}
   return true}
+// what an activity needs to know that the forecasts don't reach at some hour, though they do earlier on
+const gap=(M,a,x)=>M.has.air&&x.air==null?'air quality':a.g!=null&&M.has.gust&&x.gust==null?'gusts':a.snow!=null&&M.gnd&&(M.gnd.v?M.gnd.v[Math.round((x.ms-M.gnd.t)/36e5)]==null:x.ms>M.now.ms+864e5)?'snow':'';
 // the stretches of good hours. A night belongs to the day it starts on
 const nightOfDay=x=>x.h<12?new Date(+new Date(x.d+'T12:00Z')-864e5).toISOString().slice(0,10):x.d;
-function wins(M,a,air){const R=[];M.H.slice(0,HRS).forEach((x,i)=>{if(!fits(M,a,x,air))return;const d=a.k=='stars'?nightOfDay(x):x.d,l=R[R.length-1];if(l&&l.e==i&&l.d==d)l.e=i+1;else R.push({a:i,e:i+1,d,h:x.h})});return R.filter(r=>r.e-r.a>=a.r||r.a==0&&a.r<3)}
+function wins(M,a,air,n=HRS,sure){const R=[];M.H.slice(0,n).forEach((x,i)=>{if(!fits(M,a,x,air)||sure&&gap(M,a,x))return;const d=a.k=='stars'?nightOfDay(x):x.d,l=R[R.length-1];if(l&&l.e==i&&l.d==d)l.e=i+1;else R.push({a:i,e:i+1,d,h:x.h})});return R.filter(r=>r.e-r.a>=a.r||r.a==0&&a.r<3)}
 const span2=r=>{const a=hr(r.h,1),b=hr((r.h+r.e-r.a)%24,1);return r.a==0?'to '+b:(a.slice(-1)==b.slice(-1)&&r.e-r.a<12?a.slice(0,-1):a)+'–'+b};
 // icons with their best hours. Once the sun is down, tonight's stars and tomorrow's daytime each get a row
 function goodDay(M,o){
@@ -58,10 +60,21 @@ function goodDay(M,o){
   const T=(t,L)=>L.length?`<h3>${t}</h3><div class="${L.length>7?'g5':''}">${L.map(([a,r])=>`<button class="${r.a==0?'nw':''}" data-act="${a.k}" aria-label="${a.n}, ${r.a==0?'now ':''}${span2(r)}. See its limits">${actI(a,26)}<b>${a.s}</b><small>${span2(r)}</small></button>`).join('')}</div>`:'';
   const h=dark?T('Good tonight',of(M.nd))+T('Good tomorrow',of(tm)):T('Good today',of(M.nd))||T('Good tomorrow',of(tm));
   return `<div class="gtd">${h||'<p>No activity fits the weather today or tomorrow.</p>'}</div>`}
+// under the 5 days: just the icons, two across, behind an arrow. An activity that fits as far as anyone can tell, but where a forecast stops short, gets a dashed edge
+const longSpan=r=>{const b=hr((r.h+r.e-r.a)%24);return r.a==0?'now to '+b:hr(r.h)+' to '+b};
+function dayIcons(M,o,open){
+  const A=ACT.filter(a=>!o.off.includes(a.k)).map(a=>rules(o,a.k));if(!A.length)return '';
+  const D=M.days.slice(0,5).filter(Boolean),head=`<button class="dof" data-do="dayIcons" aria-expanded="${!!open}">Good to do<i></i></button>`;if(!open)return head;
+  M.has={air:M.H.some(x=>x.air!=null),gust:M.H.some(x=>x.gust!=null)};const short=new Set(),n=150,top=q=>q.sort((x,y)=>(y.a==0)-(x.a==0)||(y.e-y.a)-(x.e-x.a))[0];
+  const W=A.map(a=>[a,wins(M,a,o.air,n,1),wins(M,a,o.air,n)]),mine=(q,d)=>q.filter(r=>r.d==d||r.a==0&&d==M.nd);
+  const C=D.map((x,i)=>{const L=W.map(([a,s,l])=>{const r=top(mine(s,x.d));if(r)return [a,r];const m=top(mine(l,x.d));if(!m)return 0;const g=[...new Set(M.H.slice(m.a,m.e).map(h=>gap(M,a,h)).filter(Boolean))].join(' and ');short.add(g);return [a,m,g]}).filter(Boolean),told=M.H.some(h=>h.d==x.d&&h.wind!=null&&h.pop!=null);
+    return `<div>${L.map(([a,r,g])=>{const t=`${a.n}, ${i?day(x.d):'today'}: ${longSpan(r)}${g?`. The ${g} forecast doesn’t reach that far yet`:''}`;return `<button data-say="${t}" aria-label="${t}" title="${t}"${g?' class="du"':''}>${actI(a,24)}</button>`}).join('')||`<em>${told?'None':'–'}</em>`}</div>`}).join('');
+  const N=[short.size?`A dashed edge means it looks good, but the ${[...short].flatMap(s=>s.split(' and ')).filter((s,i,l)=>l.indexOf(s)==i).join(' or ')} forecast stops before then.`:'',M.airErr?'Air quality didn’t answer, so it isn’t counted.':'',M.gndErr?'Skiing is left out, because the snow readings didn’t come.':''].filter(Boolean).join(' ');
+  return `${head}<div class="d5">${C}</div>${C.includes('data-say')||N?`<p class="cap">${C.includes('data-say')?'Tap an icon for its name and hours.':''} ${N}</p>`:''}`}
 // ---- the air and the snow on the ground come from other services, each on its own, so neither can hold up the forecast ----
 const near1=v=>+(+v).toFixed(1);
 // the U.S. air quality index by the hour, about four days ahead, for a square about 28 miles wide. Asked for to a tenth of a degree
-async function airFor(p){const h=(await get(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${near1(p.lat)}&longitude=${near1(p.lon)}&hourly=us_aqi&forecast_days=5&timezone=GMT`)).hourly,t=Date.parse(h.time[0]+'Z');if(!t||!h.us_aqi.some(x=>x!=null))throw new Error('no air');return {t,v:h.us_aqi.map(x=>x==null?null:Math.round(x))}}
+async function airFor(p){const h=(await get(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${near1(p.lat)}&longitude=${near1(p.lon)}&hourly=us_aqi&forecast_days=7&timezone=GMT`)).hourly,t=Date.parse(h.time[0]+'Z');if(!t||!h.us_aqi.some(x=>x!=null))throw new Error('no air');return {t,v:h.us_aqi.map(x=>x==null?null:Math.round(x))}}
 // snow on the ground: what stations and volunteers nearby measured each morning, and a computer forecast of how it changes from there
 const inchOf=v=>/^T/.test(v)?0:/^\d/.test(v)?parseFloat(v):null;
 function stationsFrom(j,p){ // the middle one of the five nearest that have measured in the last three days; a missed day keeps the reading before it
@@ -70,7 +83,7 @@ function stationsFrom(j,p){ // the middle one of the five nearest that have meas
   return {n:C.length,last,v:C[0].v.map((_,i)=>{const a=C.map(s=>s.v[i]).filter(x=>x!=null).sort((x,y)=>x-y);return a.length?(a[(a.length-1)>>1]+a[a.length>>1])/2:null})}}
 async function snowFor(p,ms){
   const la=+(+p.lat).toFixed(2),lo=+(+p.lon).toFixed(2),D=k=>new Date(ms+k*864e5).toISOString().slice(0,10),w=.2/Math.cos(la*Math.PI/180),q={bbox:[lo-w,la-.2,lo+w,la+.2].map(x=>x.toFixed(2)).join(','),sdate:D(-6),edate:D(0),elems:[{name:'snwd'}],meta:['ll']};
-  const [m,s]=await Promise.all([get(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=snow_depth&models=ecmwf_ifs025&past_days=6&forecast_days=4&timezone=GMT`).catch(()=>null),get('https://data.rcc-acis.org/MultiStnData?params='+encodeURIComponent(JSON.stringify(q)),45e3,1).catch(()=>null)]);
+  const [m,s]=await Promise.all([get(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=snow_depth&models=ecmwf_ifs025&past_days=6&forecast_days=7&timezone=GMT`).catch(()=>null),get('https://data.rcc-acis.org/MultiStnData?params='+encodeURIComponent(JSON.stringify(q)),45e3,1).catch(()=>null)]);
   const h=m&&m.hourly,v=h&&h.snow_depth.some(x=>x!=null)?h.snow_depth.map(x=>x==null?null:+(x*39.3701).toFixed(1)):null,st=s&&stationsFrom(s,p);if(!v&&!st)throw new Error('no snow');
   return {t:h?Date.parse(h.time[0]+'Z'):0,v,s:st,s0:Date.parse(D(-6)+'T13:00Z')}}
 // inches at a time, and the deepest in the days before it. Measured where there are stations, carried on by the forecast's change
