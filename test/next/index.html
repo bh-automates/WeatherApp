@@ -393,7 +393,7 @@ const WEEK=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturda
 function alertFrom(p){ // the service's text comes as "* WHAT...Heavy snow." blocks with hard line breaks
   const parts=[];for(const b of String(p.description||'').replace(/\r/g,'').split(/\n\s*\n/)){const t=b.replace(/\s*\n\s*/g,' ').trim();if(!t)continue;const m=t.match(/^\*?\s*([A-Z][A-Z \/]{2,30}?)\.\.\.\s*(.+)$/);if(m)parts.push([HEADS[m[1]]||m[1][0]+m[1].slice(1).toLowerCase(),m[2]]);else parts.push(['',t.replace(/^\*\s*/,'')])}
   const todo=String(p.instruction||'').split(/\n\s*\n/).map(x=>x.replace(/\s*\n\s*/g,' ').trim()).filter(Boolean).join('\n');if(todo)parts.push(['What to do',todo]);
-  const end=Date.parse(p.ends||'')||0;return {event:String(p.event||'Weather alert'),ends:end,off:end||Date.parse(p.expires||'')||0,office:String(p.senderName||'').replace(/^NWS\s*/,''),sev:['Extreme','Severe','Moderate','Minor'].indexOf(p.severity),parts}}
+  const end=Date.parse(p.ends||'')||0;return {event:String(p.event||'Weather alert'),ends:end,off:end||Date.parse(p.expires||'')||0,from:Date.parse(p.onset||p.effective||'')||0,office:String(p.senderName||'').replace(/^NWS\s*/,''),sev:['Extreme','Severe','Moderate','Minor'].indexOf(p.severity),parts}}
 const alertList=j=>{const L=(j.features||[]).map(f=>f.properties||{}).filter(p=>(!p.status||p.status=='Actual')&&p.messageType!='Cancel'&&!/^\s*The [^.]{3,70} (has been (replaced|cancell?ed)|is no longer in effect|has expired)/i.test(p.description||'')).map(alertFrom),r=a=>+LEVEL(a.event)[1];return L.filter((a,i)=>L.findIndex(b=>b.event==a.event&&b.ends==a.ends)==i).sort((a,b)=>r(b)-r(a)||(a.sev<0?9:a.sev)-(b.sev<0?9:b.sev)||a.ends-b.ends)};
 const endWords=(a,ms,tz,brief)=>{if(a.brief)return a.brief+(brief?'':'.');if(!a.ends)return brief?'In effect now':'No end time given.';const z=zoned(tz),q=z(a.ends),n=z(ms),t=q.m?clock(q.h+q.m/60):hr(q.h),w=WEEK[new Date(q.d+'T12:00Z').getUTCDay()];return `Until ${t}${q.d==n.d?' today':' '+(brief?w.slice(0,3):w)}${brief?'':'.'}`};
 const alertBar=(A,ms,tz)=>!A.length?'':`<button class="alert ${LEVEL(A[0].event)}" data-do="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19Z"/><path d="M12 9.5v5M12 17.2v.3"/></svg><span><b>${esc(A[0].event)}</b><small>${endWords(A[0],ms,tz,1)}${A.length>1?`, and ${A.length-1} more`:''}</small></span><em>Details</em></button>`;
@@ -439,7 +439,11 @@ const actI=(a,z=24)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 2
 // how high the sun is 10, 30 and 50 minutes into an hour, and how much moonlight there is. Worked out once for each hour
 const sunIn=(M,x)=>x.alt||(x.alt=[6e5,18e5,3e6].map(m=>sunAlt(x.ms+m,M.src))),moonIn=(M,x)=>x.lit??(x.lit=moonAlt(x.ms+18e5,M.src).alt>0?Math.round(phase(x.ms+18e5).lit*100):0);
 const lightOk=(M,a,x)=>{const s=sunIn(M,x);return a.k=='photo'?s.some(v=>v>=-4&&v<=6):a.k=='stars'?s.every(v=>v<-12):s[1]>-.83};
-function fits(M,a,x,air=100){const f=x.fx??x.t,snowing=a.k=='ski'&&(x.kind=='snow'||!x.kind&&x.t<=33);if(x.wind==null||x.pop==null||f==null||x.kind=='storms')return false;
+// official warnings that rule things out while they last, and the ones that only matter on the water
+const STORM=/(tornado|severe thunderstorm|flash flood|hurricane|tropical storm|storm surge|tsunami|blizzard|winter storm|ice storm|snow squall|lake effect snow|high wind|extreme wind|dust storm|extreme cold|wind chill|extreme heat|excessive heat|avalanche)\b.*\bwarning/i,ROUGH=/small craft|gale|rip current|surf|beach hazard|marine|hazardous seas|lakeshore|lakewind|lake wind/i;
+const stops=(L,ms)=>L.filter(a=>STORM.test(a.event)||ROUGH.test(a.event)).map(a=>({from:a.from||0,to:a.ends||Math.max(a.off||0,ms+864e5),wet:!STORM.test(a.event)}));
+function fits(M,a,x,air=100){if(M.stop&&M.stop.some(s=>x.ms+36e5>s.from&&x.ms<s.to&&(!s.wet||a.no==WATER)))return false;
+  const f=x.fx??x.t,snowing=a.k=='ski'&&(x.kind=='snow'||!x.kind&&x.t<=33);if(x.wind==null||x.pop==null||f==null||x.kind=='storms')return false;
   if(f<a.f[0]||f>a.f[1]||x.wind<a.w[0]||x.wind>a.w[1]||a.g!=null&&x.gust>a.g||x.pop>a.p&&!snowing||a.dew!=null&&x.dew>a.dew||a.sky&&(x.sky==null||x.sky<a.sky[0]||x.sky>a.sky[1])||x.air>air||!lightOk(M,a,x))return false;
   if(a.moon!=null&&moonIn(M,x)>a.moon)return false;
   if(a.snow!=null){const g=M.gnd&&groundAt(M.gnd,x.ms,a.back);if(!g||g.now<a.snow||g.now<g.top*(1-a.melt/100))return false}
@@ -575,7 +579,7 @@ let PT=null;
 function view(){
   mk=0;PT=null;
   if(!here())return `<main class="load hi"><h1>Weather</h1><p>Type your zip code to start. This device will remember it.</p>${FORM}${LOC}<div class="msg" role="status"></div></main>`;
-  const p=here(),src=S.data[id(p)];M=src?model(src,nowMs(),S.amt,airNow()):null;if(M){M.gnd=gndNow();M.airErr=!airNow()&&!!(S.air[id(p)]||{}).err}
+  const p=here(),src=S.data[id(p)];M=src?model(src,nowMs(),S.amt,airNow()):null;if(M){M.stop=stops((S.al[id(p)]||{L:[]}).L,nowMs());M.gnd=gndNow();M.airErr=!airNow()&&!!(S.air[id(p)]||{}).err}
   if(M&&S.sel!=null){const i=M.n24.findIndex(x=>x.ms==S.selMs);S.sel=i<0?null:i} // a tapped hour stays the same hour as time moves on
   const old=src&&nowMs()-src.at>3*36e5;
   const L=shape(),dt=L=='desk'&&M?`<div class="dt" role="group" aria-label="Views">${[['Forecast',tabs().find(i=>i<3)??-1],['Radar',3],['Sky',4],['My page',MY]].filter(([n,i])=>tabs().includes(i)).map(([n,i])=>`<button data-tab="${i}" class="${S.tab==i||S.tab<3&&i<3?'on':''}">${n}</button>`).join('')}</div>`:'';
@@ -638,7 +642,7 @@ function limRow(k,f,v){const two=Array.isArray(v),[t]=LIM[f],n=(i,x)=>`<input ty
 function actFold(){
   return `<p>Each one shows on the 24 hours tab when the weather suits it. Tap Limits to change what counts as good.</p>${ACT.map(a=>{const r=rules(S.act,a.k),open=actEd==a.k,own=!!S.act.lim[a.k];
    return `<div class="ar1" data-row="${a.k}">${sw_('act:'+a.k,!S.act.off.includes(a.k),`${actI(a,24)}${a.n}`)}<button class="lm" data-lims="${a.k}" aria-expanded="${open}" aria-label="Limits for ${a.n}">Limits</button></div>${open?`<div class="lims">${Object.keys(LIM).filter(f=>a[f]!=null).map(f=>limRow(a.k,f,r[f])).join('')}${a.when?`<p>${a.when}</p>`:''}${a.k=='ski'&&M?`<p>${snowSay(M.gnd,nowMs(),r.back)}</p>`:''}${a.no?`<p>${a.no}</p>`:''}<button class="wide" data-limr="${a.k}"${own?'':' hidden'}>Put back the starting limits</button></div>`:''}`}).join('')}
-  <div class="lr all"><span>Air quality up to, for all of them</span><input type="number" inputmode="numeric" value="${S.act.air}" data-lim="air" aria-label="Air quality up to, for all of them"></div><p>All but stargazing need daylight, and thunderstorms rule everything out.</p>`}
+  <div class="lr all"><span>Air quality up to, for all of them</span><input type="number" inputmode="numeric" value="${S.act.air}" data-lim="air" aria-label="Air quality up to, for all of them"></div><p>All but stargazing need daylight, and thunderstorms or an official storm warning rule everything out.</p>`}
 // a typed limit is kept within reason, and the two ends of a range can't cross. The sheet isn't drawn again, so moving from box to box is smooth
 function limChange(e){
   const [k,f,i]=e.dataset.lim.split('.'),raw=e.value.trim()===''?NaN:Math.round(+e.value);
