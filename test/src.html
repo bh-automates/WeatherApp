@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Weather: source check</title><body><pre id="o">checking</pre><script>
+const la=42.79,lo=-86.11,V='https://mapservices.weather.noaa.gov/vector/rest/services/',O=[],q=o=>encodeURIComponent(JSON.stringify(o));
+const pt='/query?geometry='+lo+','+la+'&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=false&f=json';
+const W=V+'outlooks/natl_fcst_wx_chart/MapServer/',gj='/query?where=1%3D1&outFields=*&outSR=4326&f=geojson';
+const J=(u,f)=>[u,f];
+const L=[
+J('https://api.weather.gov/products/types/COD',j=>JSON.stringify(j).slice(0,600)),
+J('https://api.weather.gov/products/types/COD/locations/SUS/latest',j=>j.issuanceTime+' '+j.productText.slice(0,500)),
+J('https://api.weather.gov/products?type=COD&limit=12',j=>j['@graph'].map(x=>x.issuanceTime+' '+x.wmoCollectiveId+' '+x.issuingOffice+' '+x.productName).join('\n')),
+J(W+'1'+gj,j=>j.features.length+' '+JSON.stringify(j.features[0]).slice(0,400)),
+J(W+'2'+gj,j=>j.features.length+' '+JSON.stringify(j.features[0]).slice(0,500)),
+J(W+'13'+gj,j=>j.features.length+' '+j.features.map(f=>JSON.stringify(f.properties)).join('|').slice(0,500)),
+J(W+'25'+gj,j=>j.features.length+' '+j.features.map(f=>JSON.stringify(f.properties)).join('|').slice(0,500)),
+J('https://api.weather.gov/stations/KBIV/observations?limit=40',j=>j.features.length+'\n'+j.features.slice(0,40).map(f=>{const p=f.properties;return [p.timestamp,p.seaLevelPressure.value,p.barometricPressure.value,p.visibility.value,JSON.stringify(p.cloudLayers),p.rawMessage].join(' ')}).join('\n')),
+J('https://api.weather.gov/gridpoints/GRR/19,38',j=>Object.entries(j.properties).filter(([k,v])=>v&&v.values).map(([k,v])=>k+':'+v.values.length).join(' ')),
+J('https://api.open-meteo.com/v1/forecast?latitude='+la+'&longitude='+lo+'&hourly=pressure_msl,cloud_cover_low,cloud_cover_mid,cloud_cover_high,cape,freezing_level_height,visibility,uv_index,wind_gusts_10m&past_hours=24&forecast_hours=96&timezone=GMT',j=>JSON.stringify(j).length+' '+j.hourly.pressure_msl.join(',')+'\nlow '+j.hourly.cloud_cover_low.slice(20,50)+'\nmid '+j.hourly.cloud_cover_mid.slice(20,50)+'\nhigh '+j.hourly.cloud_cover_high.slice(20,50)+'\nuv '+j.hourly.uv_index.slice(20,50)),
+J('https://api.open-meteo.com/v1/forecast?latitude='+Array(15).fill(0).map((_,i)=>[24+2*i]).join()+'&longitude='+Array(15).fill(0).map((_,i)=>-124+4*i).join()+'&hourly=pressure_msl,wind_speed_10m,wind_direction_10m&forecast_hours=6&timezone=GMT',j=>j.length+' '+JSON.stringify(j[3]).slice(0,300)),
+J(V+'outlooks/cpc_6_10_day_outlk/MapServer?f=json',j=>j.layers.map(l=>l.id+l.name).join('; ')+' '+(j.serviceDescription||'').slice(0,300)),
+J(V+'outlooks/cpc_6_10_day_outlk/MapServer/0'+pt,j=>JSON.stringify(j.features).slice(0,500)),
+J(V+'outlooks/cpc_6_10_day_outlk/MapServer/1'+pt,j=>JSON.stringify(j.features).slice(0,500)),
+J(V+'outlooks/cpc_8_14_day_outlk/MapServer/0'+pt,j=>JSON.stringify(j.features).slice(0,500)),
+J(V+'outlooks/SPC_wx_outlks/MapServer/1'+pt,j=>JSON.stringify(j).slice(0,400)),
+J('https://data.rcc-acis.org/StnData?params='+q({sid:'GRRthr 9',sdate:'2026-12-20',edate:'2026-12-26',elems:[{name:'maxt',interval:'dly'},{name:'mint',interval:'dly'},{name:'maxt',interval:'dly',normal:'1'},{name:'mint',interval:'dly',normal:'1'}],meta:['name','valid_daterange']}),j=>JSON.stringify(j).slice(0,900)),
+J('https://data.rcc-acis.org/StnData?params='+q({sid:'GRRthr 9',sdate:'por',edate:'por',elems:[{name:'maxt',interval:'dly',smry:[{reduce:'max',add:'date'}],smry_only:1,groupby:['year','12-26','12-26']},{name:'mint',interval:'dly',smry:[{reduce:'min',add:'date'}],smry_only:1,groupby:['year','12-26','12-26']}],meta:['name']}),j=>JSON.stringify(j).slice(0,500)),
+J('https://nowcoast.noaa.gov/geoserver/ows?service=WMS&version=1.3.0&request=GetCapabilities',t=>[...String(t).matchAll(/<Name>([^<]*)<\/Name>/g)].map(m=>m[1]).join(' ').slice(0,3000)),
+J('https://mapservices.weather.noaa.gov/vector/rest/services?f=json',j=>JSON.stringify(j).slice(0,900)),
+J(V+'outlooks?f=json',j=>j.services.map(s=>s.name).join(' ')),
+J('https://mapservices.weather.noaa.gov/vector/rest/services/obs?f=json',j=>JSON.stringify(j.services)),
+J('https://tgftp.nws.noaa.gov/data/raw/as/asus02.kwbc.cod.sus.txt',t=>String(t).slice(0,200)),
+];
+Promise.all(L.map(async([u,f],i)=>{const t=Date.now();let s;try{const r=await fetch(u),x=await r.text();let j=x;try{j=JSON.parse(x)}catch{}let y;try{y=f(j)}catch(e){y='PARSE '+e+' '+x.slice(0,200)}s=r.status+' '+(Date.now()-t)+'ms '+x.length+'b\n'+y}catch(e){s='BLOCKED '+e}O[i]='#'+i+' '+u.slice(0,110)+'\n'+s;document.getElementById('o').textContent=O.filter(Boolean).join('\n\n')})).then(()=>document.title='READY');
+</script></body></html>
