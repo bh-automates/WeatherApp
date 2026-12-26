@@ -1,4 +1,0 @@
-<!doctype html><meta charset="utf-8"><title>Full screen check</title><button>Try full screen</button><pre></pre>
-<script>const o=document.querySelector('pre'),w=t=>o.textContent+=t+'\n';w('allowed here: '+document.fullscreenEnabled+', window '+innerWidth+' by '+innerHeight);
-document.querySelector('button').onclick=()=>document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>setTimeout(()=>w('went full screen: '+!!document.fullscreenElement+', window '+innerWidth+' by '+innerHeight),600),e=>w('refused: '+e.name+' '+e.message));
-document.onfullscreenchange=()=>w('changed: '+!!document.fullscreenElement)</script>

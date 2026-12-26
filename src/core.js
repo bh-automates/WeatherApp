@@ -36,6 +36,8 @@ function sun(date,lat,lon,off){ // sunrise and sunset in local decimal hours
   const noon=(720-4*lon-eq)/60+off;return [noon-ha/15,noon+ha/15];
 }
 const clock=x=>{if(!isFinite(x))return '–';let h=Math.floor(x),m=Math.round((x-h)*60);if(m==60){h++;m=0}return ((h%12)||12)+':'+String(m).padStart(2,'0')+(h<12?' AM':' PM')};
+// humidity in percent from the dew point and the temperature
+const humAt=(dew,t)=>{const e=f=>{const c=(f-32)/1.8;return Math.exp(17.625*c/(243.04+c))};return Math.min(100,100*e(dew)/e(t))};
 // ---- feels like. The temperature shown is always weather.gov's own; only 'feels like' is worked out here ----
 // wind chill, as in the chart: the National Weather Service gives it up to 50 degrees and for wind over 3 mph
 const chill=(t,v)=>v>3&&t<=50?Math.min(t,35.74+.6215*t-35.75*v**.16+.4275*t*v**.16):t;
@@ -48,7 +50,7 @@ function heatIndex(t,rh){const e=(t+.5*(t+61+(t-68)*1.2+rh*.094))/2;if(e<80)retu
 const feelsRaw=(x,up)=>{const t=x.t,v=x.wx??x.wind,k=Math.max(0,Math.min(1,(80-t)/30)),d=v==null?0:50-chill(50,v),end=x.wind>7?3:0;
     const wind=t<=50?t-chill(t,v):end+(d-end)*k,sun=up&&t>32&&x.sky!=null?5*(1-x.sky/100)*Math.min(1,(t-32)/18):0,damp=x.hum==null||t<=50?0:t<80?(heatIndex(80,x.hum)-80)*(1-k):heatIndex(t,x.hum)-t;return t-wind+sun+damp};
 const feelsLike=(x,up)=>x.t==null?null:Math.round(feelsRaw(x,up));
-function model(src,ms,amt={rain:1,snow:1},air){ // src: {hours,tz,lat,lon}; ms: the present moment; amt: which amounts to show; air: the air quality numbers, if they came
+function model(src,ms,amt={rain:1,snow:1},air,obs){ // src: {hours,tz,lat,lon}; ms: the present moment; amt: which amounts to show; air: the air quality numbers, if they came; obs: a temperature measured near by, if there is a fresh one
   const z=zoned(src.tz),q=z(ms),nd=q.d,nh=q.h+q.m/60,noon=Date.parse(nd+'T12:00Z'),lz=z(noon),off=lz.h+lz.m/60-12+(lz.d>nd?24:lz.d<nd?-24:0),s=sun(nd,src.lat,src.lon,off);
   const all=src.hours.map(x=>({...x,gov:x.feels,feels:feelsLike(x,x.h+.5>=s[0]&&x.h+.5<s[1]),fx:feelsRaw(x,x.h+.5>=s[0]&&x.h+.5<s[1]),air:air?air.v[Math.round((x.ms-air.t)/36e5)]??null:null}));
   let i0=all.findIndex(x=>x.ms+36e5>ms);if(i0<0)return null;
@@ -64,8 +66,10 @@ function model(src,ms,amt={rain:1,snow:1},air){ // src: {hours,tz,lat,lon}; ms: 
   const up=nh>=s[0]&&nh<s[1],kind=pk.kind||(pk.t<=33?'snow':'rain'),at=pk===now?'this hour':'around '+hr(pk.h),K=kind[0].toUpperCase()+kind.slice(1);
   const say=pk.pop==null?'weather.gov gives no rain or snow chance right now.':pk.pop>=60?`${K} ${/s$/.test(kind)?'are':'is'} likely, ${pk.pop}% ${at}.`:pk.pop>=15?`${/^(8|11|18)/.test(pk.pop)?'An':'A'} ${pk.pop}% chance of ${kind} ${at}.`:`Dry for the next 24 hours.`;
   const hiH=n24.reduce((a,b)=>b.t>a.t?b:a),loH=n24.reduce((a,b)=>b.t<a.t?b:a);
-  const fl=now.feels!=null&&Math.abs(now.feels-now.t)>=3?`, feels like ${dgs(now.fx,DC())}`:'';
-  return {src,amt,H,n24,now,nd,nh,sun:s,days,curP,up,hiH,loH,line:`${band(now.t)[1]} now${fl}. ${say}`};
+  // right now: the measured temperature takes the forecast's place, and 'feels like' follows it. One that is 25 degrees off the forecast is more likely a broken thermometer
+  if(obs&&Math.abs(obs.t-now.t)>25)obs=null;const cur=obs?{...now,t:obs.t,hum:now.dew==null?now.hum:humAt(now.dew,obs.t)}:now;if(obs){const u=now.h+.5>=s[0]&&now.h+.5<s[1];cur.feels=feelsLike(cur,u);cur.fx=feelsRaw(cur,u)}
+  const fl=cur.feels!=null&&Math.abs(cur.feels-cur.t)>=3?`, feels like ${dgs(cur.fx,DC())}`:'';
+  return {src,amt,H,n24,now,cur,obs:obs||null,nd,nh,sun:s,days,curP,up,hiH,loH,line:`${band(cur.t)[1]} now${fl}. ${say}`};
 }
 // inches of rain or snow over some hours: a sum of what is given; null when weather.gov gives none of them, and 'part' when it stops partway
 const sumIn=(a,k)=>{const g=a.filter(x=>x[k]!=null);return g.length?{v:g.reduce((s,x)=>s+x[k],0),part:g.length<a.length}:null};
@@ -97,12 +101,12 @@ function wheel(M,sel){
      (x.pop>=10||x.pop==null?t(142.5,val(x.pop,'%'),'rt'+rainLvl(x.pop),11.5,`var(--${rk})`):'')+
      t(117,dgs(x.t),'tt',14,b[2],'font-weight:700;fill:'+inkOn(b[2]))+arrow(U.toFixed(1),V.toFixed(1),x.dir,x.wind,.72)+t(85.8,val(x.wind),'wt',10,['var(--soft)','var(--windbg)','color-mix(in srgb,var(--wind) 32%,var(--bg))','color-mix(in srgb,var(--wind) 55%,var(--bg))'][wk[2]])+
      `<path class="hit" d="${seg(80,198,a,a+15)}"/></g>`}
-  const c=sel!=null?M.n24[sel]:M.now,b=band(c.t);
+  const c=sel!=null?M.n24[sel]:M.cur,b=band(c.t);
   const [ux,uy]=P(OUT,Math.max(na,-179.7)); // at midnight itself a full circle would start where it ends, and not draw
   o+=`<path class="until" d="M${ux.toFixed(1)} ${uy.toFixed(1)}A${OUT} ${OUT} 0 ${na<0?1:0} 1 200 ${200+OUT}v-6"/>`;
   o+=`<circle class="handb" cx="${x1}" cy="${y1}" r="4.5"/>`;
   const C=(y,s,t,k='',w=400)=>`<text x="200" y="${y}" font-size="${s}" font-weight="${w}" class="${k}">${t}</text>`,on=sel!=null;
-  o+=C(149,14,on?`${day(c.d)}, ${hr(c.h)}`:`${day(M.nd)}, ${clock(M.nh)}`,'mid')+`<text x="${CELS?200:204}" y="201" font-size="58" font-weight="700" style="fill:${tint(b)}">${dgs(c.t)}${CELS?'<tspan font-size="26">C</tspan>':''}</text>`+C(222,18,b[1],'',700)+C(241,14,on?(c.feels!=null?`Feels like ${dgs(c.fx)}`:c.sky==null?'':`${SKY[skyLvl(c.sky)]} sky`):`High ${dgs(M.hiH.t)}, low ${dgs(M.loH.t)}`,'mid')+C(258,14,c.wind==null?'Wind –':`${c.dir||''} ${c.wind} mph`,'wtx',700);
+  o+=C(149,14,on?`${day(c.d)}, ${hr(c.h)}`:`${day(M.nd)}, ${clock(M.nh)}`,'mid')+`<text x="${CELS?200:204}" y="201" font-size="58" font-weight="700" style="fill:${tint(b)}">${dgs(c.t)}${CELS?'<tspan font-size="26">C</tspan>':''}</text>`+C(222,18,b[1],'',700)+C(241,14,on?(c.feels!=null?`Feels like ${dgs(c.fx)}`:c.sky==null?'':`${SKY[skyLvl(c.sky)]} sky`):`High ${dgs(Math.max(M.hiH.t,M.cur.t))}, low ${dgs(Math.min(M.loH.t,M.cur.t))}`,'mid')+C(258,14,c.wind==null?'Wind –':`${c.dir||''} ${c.wind} mph`,'wtx',700);
   const nd=nextDate(M.nd);
   return `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" aria-label="Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
    <text class="cor" x="-3" y="10">Sunrise</text><text class="cob" x="-3" y="27">${clock(M.sun[0])}</text><text class="cor e" x="403" y="10">Sunset</text><text class="cob e" x="403" y="27">${clock(M.sun[1])}</text>

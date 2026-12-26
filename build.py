@@ -5,8 +5,8 @@ def font(p):
     return base64.b64encode(open('/tmp/f.woff2','rb').read()).decode()
 F='/usr/share/fonts/truetype/crosextra/Carlito-'
 face=''.join(f"@font-face{{font-family:Carlito;font-weight:{w};font-display:swap;src:url(data:font/woff2;base64,{font(F+n+'.ttf')})}}" for w,n in((400,'Regular'),(700,'Bold')))
-css=face+open('src/app.css').read()+open('src/extra.css').read()+open('src/doing.css').read(); assert '<' not in css and '&' not in css
-js='\n'.join(open(f'src/{x}.js').read() for x in('data','core','stars','sky','extra','doing','app')); assert '</script' not in js
+css=face+open('src/app.css').read()+open('src/extra.css').read()+open('src/doing.css').read()+open('src/tour.css').read(); assert '<' not in css and '&' not in css
+js='\n'.join(open(f'src/{x}.js').read() for x in('data','core','stars','sky','extra','doing','now','tour','app')); assert '</script' not in js
 def page(snap,head):
     return f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Weather</title>
@@ -24,4 +24,6 @@ pre='<meta name="claude:search" content="Working preview of a weather app: a tap
 open('dist/preview/index.html','w').write(page('window.SNAP='+json.dumps(snap,separators=(',',':'))+';\n',pre))
 json.dump({"name":"Weather","short_name":"Weather","description":"A 24-hour weather wheel, 5 days and 7 days by time of day","start_url":"./","scope":"./","display":"fullscreen","background_color":"#ffffff","theme_color":"#ffffff","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]},open('dist/site/manifest.webmanifest','w'))
 import shutil;shutil.copy('src/sw.js','dist/site/sw.js')
+if os.path.exists('src/zips'):shutil.copytree('src/zips','dist/site/zips',dirs_exist_ok=True)
+if os.path.exists('src/tour-radar.webp'):shutil.copy('src/tour-radar.webp','dist/site/')
 print({f:os.path.getsize(f'dist/{f}/index.html') for f in('site','preview')})
