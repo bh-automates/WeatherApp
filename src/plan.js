@@ -15,7 +15,7 @@ function ahead(M,o){
   const R=outRuns(M,o),A=dayActs(M,o),D=M.days.map(x=>x&&x.d),of=d=>A[D.indexOf(d)]||[],tm=nextDate(M.nd),ico=(d,L=of(d))=>L.length?`<i>${L.map(x=>actB(M,d,x,22)).join('')}</i>`:'';
   const row=(t,d)=>{const r=runOn(R,d),L=of(d),y=r?'':whyNot(M,o,d);if(!r&&!L.length&&!y)return '';const b=!r&&L.slice().sort((x,z)=>(z[1].e-z[1].a)-(x[1].e-x[1].a))[0];
     return `<div class="la${r||b?'':' no'}"><b>${t}</b><span><strong>${r?`${r.a==0?'Now':'Best'} ${span2(r)}, ${degs(M,r)}`:b?`${b[0].n} ${spanN(b[1])}`:y}</strong>${b&&y?`<small>${y}</small>`:''}${ico(d)}</span></div>`};
-  const dark=!M.up&&M.nh>12,st=dark&&of(M.nd).filter(([a,r])=>a.k=='stars'),rows=[dark?(st.length?`<div class="la"><b>Tonight</b><span><strong>Stars ${spanN(st[0][1])}</strong>${ico(M.nd,st)}</span></div>`:''):row('Today',M.nd),row('Tomorrow',tm)];
+  const dark=!M.up&&M.nh>12,st=dark&&of(M.nd).filter(([a])=>a.lit=='night'),rows=[dark?(st.length?`<div class="la"><b>Tonight</b><span><strong>${st[0][0].k=='stars'?'Stars':st[0][0].n} ${spanN(st[0][1])}</strong>${ico(M.nd,st)}</span></div>`:''):row('Today',M.nd),row('Tomorrow',tm)];
   // the weekend: which day to pick, and whether an earlier one is better than both
   const w=wkd(M.nd),sat=D.find(d=>d&&wkd(d)==6),sun=D.find(d=>d&&wkd(d)==0);
   if(w==0){if(sat&&reaches(M,sat))rows.push(row('Saturday',sat))}
@@ -48,6 +48,7 @@ function cleanJob(o){o=o&&typeof o=='object'?o:{};const lim={};for(const f in JL
 const jobI=(j,z=26)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${j.i}</svg>`;
 // one spell of rain or snow: hours with some, and breaks of up to 6 hours between them
 function spells(H,k,least){const R=[];H.forEach((x,i)=>{if(!(x[k]>=least))return;const l=R[R.length-1];if(l&&i-l.e<=6){l.e=i+1;l.v+=x[k]}else R.push({a:i,e:i+1,v:x[k]})});return R.map(r=>({...r,more:r.e<H.length?H[r.e][k]==null:true}))}
+const mild=M=>avg(M.days.filter(Boolean).map(x=>x.hi))>=55,growing=M=>mild(M)&&min(M.days.filter(Boolean).map(x=>x.lo))>32;
 function jobsFor(M,o){ // each job: when, why, and the stretch of time it is about
   const H=M.src.hours,i0=H.length-M.H.length,J=[],H1=36e5,tm=nextDate(M.nd),W=d=>dayWord(M,d),at=x=>`${hr(x.h)} ${W(x.d)}`,add=(k,t,by,y,from,to,due,rest)=>{if(!o.off.includes(k))J.push({k,t,by,y,from,to,due,rest})};
   const lowOver=(a,b)=>min(H.slice(a,b).map(x=>x.t)),L=f=>jobLim(o,f),inches=(s,say)=>{const n=say==inch&&s.v>=3?String(Math.round(s.v)):say(s.v);return `About ${n}${s.more?' or more':''} ${n=='1'&&!s.more?'inch':'inches'}`},end=i=>i<H.length?H[i].ms:H[H.length-1].ms+H1,hh=i=>H[Math.min(i,H.length-1)];
@@ -60,7 +61,7 @@ function jobsFor(M,o){ // each job: when, why, and the stretch of time it is abo
   const c=H.findIndex((x,i)=>i>=i0&&i<i0+120&&x.t<=L('cold'));
   if(c>=0){const x=H[c],q=nightOfDay(x),lo=lowOver(c,c+30),nite=x.h>=17||x.h<10;let e=c;while(e<H.length&&(H[e].t<=L('cold')+5))e++;add('tap','Let a faucet drip',c==i0?'Now':nite?(q==M.nd?'Tonight':q<M.nd?'This morning':nm(q)+' night'):Cap(W(x.d)),`Down to ${dgs(lo)}. Pipes on outside walls can freeze.`,x.ms,end(e),x.ms,48)}
   // the growing season: mild days and no frost
-  const dd=M.days.filter(Boolean),warm=avg(dd.map(x=>x.hi))>=55,grow=warm&&min(dd.map(x=>x.lo))>32,RN=spells(H,'rain',.008),r1=RN.find(r=>r.e>i0&&r.v>=.1&&r.a<i0+96),r2=RN.find(r=>r.e>i0&&r.v>=L('rain')&&r.a<i0+84);
+  const dd=M.days.filter(Boolean),warm=mild(M),grow=growing(M),RN=spells(H,'rain',.008),r1=RN.find(r=>r.e>i0&&r.v>=.1&&r.a<i0+96),r2=RN.find(r=>r.e>i0&&r.v>=L('rain')&&r.a<i0+84);
   if(grow&&r1&&r1.a>i0){const ok=(x,i)=>i>=i0&&i<r1.a&&x.h>=10&&x.h<20&&x.pop<=25&&x.t>=45&&x.t<=95&&x.wind<=25&&!H.slice(Math.max(0,i-8),i).some(y=>y.rain>=.008||y.pop>50),R=[];H.forEach((x,i)=>{if(!ok(x,i))return;const l=R[R.length-1];if(l&&l.e==i&&l.d==x.d)l.e++;else R.push({a:i,e:i+1,d:x.d,h:x.h})});const b=longest(R.filter(r=>r.e-r.a>=3&&wkd(r.d)%6==0))||longest(R.filter(r=>r.e-r.a>=2)); // a weekend day first, since that is when most people are free
     if(b)add('mow','Mow the lawn',`${Cap(W(b.d))} ${spanN({...b,a:b.a-i0,e:b.e-i0})}`,`${b.a==i0?'The grass is dry now':'The dew is gone by then'}, and rain ${onDay(M,H[r1.a].d)} leaves it wet.`,H[i0].ms,H[r1.a].ms,H[b.a].ms,96)}
   if(grow&&r2){const u=H[Math.min(r2.e+47,H.length-1)];add('water','Skip the sprinklers','Until '+W(u.d),`${inches(r2,winch)} of rain ${r2.a<=i0?'now':onDay(M,H[r2.a].d)}.`,H[r2.a].ms,end(r2.e+48),H[i0].ms,0)}
@@ -69,6 +70,8 @@ function jobsFor(M,o){ // each job: when, why, and the stretch of time it is abo
   if(g>=0){let e=g;H.slice(g,g+24).forEach((x,i)=>{if(x.gust>=L('gust'))e=g+i+1});add('wind',warm?'Bring in cushions and umbrellas':'Tie down loose things outside',g==i0?'Now':'Before '+at(H[g]),`Gusts up to ${max(H.slice(g,e).map(x=>x.gust))} mph.`,H[g].ms,end(e),H[g].ms,12)}
   // paint needs two dry days before it, one after, and mild air all along
   if(grow){const p=dd.find(x=>{const a=H.findIndex(y=>y.d==x.d&&y.h==9);if(a<48||a<i0)return false;const all=H.slice(a-48,a+34),day=H.slice(a,a+9);return all.length==82&&all.every(y=>y.pop!=null&&y.pop<=25&&!(y.rain>=.008))&&day.every(y=>y.t>=50&&y.t<=90&&y.wind<=15)&&H.slice(a,a+34).every(y=>y.t>=40)});if(p){const a=H.findIndex(y=>y.d==p.d&&y.h==9);add('paint','Paint or stain outside',Cap(W(p.d)),'Two dry days before it, one after, and mild air.',H[a].ms,H[a].ms+24*H1,H[a].ms,13*24)}}
+  // and the ones this person added, which all run on the rules in own.js
+  for(const j of JOBS)if(j.own&&!o.off.includes(j.k)){const r=ownJob(M,j);if(r)J.push({k:j.k,t:j.n,...r})}
   return J.sort((a,b)=>a.due-b.due)}
 // ticked off: gone until this spell of weather is over. 'done' holds when each one may come back
 const jobsLeft=(M,o,done={})=>jobsFor(M,o).filter(j=>!(done[j.k]>j.from));

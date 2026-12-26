@@ -119,6 +119,19 @@ section.gds{padding-top:14px}.side .my section.gds{padding-top:8px}
 .phone .gA thead th{font-size:13.5px}.phone .gA thead small{font-size:11.5px}@media(max-width:385px){.phone .gA thead th{font-size:12.5px;letter-spacing:-.2px}.phone .gA thead small{font-size:11px}}
 /* air quality: the index's bands, faint, with the line on top */
 .ab0{opacity:.42}.dark .ab0{opacity:.3}.ka.li{stroke:var(--ink);stroke-linejoin:round}.cv .bn{text-anchor:start;font-size:11.5px;fill:var(--ink)}
+
+/* adding your own */
+.ob{display:flex;gap:8px;margin:10px 0 4px}.ob button{flex:1;min-height:44px;border-radius:8px;background:var(--soft);font-weight:700}.ob .dn{background:var(--ink);color:var(--bg)}.fold h4,.own h4{margin:18px 0 3px;font-size:14.5px;font-weight:700;color:var(--mid)}
+.sheet h2.bt{justify-content:flex-start;gap:2px}.bt span{flex:1}.bt .bk{margin:0 0 0 -12px}
+.mk1{display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 12px;align-items:center;width:100%;min-height:62px;margin:10px 0 14px;padding:8px 14px;border-radius:12px;background:var(--windbg);text-align:left}.mk1 i{font-style:normal;font-size:30px;line-height:1;text-align:center;color:var(--wind)}.mk1 b,.rw b,.pk1 b{display:block;font-size:16.5px;line-height:1.2}.mk1 small,.rw small,.pk1 small{display:block;margin-top:2px;font-size:14px;line-height:1.25;color:var(--mid)}
+.rw{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line)}.rb{flex:1;display:flex;align-items:center;gap:12px;min-height:58px;padding:7px 0;text-align:left}.rb span{flex:1}.rb .aci,.pk1 .aci,.icb .aci{color:var(--wind)}.rb em svg{display:block;width:18px;height:18px;transform:scaleX(-1);color:var(--mid)}
+.plus{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-right:-5px;font-size:23px;line-height:1;position:relative}.plus:before{content:'';position:absolute;inset:5px;border-radius:17px;border:1.7px solid var(--line)}.plus.on{font-size:17px;color:var(--bg);z-index:0}.plus.on:before{background:var(--wind);border-color:var(--wind);z-index:-1}
+.two1{display:grid;grid-template-columns:minmax(0,1fr) 86px;gap:10px;margin:10px 0 0}.two1 small{display:block;margin-bottom:3px;font-size:14px;color:var(--mid)}.nmi,.icb,.own select,.own textarea{width:100%;height:46px;font:inherit;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 12px}.nmi{font-size:17px}.icb{display:flex;align-items:center;justify-content:center;gap:4px;padding:0}.icb svg:last-child{width:15px;height:15px;transform:scaleX(-1);color:var(--mid)}.own textarea{height:auto;padding:10px 12px;font-size:16px;word-break:break-all;margin-top:10px}
+.fr{margin-top:8px}.fr>.lmr,.fr .fold .lmr{border-top:1px solid var(--line);min-height:50px}.fr .fold{padding:9px 0 4px}.fr .fold[open] summary{margin-bottom:8px}.fr select{flex:none;width:auto;max-width:215px;height:40px;padding:0 6px;font-size:16px}.fr .cap{margin:0 0 8px}.lmr input::placeholder{color:var(--mid);opacity:.75;font-size:14px}.fr .fold .tg{border-top:1px solid var(--line)}.own .cap{margin-left:0;margin-right:0}.own .sg+.cap{margin-top:0}
+.pv{margin:14px 0 0;padding:11px 13px;border-radius:10px;background:var(--windbg);font-size:15.5px;line-height:1.3}.pv b{color:var(--wind)}.err:empty{display:none}.own .err{margin:10px 0 0;font-weight:700;color:var(--t8)}.own .wide.sure{background:#b3141b;color:#fff}.wide:disabled{opacity:.4}
+.gd{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.gd button{height:50px;border-radius:10px;display:grid;place-items:center;background:var(--soft)}.gd .on{background:var(--windbg);outline:2.5px solid var(--wind);color:var(--wind)}
+.pk1{gap:12px;min-height:60px;padding:7px 0;border-top:1px solid var(--line)}.pk1 span{flex:1}.pk1[aria-checked=false] .aci{color:var(--mid)}
+.ft{position:sticky;bottom:0;z-index:1;margin:10px -16px 0;padding:10px 16px max(16px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}.ft .pv{margin:0}.own:has(.ft){padding-bottom:0;scroll-padding-bottom:140px}@media(max-height:480px){.ft{position:static}}
 .wel{padding:12px 0 20px;text-align:center}.who{margin:4px 16px 10px;font-size:14px;color:var(--mid)}.who b{color:var(--ink)}
 .tour{--sh:clamp(190px,calc(var(--H,844px) - 412px),440px)}.tr{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y}.tr::-webkit-scrollbar{display:none}
 .ts{flex:none;width:100%;margin:0;padding:9px 16px 0;box-sizing:border-box;scroll-snap-align:center;scroll-snap-stop:always;text-align:center}
@@ -464,6 +477,7 @@ function airCurve(M,W=360,Hh=84){const H=M.H.slice(0,HRS),p=peakOf(H);if(p<0)ret
 function airAlert(M){const H=M.H.slice(0,HRS),i=H.findIndex(x=>x.air>100);if(i<0)return null;let e=i;while(e<H.length&&H[e].air>100)e++;const p=H.slice(i,e).reduce((a,x)=>x.air>a.air?x:a),b=airB(p.air),at=`${hr(p.h)}${p.d==M.nd?' today':' '+day(p.d).slice(0,3)}`,z=e<H.length?`${hr(H[e].h)} ${day(H[e].d)}`:'',sm=i?`May reach ${p.air} around ${at}`:`${H[0].air} now${p.air>H[0].air?`, up to ${p.air} around ${at}`:''}`;
   return {event:i?'Unhealthy air ahead':'Unhealthy air now',ends:0,off:0,sev:3,air:1,brief:sm,parts:[['When',`${i?`From ${hr(H[i].h)} ${day(H[i].d)}`:'Now'}${z?` until about ${z}`:`, through the next ${HRS} hours`}. Highest around ${at}, at ${p.air} (${b[1].toLowerCase()}).`],['What it means',p.air<=150?'People with asthma, lung or heart trouble, children, and older adults may feel it. Most others won’t.':p.air<=200?'Anyone may feel it, and people with asthma, lung or heart trouble, children, and older adults more so.':'Everyone is likely to feel it.'],['What to do',p.air<=150?'If you’re in one of those groups, take it easier outside and take more breaks.':p.air<=200?'Keep hard or long efforts outside short. If you’re in one of those groups, stay in where you can.':'Stay inside with the windows closed where you can.']]}}
 // ---- good to do: every limit must hold ----
+// lit: 'gold' is near sunrise and sunset, 'night' is full dark, 'any' is any hour, and nothing is daylight.
 // f: feels like, w: wind, g: gusts, p: chance of rain or snow, dew: dew point, sky: cloud, moon: how much of it is lit while it is up,
 // snow: inches on the ground, melt: how much of the deepest snow of the last 'back' days may be gone, r: good hours in a row. Degrees are Fahrenheit
 const fig=(c,d)=>`<circle cx="${c[0]}" cy="${c[1]}" r="1.7"/><path d="${d}"/>`;
@@ -473,14 +487,14 @@ const ACT=[
  {k:'run',n:'Running',s:'Run',f:[30,68],w:[0,15],p:30,dew:62,r:2,no:TRAIL,i:fig([15.6,4],'M13.300 7.700 10.400 13l4.100 2.500-1.300 5.700M10.400 13l-2 3.700H4M13.300 7.700l-4.500.2-2.500 3.400M13.300 7.700l2.700 3.700 3.800-.3')},
  {k:'hike',n:'Hiking',s:'Hike',f:[35,80],w:[0,20],g:30,p:25,r:3,no:TRAIL,i:fig([12.300,3.8],'M12.300 7.500 11.700 13.200l3 3.200.7 4.800M11.700 13.200l-1.700 4-2.300 4M12.300 8.300l2.900 2.900 3.300.4M18.700 8.500v12.700M9.900 7.300 7 7.900v5.200l2.800-.3')},
  {k:'bike',n:'Biking',s:'Bike',f:[45,85],w:[0,15],g:25,p:20,r:2,no:TRAIL,i:'<circle cx="5.800" cy="16" r="3.700"/><circle cx="18.200" cy="16" r="3.700"/><path d="M5.800 16 9 9.300h6.200l3 6.700M9 9.300l3.300 6.700 2.900-6.700M5.800 16h6.500M7.400 9.300h3M15.200 9.300l-.8-2.800h2.800"/>'},
- {k:'photo',n:'Photography',s:'Photos',f:[0,100],w:[0,20],p:30,sky:[20,70],r:1,when:'Only near sunrise and sunset, when the light is warm and low.',i:'<path d="M3.500 8h4L9 5.500h6L16.500 8h4v11.200h-17Z"/><circle cx="12" cy="13.300" r="3.400"/>'},
- {k:'stars',n:'Stargazing',s:'Stars',f:[10,85],w:[0,12],p:10,sky:[0,25],moon:50,r:2,when:'Only in full dark. The moon counts only while it is up.',no:'The forecast can’t see street lights, haze or thin high cloud.',i:'<path d="M10.500 4.200 12.500 9l5.100.4-3.900 3.400 1.200 5-4.400-2.700-4.400 2.700 1.200-5L3.400 9.400 8.500 9ZM19 3v3.600M17.200 4.800h3.600M19.300 16.200v2.800M17.900 17.600h2.800"/>'},
+ {k:'photo',n:'Photography',s:'Photos',f:[0,100],w:[0,20],p:30,sky:[20,70],r:1,lit:'gold',when:'Only near sunrise and sunset, when the light is warm and low.',i:'<path d="M3.500 8h4L9 5.500h6L16.500 8h4v11.200h-17Z"/><circle cx="12" cy="13.300" r="3.400"/>'},
+ {k:'stars',n:'Stargazing',s:'Stars',f:[10,85],w:[0,12],p:10,sky:[0,25],moon:50,r:2,lit:'night',when:'Only in full dark. The moon counts only while it is up.',no:'The forecast can’t see street lights, haze or thin high cloud.',i:'<path d="M10.500 4.200 12.500 9l5.100.4-3.900 3.400 1.200 5-4.400-2.700-4.400 2.700 1.200-5L3.400 9.400 8.500 9ZM19 3v3.600M17.200 4.800h3.600M19.300 16.200v2.800M17.900 17.600h2.800"/>'},
  {k:'swim',n:'Swimming',s:'Swim',f:[80,105],w:[0,10],p:20,r:2,no:WATER,i:'<circle cx="17.200" cy="8.200" r="1.900"/><path d="M3.300 14.700 10.300 11 7.800 7.300l4.700-1.700 4 6.300M2.800 17.300c1.500 0 1.500 1.200 3.100 1.200s1.500-1.200 3-1.200 1.600 1.200 3.100 1.200 1.600-1.200 3.100-1.200 1.500 1.200 3 1.200 1.600-1.200 3.100-1.200"/>'},
  {k:'sail',n:'Sailing',s:'Sail',f:[55,92],w:[8,16],g:24,p:30,r:2,no:WATER,i:'<path d="M12 3v13M12 3.500c4 3 6.200 7 6.600 11.700H12M9.800 6.500c-2.300 2.500-3.600 5.500-4 8.700h4M3.800 18.200h16.400l-2 2.900H5.800Z"/>'},
  {k:'surf',n:'Windsurfing',s:'Windsurf',f:[60,95],w:[14,25],g:33,p:40,r:2,no:WATER,i:'<path d="M3 20.500c5 .9 12 .9 18-.4M10 20.300 14.300 3c3.700 3.700 5.200 8 4.600 12.600l-7.500-1.900"/><circle cx="6.900" cy="8.300" r="1.600"/><path d="M7 11l.4 4.700 1.400 4.300M7 11.700l4.900.4"/>'},
  {k:'ski',n:'Skiing',s:'Ski',f:[0,40],w:[0,20],g:35,p:20,snow:4,melt:50,back:5,r:2,no:'It can’t see ice, groomed trails, man-made snow or which lifts are open, and a mountain can hold more snow than the town below it.',i:'<circle cx="14.800" cy="4.300" r="1.700"/><path d="M12.900 8.200 9.600 12l4.300 2-1.900 4.300M12.900 8.200l2.800 3.100 3.300.2M12.900 8.200 8.300 8.500M19 11.500 16.700 17M8.300 8.500 5.200 13.700M3 15.800l15.200 5.200c1.100.3 2-.1 2.500-1"/>'}];
 // the limits someone can change: name, unit, least and most allowed. Two numbers are a range, 'up' is a most and 'low' a least
-const LIM={f:['Feels like','°',-40,120],w:['Wind','mph',0,60],g:['Gusts up to','mph',5,90],p:['Chance of rain or snow up to','%',0,100],dew:['Dew point up to','°',20,80],sky:['Cloud','%',0,100],moon:['Moon lit up to','%',0,100],snow:['Snow on the ground, at least','in',0,60],melt:['Snow lost to melting, up to','%',0,100],back:['Look back over','days',1,6],r:['Good hours in a row, at least','',1,12]};
+const LIM={f:['Feels like','°',-40,120],w:['Wind','mph',0,60],g:['Gusts up to','mph',5,90],p:['Chance of rain or snow up to','%',0,100],dew:['Dew point up to','°',20,80],sky:['Cloud','%',0,100],moon:['Moon lit up to','%',0,100],snow:['Snow on the ground, at least','in',0,60],melt:['Snow lost to melting, up to','%',0,100],back:['Look back over','days',1,6],air:['Air quality up to','',0,500],db:['Dry before it, at least','hrs',0,48],da:['Dry after it, at least','hrs',0,96],soon:['Rain has to follow within','days',1,6],r:['Good hours in a row, at least','',1,12]};
 // a saved copy keeps only what differs, and anything odd in it is dropped
 function cleanAct(o){o=o&&typeof o=='object'?o:{};const L={},num=(v,f)=>v!==null&&v!==''&&Number.isFinite(+v)?Math.min(LIM[f][3],Math.max(LIM[f][2],Math.round(+v))):null;
   for(const a of ACT){const s=o.lim&&o.lim[a.k];if(!s||typeof s!='object')continue;for(const f in LIM){if(a[f]==null||s[f]==null)continue;const two=Array.isArray(a[f]),v=two?Array.isArray(s[f])&&s[f].length==2?s[f].map(x=>num(x,f)):[null]:num(s[f],f);if(two?v.includes(null)||v[0]>v[1]||v.join()==a[f].join():v==null||v===a[f])continue;(L[a.k]=L[a.k]||{})[f]=v}}
@@ -491,13 +505,23 @@ const actsOn=o=>o.show===false?[]:ACT.filter(a=>!o.off.includes(a.k)).map(a=>rul
 const actI=(a,z=24)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${a.i}</svg>`;
 // how high the sun is 10, 30 and 50 minutes into an hour, and how much moonlight there is. Worked out once for each hour
 const sunIn=(M,x)=>x.alt||(x.alt=[6e5,18e5,3e6].map(m=>sunAlt(x.ms+m,M.src))),moonIn=(M,x)=>x.lit??(x.lit=moonAlt(x.ms+18e5,M.src).alt>0?Math.round(phase(x.ms+18e5).lit*100):0);
-const lightOk=(M,a,x)=>{const s=sunIn(M,x);return a.k=='photo'?s.some(v=>v>=-4&&v<=6):a.k=='stars'?s.every(v=>v<-12):s[1]>-.83};
+const lightOk=(M,a,x)=>{const s=sunIn(M,x);return a.lit=='any'||(a.lit=='gold'?s.some(v=>v>=-4&&v<=6):a.lit=='night'?s.every(v=>v<-12):s[1]>-.83&&(a.lit!='work'||x.h>=8&&x.h<20))};
 // official warnings that rule things out while they last, and the ones that only matter on the water
 const STORM=/(tornado|severe thunderstorm|flash flood|hurricane|tropical storm|storm surge|tsunami|blizzard|winter storm|ice storm|snow squall|lake effect snow|high wind|extreme wind|dust storm|extreme cold|wind chill|extreme heat|excessive heat|avalanche)\b.*\bwarning/i,ROUGH=/small craft|gale|rip current|surf|beach hazard|marine|hazardous seas|lakeshore|lakewind|lake wind/i;
 const stops=(L,ms)=>L.filter(a=>STORM.test(a.event)||ROUGH.test(a.event)).map(a=>({from:a.from||0,to:a.ends||Math.max(a.off||0,ms+864e5),wet:!STORM.test(a.event)}));
+// some jobs and activities need it dry for a while before or after, or rain on the way. Dry means no rain or snow and a chance of 30% or less.
+// Hours that nobody knows about count as not dry. Worked out once: how many dry hours lead up to each hour, and how many follow it
+const RAINY=.1;
+function dryMap(M){
+  if(M.dm)return M.dm;const H=M.src.hours,now=M.H[0].ms,n=H.length,bad=x=>x.rain>=.01||x.snow>=.02||x.ms>=now&&(x.pop==null||x.pop>30),next=i=>H[i+1].ms-H[i].ms<54e5,S=Array(n).fill(0),U=Array(n).fill(0),R=[];
+  for(let i=1;i<n;i++)S[i]=next(i-1)&&!bad(H[i-1])?S[i-1]+1:0;for(let i=n-2;i>=0;i--)U[i]=next(i)&&!bad(H[i+1])?U[i+1]+1:0;
+  // when each spell of real rain starts. Past the hours that have amounts, a 60% chance counts
+  let last=-9,sum=0,at=0;H.forEach((x,i)=>{const w=x.rain>=.008,g=x.rain==null&&x.t>33&&x.pop>=60;if(!w&&!g)return;if(i-last>6){sum=0;at=x.ms}last=i;const was=sum;sum+=g?RAINY:x.rain;if(was<RAINY&&sum>=RAINY)R.push(at)});
+  const ix=new Map(H.map((x,i)=>[x.ms,i]));return M.dm={S,U,R,ix}}
+function dryOk(M,a,x){const D=dryMap(M),i=D.ix.get(x.ms);return i!=null&&!(D.S[i]<(a.db||0))&&!(D.U[i]<(a.da||0))&&(!a.soon||D.R.some(t=>t>x.ms&&t<=x.ms+a.soon*864e5))}
 function fits(M,a,x,air=100){if(M.stop&&M.stop.some(s=>x.ms+36e5>s.from&&x.ms<s.to&&(!s.wet||a.no==WATER)))return false;
-  const f=x.fx??x.t,snowing=a.k=='ski'&&(x.kind=='snow'||!x.kind&&x.t<=33);if(x.wind==null||x.pop==null||f==null||x.kind=='storms')return false;
-  if(f<a.f[0]||f>a.f[1]||x.wind<a.w[0]||x.wind>a.w[1]||a.g!=null&&x.gust>a.g||x.pop>a.p&&!snowing||a.dew!=null&&x.dew>a.dew||a.sky&&(x.sky==null||x.sky<a.sky[0]||x.sky>a.sky[1])||x.air>air||!lightOk(M,a,x))return false;
+  const f=x.fx??x.t,snowing=a.snow!=null&&(x.kind=='snow'||!x.kind&&x.t<=33);if(x.wind==null||x.pop==null||f==null||x.kind=='storms')return false;
+  if(f<a.f[0]||f>a.f[1]||x.wind<a.w[0]||x.wind>a.w[1]||a.g!=null&&x.gust>a.g||x.pop>a.p&&!snowing||a.dew!=null&&x.dew>a.dew||a.sky&&(x.sky==null||x.sky<a.sky[0]||x.sky>a.sky[1])||x.air>Math.min(air,a.air??500)||!lightOk(M,a,x)||(a.db||a.da||a.soon)&&!dryOk(M,a,x))return false;
   if(a.moon!=null&&moonIn(M,x)>a.moon)return false;
   if(a.snow!=null){const g=M.gnd&&groundAt(M.gnd,x.ms,a.back);if(!g||g.now<a.snow||g.now<g.top*(1-a.melt/100))return false}
   return true}
@@ -505,7 +529,7 @@ function fits(M,a,x,air=100){if(M.stop&&M.stop.some(s=>x.ms+36e5>s.from&&x.ms<s.
 const gap=(M,a,x)=>M.has.air&&x.air==null?'air quality':a.g!=null&&M.has.gust&&x.gust==null?'gusts':a.snow!=null&&M.gnd&&(M.gnd.v?M.gnd.v[Math.round((x.ms-M.gnd.t)/36e5)]==null:x.ms>M.now.ms+864e5)?'snow':'';
 // the stretches of good hours. A night belongs to the day it starts on
 const nightOfDay=x=>x.h<12?new Date(+new Date(x.d+'T12:00Z')-864e5).toISOString().slice(0,10):x.d;
-function wins(M,a,air,n=HRS,sure){const R=[];M.H.slice(0,n).forEach((x,i)=>{if(!fits(M,a,x,air)||sure&&gap(M,a,x))return;const d=a.k=='stars'?nightOfDay(x):x.d,l=R[R.length-1];if(l&&l.e==i&&l.d==d)l.e=i+1;else R.push({a:i,e:i+1,d,h:x.h})});return R.filter(r=>r.e-r.a>=a.r||r.a==0&&a.r<3)}
+function wins(M,a,air,n=HRS,sure){const R=[];M.H.slice(0,n).forEach((x,i)=>{if(!fits(M,a,x,air)||sure&&gap(M,a,x))return;const d=a.lit=='night'?nightOfDay(x):x.d,l=R[R.length-1];if(l&&l.e==i&&l.d==d)l.e=i+1;else R.push({a:i,e:i+1,d,h:x.h})});return R.filter(r=>r.e-r.a>=a.r||r.a==0&&a.r<3)}
 const span2=r=>{const a=hr(r.h,1),b=hr((r.h+r.e-r.a)%24,1);return r.a==0?'to '+b:(a.slice(-1)==b.slice(-1)&&r.e-r.a<12?a.slice(0,-1):a)+'–'+b};
 // what fits each day ahead: [activity, its best stretch, the forecast that stops short of it]. Hours that are known come first
 const longSpan=r=>{const b=hr((r.h+r.e-r.a)%24);return r.a==0?'now to '+b:hr(r.h)+' to '+b};
@@ -518,7 +542,7 @@ const actB=(M,d,[a,r,g],z)=>{const t=`${a.n}, ${d==M.nd?'today':day(d)}: ${longS
 // under the 5 days: just the icons, two across, in a section that folds
 function dayIcons(M,o){
   if(!actsOn(o).length)return '';const A=dayActs(M,o),D=M.days.slice(0,5).map((x,i)=>x&&[x.d,A[i]]).filter(Boolean),told=d=>M.H.some(h=>h.d==d&&h.wind!=null&&h.pop!=null);
-  const N=[M.airErr?'Air quality didn’t answer, so it isn’t counted.':'',M.gndErr?'Skiing is left out, because the snow readings didn’t come.':''].filter(Boolean).join(' ');
+  const N=[M.airErr?'Air quality didn’t answer, so it isn’t counted.':'',M.gndErr?`${actsOn(o).filter(a=>a.snow!=null).map(a=>a.n).join(' and ')} left out, because the snow readings didn’t come.`:''].filter(Boolean).join(' ');
   return foldSec('good','Good to do',`<div class="d5">${D.map(([d,L])=>`<div>${L.map(x=>actB(M,d,x,24)).join('')||`<em>${told(d)?'None':'–'}</em>`}</div>`).join('')}</div>${N?`<p class="cap">${N}</p>`:''}`)}
 // at the end of each row of the 7 days: small icons, and one tap on a day names them all with their hours
 function weekIcons(M,o){
@@ -563,7 +587,7 @@ function ahead(M,o){
   const R=outRuns(M,o),A=dayActs(M,o),D=M.days.map(x=>x&&x.d),of=d=>A[D.indexOf(d)]||[],tm=nextDate(M.nd),ico=(d,L=of(d))=>L.length?`<i>${L.map(x=>actB(M,d,x,22)).join('')}</i>`:'';
   const row=(t,d)=>{const r=runOn(R,d),L=of(d),y=r?'':whyNot(M,o,d);if(!r&&!L.length&&!y)return '';const b=!r&&L.slice().sort((x,z)=>(z[1].e-z[1].a)-(x[1].e-x[1].a))[0];
     return `<div class="la${r||b?'':' no'}"><b>${t}</b><span><strong>${r?`${r.a==0?'Now':'Best'} ${span2(r)}, ${degs(M,r)}`:b?`${b[0].n} ${spanN(b[1])}`:y}</strong>${b&&y?`<small>${y}</small>`:''}${ico(d)}</span></div>`};
-  const dark=!M.up&&M.nh>12,st=dark&&of(M.nd).filter(([a,r])=>a.k=='stars'),rows=[dark?(st.length?`<div class="la"><b>Tonight</b><span><strong>Stars ${spanN(st[0][1])}</strong>${ico(M.nd,st)}</span></div>`:''):row('Today',M.nd),row('Tomorrow',tm)];
+  const dark=!M.up&&M.nh>12,st=dark&&of(M.nd).filter(([a])=>a.lit=='night'),rows=[dark?(st.length?`<div class="la"><b>Tonight</b><span><strong>${st[0][0].k=='stars'?'Stars':st[0][0].n} ${spanN(st[0][1])}</strong>${ico(M.nd,st)}</span></div>`:''):row('Today',M.nd),row('Tomorrow',tm)];
   // the weekend: which day to pick, and whether an earlier one is better than both
   const w=wkd(M.nd),sat=D.find(d=>d&&wkd(d)==6),sun=D.find(d=>d&&wkd(d)==0);
   if(w==0){if(sat&&reaches(M,sat))rows.push(row('Saturday',sat))}
@@ -596,6 +620,7 @@ function cleanJob(o){o=o&&typeof o=='object'?o:{};const lim={};for(const f in JL
 const jobI=(j,z=26)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${j.i}</svg>`;
 // one spell of rain or snow: hours with some, and breaks of up to 6 hours between them
 function spells(H,k,least){const R=[];H.forEach((x,i)=>{if(!(x[k]>=least))return;const l=R[R.length-1];if(l&&i-l.e<=6){l.e=i+1;l.v+=x[k]}else R.push({a:i,e:i+1,v:x[k]})});return R.map(r=>({...r,more:r.e<H.length?H[r.e][k]==null:true}))}
+const mild=M=>avg(M.days.filter(Boolean).map(x=>x.hi))>=55,growing=M=>mild(M)&&min(M.days.filter(Boolean).map(x=>x.lo))>32;
 function jobsFor(M,o){ // each job: when, why, and the stretch of time it is about
   const H=M.src.hours,i0=H.length-M.H.length,J=[],H1=36e5,tm=nextDate(M.nd),W=d=>dayWord(M,d),at=x=>`${hr(x.h)} ${W(x.d)}`,add=(k,t,by,y,from,to,due,rest)=>{if(!o.off.includes(k))J.push({k,t,by,y,from,to,due,rest})};
   const lowOver=(a,b)=>min(H.slice(a,b).map(x=>x.t)),L=f=>jobLim(o,f),inches=(s,say)=>{const n=say==inch&&s.v>=3?String(Math.round(s.v)):say(s.v);return `About ${n}${s.more?' or more':''} ${n=='1'&&!s.more?'inch':'inches'}`},end=i=>i<H.length?H[i].ms:H[H.length-1].ms+H1,hh=i=>H[Math.min(i,H.length-1)];
@@ -608,7 +633,7 @@ function jobsFor(M,o){ // each job: when, why, and the stretch of time it is abo
   const c=H.findIndex((x,i)=>i>=i0&&i<i0+120&&x.t<=L('cold'));
   if(c>=0){const x=H[c],q=nightOfDay(x),lo=lowOver(c,c+30),nite=x.h>=17||x.h<10;let e=c;while(e<H.length&&(H[e].t<=L('cold')+5))e++;add('tap','Let a faucet drip',c==i0?'Now':nite?(q==M.nd?'Tonight':q<M.nd?'This morning':nm(q)+' night'):Cap(W(x.d)),`Down to ${dgs(lo)}. Pipes on outside walls can freeze.`,x.ms,end(e),x.ms,48)}
   // the growing season: mild days and no frost
-  const dd=M.days.filter(Boolean),warm=avg(dd.map(x=>x.hi))>=55,grow=warm&&min(dd.map(x=>x.lo))>32,RN=spells(H,'rain',.008),r1=RN.find(r=>r.e>i0&&r.v>=.1&&r.a<i0+96),r2=RN.find(r=>r.e>i0&&r.v>=L('rain')&&r.a<i0+84);
+  const dd=M.days.filter(Boolean),warm=mild(M),grow=growing(M),RN=spells(H,'rain',.008),r1=RN.find(r=>r.e>i0&&r.v>=.1&&r.a<i0+96),r2=RN.find(r=>r.e>i0&&r.v>=L('rain')&&r.a<i0+84);
   if(grow&&r1&&r1.a>i0){const ok=(x,i)=>i>=i0&&i<r1.a&&x.h>=10&&x.h<20&&x.pop<=25&&x.t>=45&&x.t<=95&&x.wind<=25&&!H.slice(Math.max(0,i-8),i).some(y=>y.rain>=.008||y.pop>50),R=[];H.forEach((x,i)=>{if(!ok(x,i))return;const l=R[R.length-1];if(l&&l.e==i&&l.d==x.d)l.e++;else R.push({a:i,e:i+1,d:x.d,h:x.h})});const b=longest(R.filter(r=>r.e-r.a>=3&&wkd(r.d)%6==0))||longest(R.filter(r=>r.e-r.a>=2)); // a weekend day first, since that is when most people are free
     if(b)add('mow','Mow the lawn',`${Cap(W(b.d))} ${spanN({...b,a:b.a-i0,e:b.e-i0})}`,`${b.a==i0?'The grass is dry now':'The dew is gone by then'}, and rain ${onDay(M,H[r1.a].d)} leaves it wet.`,H[i0].ms,H[r1.a].ms,H[b.a].ms,96)}
   if(grow&&r2){const u=H[Math.min(r2.e+47,H.length-1)];add('water','Skip the sprinklers','Until '+W(u.d),`${inches(r2,winch)} of rain ${r2.a<=i0?'now':onDay(M,H[r2.a].d)}.`,H[r2.a].ms,end(r2.e+48),H[i0].ms,0)}
@@ -617,6 +642,8 @@ function jobsFor(M,o){ // each job: when, why, and the stretch of time it is abo
   if(g>=0){let e=g;H.slice(g,g+24).forEach((x,i)=>{if(x.gust>=L('gust'))e=g+i+1});add('wind',warm?'Bring in cushions and umbrellas':'Tie down loose things outside',g==i0?'Now':'Before '+at(H[g]),`Gusts up to ${max(H.slice(g,e).map(x=>x.gust))} mph.`,H[g].ms,end(e),H[g].ms,12)}
   // paint needs two dry days before it, one after, and mild air all along
   if(grow){const p=dd.find(x=>{const a=H.findIndex(y=>y.d==x.d&&y.h==9);if(a<48||a<i0)return false;const all=H.slice(a-48,a+34),day=H.slice(a,a+9);return all.length==82&&all.every(y=>y.pop!=null&&y.pop<=25&&!(y.rain>=.008))&&day.every(y=>y.t>=50&&y.t<=90&&y.wind<=15)&&H.slice(a,a+34).every(y=>y.t>=40)});if(p){const a=H.findIndex(y=>y.d==p.d&&y.h==9);add('paint','Paint or stain outside',Cap(W(p.d)),'Two dry days before it, one after, and mild air.',H[a].ms,H[a].ms+24*H1,H[a].ms,13*24)}}
+  // and the ones this person added, which all run on the rules in own.js
+  for(const j of JOBS)if(j.own&&!o.off.includes(j.k)){const r=ownJob(M,j);if(r)J.push({k:j.k,t:j.n,...r})}
   return J.sort((a,b)=>a.due-b.due)}
 // ticked off: gone until this spell of weather is over. 'done' holds when each one may come back
 const jobsLeft=(M,o,done={})=>jobsFor(M,o).filter(j=>!(done[j.k]>j.from));
@@ -625,6 +652,241 @@ function house(M,o,done,undo){
   if(o.show===false)return ''; // the one switch for all of them. The single switches and limits are kept while it is off
   const L=jobsLeft(M,o,done);if(!L.length&&!undo)return '';
   return foldSec('jobs','Around the house',L.map(j=>`<div class="jb">${jobI(JOBS.find(x=>x.k==j.k))}<span><b>${j.t}</b><strong>${j.by}</strong><small>${j.y}</small></span><button class="tick" data-job="${j.k}" aria-label="${j.t}: tick off"><i></i></button></div>`).join('')+(undo?`<p class="undo">${undo} is ticked off. <button data-job="undo">Undo</button></p>`:''),L.length?L.length+' to do':'All done')}
+
+// ---- icons to pick from for your own jobs and activities, all in the app's thin line style ----
+// these 15 are Lucide's (lucide.dev, see LICENSES.txt)
+const ICO={
+ sprout:'<path d="M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3"/><path d="M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4"/><path d="M5 21h14"/>',
+ flower:'<path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1"/><circle cx="12" cy="8" r="2"/><path d="M12 10v12"/><path d="M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5"/><path d="M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5"/>',
+ leaf:'<path d="M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20"/><path d="M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+ sunrise:'<path d="M12 3v6"/><path d="M16 17a4 4 0 0 0-8 0"/><path d="m19.07 9.93-1.41 1.41"/><path d="M2 17h2"/><path d="M20 17h2"/><path d="M22 21H2"/><path d="m4.93 9.93 1.41 1.41"/><path d="m9 6 3-3 3 3"/>',
+ flame:'<path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/>',
+ baby:'<path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5"/><path d="M15 12h.01"/><path d="M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1"/><path d="M9 12h.01"/>',
+ house:'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ package:'<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>',
+ gift:'<path d="M12 7v14"/><path d="M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5"/><rect x="3" y="7" width="18" height="4" rx="1"/>',
+ pin:'<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+ star:'<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/>',
+ book:'<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/>',
+ heart:'<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/>',
+ clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+// and these are drawn for this app
+ dog:'<path d="M5 9l3-4 2 2h4l2-2 3 4-1.500 1v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5v-4ZM10 12h.01M14 12h.01M11 15h2"/>',
+ car:'<path d="M4 16v-3.500l2-5.500h12l2 5.500V16M3.500 16h2.200M9.300 16h5.400M18.300 16h2.200M4 12.500h16"/><circle cx="7.500" cy="16.500" r="1.800"/><circle cx="16.500" cy="16.500" r="1.800"/>',
+ golf:'<path d="M9 20V4l8 3.500-8 3.500M5 20.500h8"/><circle cx="17.500" cy="19" r="1.500"/>',
+ grill:'<path d="M4.500 9.500h15a7.500 7.500 0 0 1-15 0ZM8.500 16 6.500 21M15.500 16l2 5M9.500 6.500c0-1.200 1-1.200 1-2.500M13.500 6.500c0-1.200 1-1.200 1-2.500"/>',
+ bin:'<path d="M5 7h14M9.500 7V4.500h5V7M6.500 7l1 13.500h9l1-13.500M10.500 11v6M13.500 11v6"/>',
+ rake:'<path d="M12 3v11M5.500 20.500V17l6.500-3 6.500 3v3.500M9.800 20.500V15M14.200 20.500V15"/>',
+ tree:'<path d="M12 21v-7M9 17.500a4 4 0 0 1-1.700-7.500 4.900 4.900 0 1 1 9.400 0A4 4 0 0 1 15 17.500Z"/>',
+ tent:'<path d="M12 5 3.500 19.500h17ZM12 5l-1.300-1.900M12 5l1.300-1.900M12 12l-3.500 7.500M12 12l3.500 7.500"/>',
+ fish:'<path d="M3.500 12c3.300-5.500 10-5.500 13.500 0-3.500 5.500-10.200 5.500-13.500 0ZM17 12l3.800-3.500v7ZM7.700 11h.01"/>',
+ ball:'<circle cx="12" cy="12" r="8.500"/><path d="M12 8l3.800 2.800-1.400 4.400H9.600l-1.400-4.400ZM12 3.500V8M15.800 10.800l4.300-1.500M14.400 15.200l2.700 3.700M9.600 15.200l-2.700 3.700M8.200 10.800 3.900 9.300"/>',
+ kite:'<path d="M14.500 3 20 9l-7 6-5-7.500ZM14.500 3 13 15M8 7.500 20 9M13 15c-1 3-4 1.300-5 3.300s-3 1.700-4.500 2.200"/>',
+ shade:'<path d="M12 3.500V5M3.500 13.500a8.500 8.500 0 0 1 17 0ZM12 13.500v5a2 2 0 0 0 4 0"/>',
+ pot:'<path d="M7 14.500h10L15.500 21h-7ZM12 14.500V9.500c0-3 2-4.500 5-4.500 0 3-2 4.500-5 4.500M12 12c0-2.300-1.800-3.500-4.500-3.500 0 2.300 1.800 3.500 4.500 3.500"/>',
+ window:'<path d="M5 4h14v16H5ZM12 4v16M5 12h14"/>',
+ shirt:'<path d="M8.500 4 4 7l2 3.500 1.500-1V20h9V9.500l1.500 1L20 7l-4.500-3a3.500 3.500 0 0 1-7 0Z"/>',
+ can:'<path d="M6 10h9v9.500H6ZM15 14.500l4-6M17.200 7.300l3.600 2.400M6 12H4.700a2.200 2.200 0 0 0 0 5H6M8 10V7h5v3"/>',
+ ladder:'<path d="M8 3.500v17M16 3.500v17M8 7h8M8 11h8M8 15h8M8 19h8"/>',
+ table:'<path d="M5 8h14M3 13.500h18M8.700 8l-3.200 12M15.300 8l3.200 12"/>',
+ sled:'<path d="M3.500 17.500H17a3.500 3.500 0 0 0 0-7M5 12.500h11M7 12.500v5M13 12.500v5"/>',
+ flake:'<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.800 4.500 12 6.500l2.200-2M9.800 19.500l2.200-2 2.200 2"/>',
+ bird:'<path d="M4 12.500c4 0 4.200-5.500 8.700-5.500 2.800 0 3.800 2 3.800 4.500 0 4-3 6.500-7 6.500H4.500l3-3M16.400 10l3.600 1-3.600 1.500M12.900 10.300h.01M9.500 18v2.500M12.500 17.500v3"/>',
+ bolt:'<path d="M13 3 5.500 13.500H12L11 21l7.500-10.500H12Z"/>',
+ drop:'<path d="M12 3.500c3.500 4.300 5.500 7.200 5.500 10a5.500 5.500 0 0 1-11 0c0-2.800 2-5.700 5.500-10ZM9.500 14a2.600 2.600 0 0 0 2.300 2.600"/>',
+ therm:'<path d="M9.500 13.800V5.500a2.500 2.500 0 0 1 5 0v8.300a4.300 4.300 0 1 1-5 0ZM12 9v7.500M17.500 5.500h2.500M17.500 9h2.500"/><circle cx="12" cy="17.300" r="1.200"/>',
+ racket:'<ellipse cx="14.300" cy="8.700" rx="5" ry="6" transform="rotate(40 14.300 8.700)"/><path d="M10.300 13.500 4 20.500M11 7.500l6.500 5M13.500 4.500l5.500 4.500M17.500 5 11.500 12"/>',
+ kayak:'<path d="M2.500 14.500c5 3 14 3 19 0-3 5-16 5-19 0ZM9 14.800a3 2 0 0 1 6 0M7 4.500l10 6.500M5.300 5.800l2.900-3M15.700 12.500l2.900-3"/>',
+ peak:'<path d="M2.500 19.500 9 7l4 7 2.500-3.500 6 9ZM7 11l2 1.500 2-1.500M9 7V3.500l3 1.200-3 1.200"/>',
+ blinds:'<path d="M4 4h16M6 4v14h12V4M6 8h12M6 11.500h12M6 15h12M12 18v3"/>'};
+for(const a of ACT)ICO[a.k]=a.i;for(const j of JOBS)ICO[j.k]=j.i;
+const ICOS=[['Outside','walk run hike bike photo stars swim sail surf ski golf ball fish tent kite sled dog bird racket kayak peak sunrise table grill'],['Yard','mow can rake tree pot sprout flower leaf water drop flame shade'],['House','house car window shirt ladder bin paint tap salt shovel blinds package'],['Weather and more','sun flake wind bolt therm clock star heart baby gift pin book']].map(([t,s])=>[t,s.split(' ')]);
+
+// ---- your own jobs and activities: what one can hold, the ready-made ones to start from, and how each rule is worked out and said ----
+// An activity has the same limits as the ten that came with the app. A job follows one of three rules (ty):
+//  good: a stretch of weather that suits it, with the same kinds of limits
+//  ev:   some weather (e) of at least v, and at most vx. at says when to do the job: b before it, d while it lasts, a after it, s hold off until hrs hours after it
+//  dry:  less than v inches of rain over the next days, and highs of at least hi
+// mo: 'grow' is mild days with no frost, two numbers are the first and last month, and nothing is all year. rest: days it stays away once ticked off
+const EV={rain:['Rain','in',.05,5],snow:['Snow or ice','in',.1,24],wind:['Strong wind','mph',15,90],cold:['Cold','°',-40,60],hot:['Heat','°',50,120],storm:['Thunderstorms','',0,0]},EV0={rain:.25,snow:1,wind:35,cold:32,hot:90};
+const LITS={day:'Daylight',gold:'Near sunrise and sunset',night:'After dark',any:'Any time'},ATS={b:'Before it starts',d:'While it lasts',a:'Once it’s over',s:'Hold off until it’s over'},MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const WIDE={f:[-40,120],w:[0,60],sky:[0,100]},MAXOWN=30,ownKey=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+// ---- a rule is only ever made of the parts named here, each kept within its limits. Everything typed, saved or sent by someone else goes through this ----
+const cleanName=v=>typeof v!='string'?'':v.slice(0,200).normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,' ').replace(/['`]/g,'’').replace(/&/g,'and').replace(/[<>"\\]/g,'').replace(/\s+/g,' ').trim().replace(/^.{40}.*$/su,t=>[...t].slice(0,40).join('')).trim();
+const numIn=(v,lo,hi,dec)=>{if(typeof v!='number'&&typeof v!='string'||String(v).trim()===''||!Number.isFinite(+v))return null;const x=Math.min(hi,Math.max(lo,+v));return dec?+x.toFixed(2):Math.round(x)};
+const cleanMo=m=>m=='grow'?m:Array.isArray(m)&&m.length==2&&m.every(x=>Number.isInteger(x)&&x>=1&&x<=12)?[m[0],m[1]]:null;
+function cleanItem(x,job){
+  if(!x||typeof x!='object'||Array.isArray(x))return null;const n=cleanName(x.n);if(!n)return null;const o={n,ic:typeof x.ic=='string'&&ownKey(ICO,x.ic)?x.ic:'star'};if(typeof x.l=='string'&&LIBK.has((job?'j.':'a.')+x.l))o.l=x.l;
+  const lim=(f,z)=>numIn(x[f],LIM[f][2],LIM[f][3])??z,pair=f=>{const v=Array.isArray(x[f])?x[f]:[],a=numIn(v[0],LIM[f][2],LIM[f][3])??WIDE[f][0],b=numIn(v[1],LIM[f][2],LIM[f][3])??WIDE[f][1];return a>b?[b,a]:[a,b]};
+  if(job){o.ty=['good','ev','dry'].includes(x.ty)?x.ty:'good';const m=cleanMo(x.mo);if(m)o.mo=m;const r=numIn(x.rest,0,365);if(r)o.rest=r}
+  if(!job||o.ty=='good'){
+    o.f=pair('f');o.w=pair('w');o.p=lim('p',100);for(const f of ['g','dew','air']){const v=lim(f);if(v!=null)o[f]=v}for(const f of ['db','da']){const v=lim(f);if(v)o[f]=v}
+    const k=pair('sky');if(k[0]>0||k[1]<100)o.sky=k;o.r=lim('r',2);o.lit=typeof x.lit=='string'&&ownKey(LITS,x.lit)?x.lit:'day';if(o.lit=='night'){const v=lim('moon');if(v!=null)o.moon=v}
+    if(job){const v=lim('soon');if(v)o.soon=v}else{if(x.sea===true)o.sea=true;const v=lim('snow');if(v){o.snow=v;o.melt=lim('melt',100);o.back=lim('back',5)}}}
+  else if(o.ty=='ev'){o.e=typeof x.e=='string'&&ownKey(EV,x.e)?x.e:'rain';o.at=typeof x.at=='string'&&ownKey(ATS,x.at)?x.at:'b';if(o.e!='storm'){const E=EV[o.e],d=E[1]=='in';o.v=numIn(x.v,E[2],E[3],d)??EV0[o.e];if(d){const y=numIn(x.vx,E[2],E[3],1);if(y!=null&&y>o.v)o.vx=y}}if(o.at=='s')o.hrs=numIn(x.hrs,0,96)??24}
+  else{o.v=numIn(x.v,.05,5,1)??.25;o.days=numIn(x.days,1,6)??3;const h=numIn(x.hi,-40,110);if(h!=null)o.hi=h}
+  return o}
+// ---- the ready-made list. [key, name, icon, rule] ----
+const GO=(o,ty='good')=>({ty,...o}),E_=(e,at,v,o)=>({ty:'ev',e,at,v,...o}),DRY=(v,days,hi,o)=>({ty:'dry',v,days,hi,...o});
+const LIBJ=[
+ ['Yard and garden',[
+  ['garden','Water the garden','can',DRY(.25,4,75,{rest:3})],
+  ['trees','Give young trees a deep soak','tree',DRY(.5,5,70,{rest:7})],
+  ['seed','Spread grass seed','sprout',E_('rain','b',.1,{vx:.75,mo:'grow',rest:30})],
+  ['feed','Fertilize the lawn','leaf',E_('rain','b',.1,{vx:.5,mo:'grow',rest:42})],
+  ['weeds','Pull weeds while the soil is soft','pot',E_('rain','a',.25,{mo:'grow',rest:5})],
+  ['spray','Spray the weeds','drop',GO({f:[60,85],w:[0,8],p:20,da:24,r:2,mo:'grow',rest:14})],
+  ['trim','Trim the hedges','leaf',GO({f:[45,85],w:[0,15],p:20,db:12,da:24,r:2,mo:'grow',rest:30})],
+  ['plant','Plant before a gentle rain','flower',GO({f:[50,80],w:[0,15],p:25,soon:2,r:2,mo:'grow',rest:7})],
+  ['cover','Cover the plants before frost','flower',E_('cold','b',35,{mo:[4,10]})],
+  ['potted','Bring the potted plants in','pot',E_('cold','b',45,{mo:[9,11],rest:3})],
+  ['leaves','Rake the leaves while they’re dry','rake',GO({f:[35,75],w:[0,12],p:20,db:24,r:2,mo:[10,12],rest:7})],
+  ['sticks','Pick up fallen branches','tree',E_('wind','a',40)]]],
+ ['House',[
+  ['gutters','Clean the gutters before rain','ladder',GO({f:[38,85],w:[0,12],p:20,db:24,soon:5,r:2,rest:90})],
+  ['airing','Open the windows','window',GO({f:[60,76],w:[0,15],p:20,dew:60,air:60,lit:'any',r:3})],
+  ['laundry','Hang laundry outside','shirt',GO({f:[50,100],w:[3,18],p:10,dew:65,r:4,rest:2})],
+  ['glass','Wash the windows','window',GO({f:[45,80],w:[0,12],p:15,sky:[40,100],da:24,r:2,rest:60})],
+  ['blinds','Close the blinds','blinds',E_('hot','d',88)],
+  ['stain','Stain the deck','paint',GO({f:[50,85],w:[0,12],p:15,dew:65,db:48,da:48,r:4,mo:[4,10],rest:180})],
+  ['seal','Seal the driveway','paint',GO({f:[55,90],w:[0,15],p:15,db:24,da:48,r:4,mo:[5,9],rest:300})],
+  ['drains','Clear the drains and downspouts','rake',E_('rain','b',.75,{rest:7})],
+  ['sump','Check the sump pump','drop',E_('rain','b',1.5,{rest:7})],
+  ['hoses','Unhook and drain the hoses','tap',E_('cold','b',28,{mo:[9,12],rest:120})],
+  ['power','Charge phones for a power cut','bolt',E_('wind','b',50)]]],
+ ['Car',[
+  ['car','Wash the car','car',GO({f:[45,95],w:[0,15],p:20,da:48,r:2,rest:7})],
+  ['roadsalt','Rinse the road salt off the car','car',GO({f:[36,60],w:[0,20],p:20,da:24,r:2,mo:[12,3],rest:10})],
+  ['garage','Put the car under cover','car',E_('storm','b')],
+  ['street','Move the car for the plows','car',E_('snow','b',3)],
+  ['heater','Plug in the engine heater','therm',E_('cold','b',0)]]],
+ ['Snow and cold',[
+  ['roof','Rake snow off the roof','house',E_('snow','a',8)],
+  ['wood','Bring in firewood','flame',E_('snow','b',3)],
+  ['vents','Clear the furnace vent','flake',E_('snow','a',6)],
+  ['hydrant','Dig out the mailbox','package',E_('snow','a',4)]]],
+ ['Pets and people',[
+  ['dogheat','Walk the dog before the heat','dog',E_('hot','b',85)],
+  ['dogcold','Keep the dog’s walks short','dog',E_('cold','d',15)],
+  ['petsin','Bring the pets inside','dog',E_('cold','b',25)],
+  ['feeder','Fill the bird feeder','bird',E_('snow','b',2,{rest:2})],
+  ['snowpants','Find the boots and snow pants','baby',E_('snow','b',1,{rest:3})],
+  ['neighbor','Check on a neighbor','heart',E_('hot','d',98)],
+  ['pool','Fill the kiddie pool','drop',GO({f:[82,105],w:[0,12],p:20,r:3})]]],
+ ['Trash and patio',[
+  ['bins','Tie the bin lids down','bin',E_('wind','b',30)],
+  ['umbrella','Close the patio umbrella','shade',E_('storm','b')],
+  ['cushions','Bring the cushions in','table',E_('rain','b',.1)],
+  ['grillclean','Clean the grill','grill',GO({f:[50,90],w:[0,15],p:20,r:2,rest:45})]]]];
+const LIBA=[
+ ['Games and wheels',[
+  ['golf','Golf','golf',{f:[55,88],w:[0,15],g:25,p:20,r:3}],
+  ['tennis','Tennis or pickleball','racket',{f:[50,85],w:[0,10],g:16,p:15,db:4,r:2}],
+  ['ballgame','Ball game','ball',{f:[50,88],w:[0,18],p:25,db:3,r:2}],
+  ['mtb','Mountain biking on dry trails','bike',{f:[45,85],w:[0,20],p:20,db:24,r:2}],
+  ['motor','Motorcycle ride','bike',{f:[58,88],w:[0,18],g:28,p:10,db:3,da:2,r:3}],
+  ['topdown','Drive with the top down','car',{f:[62,84],w:[0,20],p:5,r:1}]]],
+ ['Trails and wildlife',[
+  ['climb','Rock climbing on dry rock','peak',{f:[45,75],w:[0,18],p:15,db:24,r:3}],
+  ['birds','Bird watching','bird',{f:[25,80],w:[0,10],p:20,lit:'gold',r:1}],
+  ['dogrun','Long dog walk','dog',{f:[25,75],w:[0,20],p:25,dew:65,r:1}],
+  ['kids','Playground with the kids','baby',{f:[45,85],w:[0,18],p:20,db:3,r:1}],
+  ['horse','Horseback riding','tree',{f:[35,82],w:[0,18],g:25,p:20,db:12,r:2}]]],
+ ['Food and fire',[
+  ['picnic','Picnic','table',{f:[62,84],w:[0,12],p:15,db:6,r:2}],
+  ['cookout','Grilling','grill',{f:[40,95],w:[0,15],g:25,p:20,lit:'any',r:1}],
+  ['patio','Eating outside','table',{f:[65,85],w:[0,10],p:15,dew:68,r:2}],
+  ['fire','Fire pit','flame',{f:[35,72],w:[0,8],g:14,p:10,lit:'night',r:2}],
+  ['movie','Outdoor movie','star',{f:[58,80],w:[0,8],p:10,dew:66,lit:'night',r:2}]]],
+ ['Sky and wind',[
+  ['sunset','Watching the sunset','sunrise',{f:[30,90],w:[0,20],p:20,sky:[15,65],lit:'gold',r:1}],
+  ['kite','Flying a kite','kite',{f:[45,88],w:[9,20],g:28,p:15,r:2}],
+  ['drone','Flying a drone','wind',{f:[35,95],w:[0,12],g:18,p:10,r:1}],
+  ['moonwalk','Walk in the dark','star',{f:[35,80],w:[0,12],p:15,sky:[0,40],lit:'night',r:1}]]],
+ ['Water',[
+  ['fish','Fishing','fish',{f:[45,85],w:[0,12],p:35,sea:true,r:2}],
+  ['kayak','Kayaking or paddleboarding','kayak',{f:[65,95],w:[0,9],g:14,p:15,sea:true,r:2}],
+  ['beach','Beach day','sun',{f:[80,100],w:[0,14],p:15,sky:[0,45],sea:true,r:3}]]],
+ ['Snow',[
+  ['sled','Sledding','sled',{f:[8,34],w:[0,15],p:30,snow:3,melt:50,back:3,r:2}],
+  ['shoe','Snowshoeing','hike',{f:[5,38],w:[0,18],p:30,snow:6,melt:60,back:5,r:2}],
+  ['snowman','Building a snowman','flake',{f:[28,40],w:[0,15],p:30,snow:3,melt:60,back:2,r:1}]]]];
+const LIBK=new Set([...LIBJ.flatMap(g=>g[1].map(x=>'j.'+x[0])),...LIBA.flatMap(g=>g[1].map(x=>'a.'+x[0]))]);
+const libItem=(job,k)=>{const x=(job?LIBJ:LIBA).flatMap(g=>g[1]).find(x=>x[0]==k);return x?cleanItem({l:x[0],n:x[1],ic:x[2],...x[3]},job):null};
+// ---- a person's own items join the ones that came with the app, so every screen treats them alike ----
+const ACT0=ACT.length,JOBS0=JOBS.length;
+function setOwn(o){
+  o=o&&typeof o=='object'?o:{};const list=(a,job)=>{const seen=new Set();return (Array.isArray(a)?a:[]).slice(0,MAXOWN).map(x=>{const c=cleanItem(x,job),k=x&&typeof x.k=='string'&&/^u[a-z0-9]{1,16}$/.test(x.k)?x.k:'';return c&&k&&!seen.has(k)&&seen.add(k)?{k,...c}:null}).filter(Boolean)},r={act:list(o.act),job:list(o.job,1)};
+  ACT.splice(ACT0,ACT.length,...r.act.map(actOf));JOBS.splice(JOBS0,JOBS.length,...r.job.map(j=>({...j,i:ICO[j.ic],own:1})));return r}
+const actOf=x=>({...x,s:x.n,i:ICO[x.ic],own:1,...(x.sea?{no:WATER}:{})});
+// what someone gets when they duplicate one: the same limits it has now. The seven jobs that came with the app become the nearest rule a person can change
+function copyOf(job,k,so){
+  if(!job){const a=rules(so.act,k);return cleanItem({...a,n:'Copy of '+a.n,ic:a.own?a.ic:k,lit:a.lit||'day',sea:a.no==WATER,l:null},0)}
+  const j=JOBS.find(x=>x.k==k),L=f=>jobLim(so.job,f);if(j.own)return cleanItem({...j,n:'Copy of '+j.n,l:null},1);
+  const R={salt:E_('snow','b',L('snow')),shovel:E_('snow','a',L('snow')),tap:E_('cold','d',L('cold'),{rest:2}),wind:E_('wind','b',L('gust')),water:E_('rain','s',L('rain'),{hrs:48,mo:'grow'}),
+   mow:GO({f:[45,95],w:[0,25],p:25,db:8,soon:4,r:2,mo:'grow',rest:4}),paint:GO({f:[50,90],w:[0,15],p:25,db:48,da:24,r:4,mo:'grow',rest:13})};
+  return cleanItem({n:'Copy of '+j.n,ic:k,...R[k]},1)}
+// ---- a rule in one line, always written from the rule itself, so it stays true after a change ----
+const inOf=v=>v==1?'1 inch':v+' inches',hrsOf=n=>n%24?`${n} hour${n==1?'':'s'}`:`${n/24} day${n==24?'':'s'}`,degR=([a,b])=>a<=-40&&b>=120?'':a<=-40?`up to ${dgs(b)}`:b>=120?`${dgs(a)} or warmer`:`${dg(a)} to ${dgs(b)}`,andL=(L,w='and')=>L.length<3?L.join(` ${w} `):L.slice(0,-1).join(', ')+` ${w} `+L[L.length-1];
+const moSay=m=>m=='grow'?'in the growing season':m?m[0]==m[1]?'in '+MON[m[0]-1]:`${MON[m[0]-1]} to ${MON[m[1]-1]}`:'';
+const icy=x=>x.at=='a'?'':', or ice'; // ice needs salt before it, but leaves nothing to clear
+const evWhat=x=>({rain:()=>x.vx?`${x.v} to ${inOf(x.vx)} of rain`:`${inOf(x.v)} of rain or more`,snow:()=>x.vx?`${x.v} to ${inOf(x.vx)} of snow${icy(x)}`:`${inOf(x.v)} of snow or more${icy(x)}`,wind:()=>`gusts of ${x.v} mph or more`,cold:()=>`${dgs(x.v)} or colder`,hot:()=>`${dgs(x.v)} or hotter`,storm:()=>'thunderstorms'})[x.e]();
+function goodSay(x){ // what sets a rule apart comes first
+  const L=[];if(x.lit=='gold')L.push('near sunrise or sunset');if(x.lit=='night')L.push('after dark');if(x.snow!=null)L.push(`${inOf(x.snow)} of snow on the ground`);if(x.db&&x.da)L.push(`dry for ${hrsOf(x.db)} before and ${hrsOf(x.da)} after`);else if(x.db)L.push(`dry for ${hrsOf(x.db)} before`);else if(x.da)L.push(`dry for ${hrsOf(x.da)} after`);if(x.soon)L.push(`rain coming within ${hrsOf(x.soon*24)}`);
+  L.push(degR(x.f));if(x.w[0]>0)L.push(`wind ${x.w[0]} to ${x.w[1]} mph`);else if(x.w[1]<60)L.push(`wind up to ${x.w[1]} mph`);if(x.g!=null)L.push(`gusts up to ${x.g}`);if(x.p<100)L.push(`rain chance up to ${x.p}%`);if(x.dew!=null)L.push(`dew point up to ${dgs(x.dew)}`);if(x.sky)L.push(x.sky[0]<=0?`cloud up to ${x.sky[1]}%`:x.sky[1]>=100?`at least ${x.sky[0]}% cloud`:`${x.sky[0]} to ${x.sky[1]}% cloud`);
+  if(x.moon!=null)L.push('little moonlight');if(x.air!=null)L.push('clean air');if(x.mo)L.push(moSay(x.mo));return L.filter(Boolean).join(', ')||'Any weather'}
+const evSay=x=>{const w=evWhat(x);return ({b:x.e=='cold'||x.e=='hot'?'Before it’s '+w:'Before '+w,d:x.e=='cold'||x.e=='hot'?'When it’s '+w:'During '+w,a:'After '+w,s:`Hold off until ${x.hrs?hrsOf(x.hrs)+' after ':'the end of '}${w}`})[x.at]+(x.mo?', '+moSay(x.mo):'')};
+const drySay=x=>`Under ${inOf(x.v)} of rain in the next ${x.days==1?'day':x.days+' days'}${x.hi!=null?`, and highs of ${dgs(x.hi)} or more`:''}${x.mo?', '+moSay(x.mo):''}`;
+const ruleSay=(x,job)=>Cap(!job||x.ty=='good'?goodSay(x):x.ty=='ev'?evSay(x):drySay(x));
+// the seven that came with the app, said the same way with their limits as they are now
+const jobSay=(k,o)=>{const L=f=>jobLim(o,f);return ({salt:()=>`Before ${inOf(L('snow'))} of snow or more, or freezing rain`,shovel:()=>`After ${inOf(L('snow'))} of snow or more, by the next morning`,tap:()=>`When it’s ${dgs(L('cold'))} or colder`,mow:()=>'Dry grass, before the next rain, in the growing season',water:()=>`Hold off until 2 days after ${inOf(L('rain'))} of rain or more`,wind:()=>`Before gusts of ${L('gust')} mph or more`,paint:()=>`${dg(50)} to ${dgs(90)}, light wind, dry for 2 days before and 1 day after`})[k]()};
+// ---- when a job of someone's own shows ----
+const inMo=(M,mo,d)=>{if(!mo)return true;if(mo=='grow')return growing(M);const m=+d.slice(5,7);return mo[0]<=mo[1]?m>=mo[0]&&m<=mo[1]:m>=mo[0]||m<=mo[1]};
+// stretches of hours that pass a test, with breaks of up to 'gap' hours between them
+function runsOf(H,test,gap){const R=[];H.forEach((x,i)=>{if(!test(x))return;const l=R[R.length-1];if(l&&i-l.e<=gap)l.e=i+1;else R.push({a:i,e:i+1})});return R}
+function evRuns(M,x){
+  const H=M.src.hours,hs=r=>H.slice(r.a,r.e),sum=(r,k)=>hs(r).reduce((s,y)=>s+(y[k]||0),0),most=v=>!x.vx||v<=x.vx,ice=y=>x.at!='a'&&y.kind=='freezing rain'&&y.pop>=50;
+  if(x.e=='rain')return runsOf(H,y=>y.rain>=.008,6).map(r=>({...r,v:sum(r,'rain')})).filter(r=>+r.v.toFixed(2)>=x.v&&most(r.v));
+  if(x.e=='snow')return runsOf(H,y=>y.snow>=.02||ice(y),6).map(r=>({...r,v:sum(r,'snow'),ice:hs(r).some(ice)})).filter(r=>r.ice||+r.v.toFixed(2)>=x.v&&most(r.v));
+  if(x.e=='wind')return runsOf(H,y=>(y.gust??y.wind)>=x.v,6).map(r=>({...r,v:max(hs(r).map(y=>y.gust??y.wind))}));
+  if(x.e=='storm')return runsOf(H,y=>y.kind=='storms'&&y.pop>=30,6).map(r=>({...r,v:max(hs(r).map(y=>y.pop))}));
+  return runsOf(H,y=>x.e=='cold'?y.t<=x.v:y.t>=x.v,3).map(r=>({...r,v:(x.e=='cold'?min:max)(hs(r).map(y=>y.t))}))}
+function ownJob(M,x){
+  const H=M.src.hours,i0=H.length-M.H.length,H1=36e5,tm=nextDate(M.nd),W=d=>dayWord(M,d),hh=i=>H[Math.min(i,H.length-1)],end=i=>i<H.length?H[i].ms:H[H.length-1].ms+H1,at=y=>`${hr(y.h)} ${W(y.d)}`,now=H[i0].ms;
+  if(x.ty=='ev'){
+    const say=r=>({rain:()=>`About ${winch(r.v)} ${winch(r.v)=='1'?'inch':'inches'} of rain ${r.a<=i0?(r.e>i0?'now':'has fallen'):onDay(M,H[r.a].d)}.`,snow:()=>r.ice&&r.v<.1?`Ice ${r.a<=i0?'now':onDay(M,H[r.a].d)}.`:`About ${inch(r.v)} ${inch(r.v)=='1'?'inch':'inches'} of snow${r.ice?' and ice':''}${r.e<=i0?', which has ended':r.e<H.length?`, ending around ${at(hh(r.e))}`:''}.`,wind:()=>`Gusts up to ${r.v} mph.`,storm:()=>`Thunderstorms, ${r.v}% around ${at(H.slice(r.a,r.e).reduce((a,y)=>y.pop>a.pop?y:a))}.`,cold:()=>`Down to ${dgs(r.v)}.`,hot:()=>`Up to ${dgs(r.v)}.`})[x.e]();
+    const R=evRuns(M,x).filter(r=>inMo(M,x.mo,H[r.a].d)),far=x.at=='b'?96:120,rest=12+(x.rest||0)*24,mk=(r,by,due,to=end(r.e))=>({by,y:say(r),from:H[r.a].ms,to,due,rest});
+    if(x.at=='b'){const r=R.find(r=>r.a>i0&&r.a<i0+far);if(!r)return null;const y=H[r.a],q=nightOfDay(y);
+      // frost in the small hours is a job for the evening before
+      return mk(r,x.e=='cold'&&y.h<11&&q>=M.nd&&(q>M.nd||M.nh<20)?`By ${q==M.nd?'this evening':q==tm?'tomorrow evening':nm(q)+' evening'}`:'Before '+at(y),y.ms)}
+    if(x.at=='s'){const n=x.hrs*H1,r=R.find(r=>r.a<i0+84&&end(r.e)+n>now&&(r.e<H.length||r.a>i0));if(!r)return null;const t=end(r.e)+n,z=zoned(M.src.tz)(t);return {...mk(r,'Until '+(z.d==M.nd?hr(z.h)+' today':W(z.d)),now,t),rest:x.rest?x.rest*24:0}}
+    if(x.at=='a'){const r=R.find(r=>r.e>i0-24&&r.a<i0+72&&r.e<H.length);return r?mk(r,r.e<=i0?'Now':'After '+at(H[r.e]),Math.max(end(r.e),now)):null}
+    const r=R.find(r=>r.e>i0&&r.a<i0+far);if(!r)return null;const a=H[Math.max(r.a,i0)],z=hh(r.e),q=nightOfDay(a),nite=(a.h>=17||a.h<10)&&x.e=='cold';
+    return mk(r,r.a<=i0?(r.e<H.length&&r.e-i0<30?'Now, until '+(z.d==M.nd?hr(z.h):at(z)):'Now'):nite?(q==M.nd?'Tonight':q<M.nd?'This morning':q==tm?'Tomorrow night':nm(q)+' night'):a.d==z.d||z.h==0?`${Cap(W(a.d))} ${span2({a:r.a,e:r.e,h:a.h})}`:`${Cap(W(a.d))} from ${hr(a.h)}`,a.ms)}
+  if(x.ty=='dry'){
+    if(!inMo(M,x.mo,M.nd))return null;const N=H.slice(i0,i0+x.days*24);if(N.length<x.days*24-6||N.some(y=>y.rain==null&&!(y.pop<=30)))return null;
+    const was=H.slice(Math.max(0,i0-24),i0).reduce((s,y)=>s+(y.rain||0),0),v=N.reduce((s,y)=>s+(y.rain||0),0),hi=max(M.days.slice(0,x.days).filter(Boolean).map(d=>d.hi));if(was+v>=x.v||x.hi!=null&&hi<x.hi)return null;
+    const to=N[N.length-1].d;return {by:'Today',y:`${v<.01?'No':'Only '+winch(v)+' inches of'} rain through ${W(to)=='today'?'tonight':W(to)}, with highs up to ${dgs(hi)}.`,from:now,to:now,due:now+12*H1,rest:(x.rest||1)*24}}
+  const R=goodRuns(M,x);if(!R.length)return null;const D=[...new Set(R.map(r=>r.d))],b=runOn(R,D[0]),one=`${Cap(W(D[0]))} ${spanN(b)}`;
+  return {by:D.length==1?one:D.length<4?Cap(andL(D.map(W),'or')):`${Cap(W(D[0]))}, or ${D.length-1} other days`,y:`${D.length==1?'':one+', '}${degs(M,b)}.${x.da>=12?` Dry for ${hrsOf(x.da)} after.`:x.db>=12?` Dry for ${hrsOf(x.db)} before.`:''}${x.soon?' Then rain.':''}`,from:now,to:now,due:M.H[b.a].ms,rest:(x.rest||1)*24}}
+const goodRuns=(M,x)=>wins(M,{...x,lit:!x.lit||x.lit=='day'?'work':x.lit},100,M.H.length).filter(r=>inMo(M,x.mo,r.d));
+// ---- what a rule would do in the forecast on screen, and when it does nothing, what is in the way ----
+function weekSay(M,x,job,air=100){
+  if(!M)return '';M.has=M.has||{};const W=d=>dayWord(M,d),off=x.mo&&!inMo(M,x.mo,M.nd)?x.mo=='grow'?'It waits for mild days with no frost.':`It shows only ${/^in/.test(moSay(x.mo))?moSay(x.mo):'from '+moSay(x.mo)}.`:'';
+  if(job&&x.ty!='good'){const r=ownJob(M,x);return r?`<b>This week:</b> it shows as “${r.by}”. ${r.y}`:`<b>This week:</b> it wouldn’t show. ${off||(x.ty=='dry'?'It isn’t dry or warm enough for this.':'Nothing like that is in the forecast.')}`}
+  const run=y=>job?goodRuns(M,y):wins(M,y,air,M.H.length),days=R=>[...new Set(R.map(r=>r.d))],D=days(run(x));if(D.length)return `<b>This week:</b> good ${andL(D.map(W))}.`;if(off)return `<b>This week:</b> it wouldn’t show. ${off}`;
+  if(x.snow!=null&&!M.gnd)return '<b>This week:</b> can’t tell yet. It needs the snow on the ground, which loads once this is on your list.';
+  // the first limit that, on its own, keeps it from showing
+  const free={f:WIDE.f,w:WIDE.w,p:100,g:null,dew:null,sky:null,moon:null,air:null,snow:null,db:0,da:0,soon:0,r:1,lit:'any'},why={f:'the temperature range',w:'the wind range',p:'the chance of rain',g:'the gust limit',dew:'the dew point',sky:'the cloud range',moon:'the moonlight',air:'the air quality',snow:'the snow on the ground',db:'the dry time before it',da:'the dry time after it',soon:'the rain that has to follow',r:'the number of hours in a row',lit:'the time of day'},L=Object.keys(free).filter(k=>x[k]!=null&&run({...x,[k]:free[k]}).length);
+  return `<b>This week:</b> it wouldn’t show. ${L.length?`What’s in the way is ${andL(L.slice(0,2).map(k=>why[k]),'or')}.`:'More than one limit is in the way.'}`}
+// ---- sharing: the items themselves, packed into a link or a code. No places, and nothing kept anywhere else ----
+const packOwn=L=>{const b=new TextEncoder().encode(JSON.stringify(L.map(([t,x])=>{const {k,...y}=x;return [t,y]})));let s='';b.forEach(c=>s+=String.fromCharCode(c));return 'W1'+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+function unpackOwn(t){ // takes a whole link or just its code. Gives null for anything that isn't one
+  t=String(t).slice(0,60000);const m=/(?:#add=|^\s*)(W1[A-Za-z0-9_-]+)\s*$/.exec(t.replace(/\s+/g,''));if(!m)return null;
+  try{const s=atob(m[1].slice(2).replace(/-/g,'+').replace(/_/g,'/')),a=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(s,c=>c.charCodeAt(0))));if(!Array.isArray(a))return null;
+    const L=a.slice(0,2*MAXOWN).map(e=>{if(!Array.isArray(e))return null;const t=e[0]==='job'?'job':e[0]==='act'?'act':'',x=t&&cleanItem(e[1],t=='job');return x&&[t,x]}).filter(Boolean);return L.length?L:null}catch{return null}}
+const sameItem=(a,b)=>{const f=x=>{const {k,l,...y}=x;return JSON.stringify(Object.entries(y).sort())};return f(a)==f(b)};
 
 // ---- the temperature measured near you, from the closest weather station with a fresh reading. Without one, the forecast for the hour stands in, and the app says so ----
 const FRESH=90*6e4,NEAR=12; // no older than 90 minutes, no farther than 12 miles
@@ -708,11 +970,118 @@ async function install(m){
 const welcome=()=>`<main class="wel"><p class="who"><b>Weather</b> from weather.gov. No ads, no account.</p>${tour()}<div class="wf"><h3>Start with your place</h3>${FORM}${LOC}<div class="msg" role="status"></div>${installed()?'':'<button class="lnk" data-do="install">Install as an app</button>'}</div></main>`;
 const aboutRow=()=>SNAP?'':`<div class="fold"><h3>About this app</h3><button class="wide" data-do="tour">Take the tour</button>${installed()?'':'<button class="wide" data-do="install">Install as an app</button>'}<div class="msg" role="status"></div></div>`;
 
+// ---- the pop-up for adding your own: the ready-made list, one form for making, copying and changing, the icons, and sharing ----
+const BK=`<svg ${'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'}><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>`;
+let STK=[],AD=1,FM=null,SR=null,GT=null; // where Back goes, the side showing (1 for jobs), the item in the form, what to share, what someone sent
+const icoI=(k,z=26)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${ICO[k]||ICO.star}</svg>`,side_=j=>j?'job':'act',ownOf=j=>S.own[side_(j)];
+const topBar=(t,back=1)=>`<h2 class="bt">${back?`<button class="ib bk" data-own="back" aria-label="Back">${BK}</button>`:''}<span>${t}</span><button class="ib" data-do="close" aria-label="Close">${I.x}</button></h2>`;
+const itemRow=(ic,n,say,main,end)=>`<div class="rw"><button class="rb" data-own="${main}">${icoI(ic)}<span><b>${n}</b><small>${say}</small></span></button>${end}</div>`;
+// the buttons under the switch in Settings: copy one you have, or add more
+const ownBar=j=>`<div class="ob"><button data-own="dup:${j}">Duplicate one</button><button class="dn" data-own="more:${j}">Add more</button></div>`;
+const ownList=(j,rows)=>rows?`<h4>Yours</h4>${rows}<button class="wide" data-own="share">Share yours</button><h4>Came with the app</h4>`:'';
+const DIALOG={more:'Add more',form:'Set it up',icons:'Pick an icon',dup:'Duplicate one',share:'Share yours',got:'Add these?',code:'Add from a code'};
+const PAGES={
+ more(){const mine=new Set(ownOf(AD).map(x=>x.l));
+  return topBar('Add more')+`<div class="sg" role="group" aria-label="Jobs or activities">${[[1,'House and yard jobs'],[0,'Activities']].map(([j,t])=>`<button data-own="side:${j}" class="${j==AD?'on':''}" aria-pressed="${j==AD}">${t}</button>`).join('')}</div>
+  <button class="mk1" data-own="new"><i>+</i><span><b>Make your own</b><small>Name it, pick an icon, set its weather</small></span></button>
+  <p class="cap up">Or start from one of these. Tap + to add it as it is, or tap its name to change it first.</p>
+  ${(AD?LIBJ:LIBA).map(([g,L])=>`<h4>${g}</h4>${L.map(([k])=>{const x=libItem(AD,k),on=mine.has(k);return itemRow(x.ic,x.n,ruleSay(x,AD),`lib:${k}`,`<button class="plus${on?' on':''}" data-own="${on?'has':'add'}:${k}" aria-label="${on?x.n+' is on your list. Change it':'Add '+x.n}">${on?'✓':'+'}</button>`)}).join('')}`).join('')}
+  <button class="wide" data-own="code">Add from a code someone sent</button>`},
+ dup(){const L=AD?JOBS:ACT;return topBar('Duplicate one')+`<p class="cap up">Your copy starts with the same rule. The one you copy stays as it is.</p>${L.filter(x=>x.own).concat(L.filter(x=>!x.own)).map(x=>`<div class="rw"><button class="rb" data-own="copy:${x.k}">${icoI(x.own?x.ic:x.k)}<span><b>${x.n}</b><small>${AD&&!x.own?jobSay(x.k,S.job):ruleSay(AD||x.own?x:rules(S.act,x.k),AD)}</small></span><em>${BK}</em></button></div>`).join('')}`},
+ form(){return topBar(FM.title)+formBody()},
+ icons(){return topBar('Pick an icon')+ICOS.map(([t,L])=>`<h4>${t}</h4><div class="gd">${L.map(k=>`<button data-own="ic:${k}" class="${k==FM.x.ic?'on':''}" aria-label="${k}" aria-pressed="${k==FM.x.ic}">${icoI(k,27)}</button>`).join('')}</div>`).join('')},
+ share(){const A=shareable(),L=A.filter(([t,x])=>SR.has(x.k)),n=L.length;return topBar('Share yours')+`<p class="cap up">Send these to someone, or to your other phone or computer.</p>${A.map(([t,x])=>pickRow(`pick:${x.k}`,SR.has(x.k),x,t=='job')).join('')}
+  ${n?`<button class="wide dn" data-own="send">Send the link</button><button class="wide" data-own="copycode">Copy it as a code</button>`:'<p class="cap">Turn on at least one to share it.</p>'}<p class="cap">The link holds only ${n==1?'this item':'these items'}. Your places and other settings aren’t in it. Someone without the app gets the app along with ${n==1?'it':'them'}. On an iPhone with the app on its home screen, send the code instead, because links open in Safari there.</p>`},
+ got(){const n=GT.on.filter(Boolean).length;return topBar(`Add ${GT.L.length==1?'this':'these '+GT.L.length}?`,STK.length)+`<p class="cap up">Someone shared ${GT.L.length==1?'this':'these'} with you. Nothing is added until you say so.</p>${GT.L.map(([t,x],i)=>pickRow(`want:${i}`,GT.on[i],x,t=='job',GT.had[i]?'Already on your list':t=='job'?'House and yard job':'Activity')).join('')}
+  <button class="wide dn" data-own="take"${n?'':' disabled'}>${n==GT.L.length&&n>1?`Add all ${n}`:n==1?'Add it':`Add ${n}`}</button><button class="wide" data-do="close">Not now</button>`},
+ code(){return topBar('Add from a code')+'<p class="cap up">Paste the code or the whole link that someone sent you.</p><textarea id="cd" rows="5" aria-label="Code or link" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><p class="msg" role="status"></p><button class="wide dn" data-own="check">See what’s in it</button>'}};
+const pickRow=(d,on,x,job,tag)=>`<button class="tg pk1" role="switch" aria-checked="${!!on}" data-own="${d}">${icoI(x.ic)}<span><b>${x.n}</b>${tag?`<small>${tag}</small>`:''}<small>${ruleSay(x,job)}</small></span><i></i></button>`;
+const shareable=()=>[...S.own.job.map(x=>['job',x]),...S.own.act.map(x=>['act',x])];
+// ---- moving between the pages of the pop-up. Settings comes back with the same parts open and at the same place ----
+const sheetAt=()=>{const b=dlg().querySelector('.sheet');return {sh:SH,y:b?b.scrollTop:0,open:[...dlg().querySelectorAll('details[open]')].map(x=>x.dataset.k)}};
+function ownShow(sh,y=0,open=[]){const q=dlg();SH=sh;if(sh=='set')q.innerHTML=sheet();else q.innerHTML=`<div class="sheet own">${PAGES[sh]()}</div>`;q.setAttribute('aria-label',sh=='set'?'Settings':DIALOG[sh]);open.forEach(k=>{const d=q.querySelector(`details[data-k="${k}"]`);if(d)d.open=true});if(!q.open)q.showModal();q.querySelector('.sheet').scrollTop=y;if(sh=='form')week()}
+function ownGo(sh){STK.push(sheetAt());ownShow(sh);const b=dlg().querySelector('.bk');if(b)b.focus({preventScroll:true})}
+function ownBack(n=1){let p=null;while(n-->0&&STK.length)p=STK.pop();if(p)ownShow(p.sh,p.y,p.open);else dlg().close()}
+// the same page again, after something on it changed
+function ownStay(){const p=sheetAt(),f=document.activeElement,k=f&&f.dataset&&(f.dataset.own?`[data-own="${f.dataset.own}"]`:f.dataset.of?`[data-of="${f.dataset.of}"]`:'');ownShow(p.sh,p.y,p.open);if(k){const n=dlg().querySelector(k);if(n)n.focus({preventScroll:true})}}
+// ---- keeping them ----
+let ownN=0;const newKey=()=>'u'+Date.now().toString(36)+(ownN++).toString(36)+Math.floor(Math.random()*1296).toString(36);
+function ownPut(o){S.own=setOwn(o);S.act=cleanAct(S.act);S.job=cleanJob(S.job);save();shown='';draw();checkSides()}
+function ownAdd(L){let n=0;const o={act:S.own.act.slice(),job:S.own.job.slice()};for(const [t,x] of L)if(o[t].length<MAXOWN){o[t].push({...x,k:newKey()});n++}ownPut(o);return n}
+const FULL=`That’s ${MAXOWN}, which is as many as it can hold. Remove one first`,addedSay=j=>j?S.job.show?'Added. It shows when the weather calls for it':'Added. House and yard jobs are switched off right now':S.act.show?'Added. It shows on days that suit it':'Added. Activity icons are switched off right now';
+// ---- the form: make one, copy one or change one ----
+const GOOD0={f:[50,85],w:[0,15],p:20,r:2,lit:'day'},RULE0={good:GOOD0,ev:{e:'rain',at:'b',v:.25,vx:null},dry:{v:.25,days:3,hi:75}};
+const LEFT={salt:'The original also says when it’s too cold for plain salt. A copy leaves that out.',shovel:'The original also says when the snow will harden. A copy leaves that out.',mow:'The original picks a weekend day when it can. A copy lists each good day.',wind:'The original changes its words in the warm months. A copy keeps the name you give it.'};
+function openForm(o){FM={note:'',k:'',pick:false,...o};ownGo('form')}
+const isDeg=(f,x)=>f=='f'||f=='dew'||f=='hi'||f=='v'&&FM.job&&x.ty=='ev'&&(x.e=='cold'||x.e=='hot');
+const fVal=(f,i)=>{const x=FM.x,v=i==null?x[f]:Array.isArray(x[f])?x[f][i]:null;if(v==null||WIDE[f]&&v==WIDE[f][i]||f=='p'&&v>=100)return '';return isDeg(f,x)?dg(v):v};
+const inp=(f,i,t,ph='any',dec)=>`<input type="number" inputmode="${dec?'decimal':'numeric'}" step="any" value="${fVal(f,i)}" placeholder="${ph}" data-of="${f}${i==null?'':'.'+i}" aria-label="${t}${i==null?'':i?', most':', least'}">`;
+const row1=(f,t,u,ph,dec)=>`<div class="lmr"><span>${t}</span>${inp(f,null,t,ph,dec)}<u>${u}</u></div>`,row2=(f,t,u)=>`<div class="lmr"><span>${t}</span>${inp(f,0,t)}<em>to</em>${inp(f,1,t)}<u>${u}</u></div>`;
+const sel=(f,t,v,L)=>`<div class="lmr"><span>${t}</span><select data-of="${f}" aria-label="${t}">${L.map(([k,n])=>`<option value="${k}"${k==v?' selected':''}>${n}</option>`).join('')}</select></div>`;
+function seasonRows(x){const m=x.mo,k=m=='grow'?'grow':m?'mon':'';return sel('mo','Time of year',k,[['','All year'],['grow','Growing season'],['mon','Certain months']])+(k=='mon'?sel('mo.0','From',m[0],MON.map((n,i)=>[i+1,n]))+sel('mo.1','Through',m[1],MON.map((n,i)=>[i+1,n])):k=='grow'?'<p class="cap">Mild days with no frost in the forecast.</p>':'')}
+function formBody(){
+  const x=FM.x,j=FM.job,good=!j||x.ty=='good',deg=DC(),E=EV[x.e]||EV.rain;
+  const F=good?row2('f','Feels like',deg)+row2('w','Wind','mph')+row1('p','Chance of rain or snow up to','%')+row1('r','Good hours in a row, at least','hrs','2')+row1('db','Dry before it, at least','hrs','0')+row1('da','Dry after it, at least','hrs','0')+(j?row1('soon','Only if rain follows within','days','–'):'')+sel('lit','Time of day',x.lit||'day',Object.entries(LITS))+(j?seasonRows(x):'')
+     +`<details class="fold" data-k="xtra"><summary><h3>More limits<span>${['g','dew','sky','air','snow','moon'].filter(f=>x[f]!=null).length+(x.sea?1:0)||'None'} set</span></h3></summary>${row1('g','Gusts up to','mph')}${row1('dew','Dew point up to',deg)}${row2('sky','Cloud','%')}${row1('air','Air quality up to','')}${x.lit=='night'?row1('moon','Moon lit up to','%'):''}${j?'':row1('snow','Snow on the ground, at least','in')+(x.snow?row1('melt','Snow lost to melting, up to','%')+row1('back','Look back over','days','5'):'')+`<button class="tg" role="switch" aria-checked="${!!x.sea}" data-own="sea"><span>It’s on the water</span><i></i></button>`}</details>`
+   :x.ty=='ev'?sel('e','What weather',x.e,Object.entries(EV).map(([k,v])=>[k,v[0]]))+(x.e=='storm'?'':row1('v',x.e=='cold'?'At or below':x.e=='hot'?'At or above':x.e=='wind'?'Gusts of at least':'At least',E[1]=='°'?deg:E[1],'',1))+(E[1]=='in'?row1('vx','No more than','in','any',1):'')+sel('at','When to do it',x.at,Object.entries(ATS))+(x.at=='s'?row1('hrs','And after that, wait','hrs','0'):'')+seasonRows(x)
+   :row1('v','Less rain than','in','',1)+row1('days','Over the next','days','3')+row1('hi','Highs of at least',deg)+seasonRows(x);
+  return `${FM.pick?`<div class="sg" role="group" aria-label="What is it">${[[1,'Job to do'],[0,'Activity']].map(([k,t])=>`<button data-own="kind:${k}" class="${k==j?'on':''}" aria-pressed="${k==j}">${t}</button>`).join('')}</div>`:''}
+  <div class="two1"><label><small>Name</small><input class="nmi" value="${esc(x.n||'')}" maxlength="40" data-of="n" placeholder="${j?'Such as Wash the car':'Such as Golf'}" autocomplete="off"></label><div><small>Icon</small><button class="icb" data-own="icons" aria-label="Change the icon">${icoI(x.ic,26)}${BK}</button></div></div>
+  ${j?`<h4>When should it show?</h4><div class="sg" role="group" aria-label="When should it show">${[['good','Good weather'],['ev','Bad weather'],['dry','Dry spell']].map(([k,t])=>`<button data-own="ty:${k}" class="${k==x.ty?'on':''}" aria-pressed="${k==x.ty}">${t}</button>`).join('')}</div><p class="cap">${{good:'On days that suit it, like washing the car.',ev:'Before, during or after rain, snow, wind, cold, heat or storms.',dry:'When little rain is coming, like watering.'}[x.ty]}</p>`:'<h4>What counts as good</h4>'}
+  <div class="fr">${F}${j?row1('rest','Once ticked off, keep it away for','days','0'):''}</div>${good?'<p class="cap">Leave a box empty if it doesn’t matter. Dry means no rain or snow, and a chance of 30% or less.</p>':''}${FM.note?`<p class="cap">${FM.note}</p>`:''}
+  <div class="ft"><p class="pv" id="wk" role="status"></p><p class="msg err" role="alert"></p><button class="wide dn" data-own="save">${FM.k?'Save':j?'Add to my jobs':'Add to my activities'}</button></div>${FM.k?'<button class="wide" data-own="drop">Remove it</button>':''}`}
+const formItem=()=>cleanItem({...FM.x,n:cleanName(FM.x.n)||'It'},FM.job);
+function week(){const e=document.getElementById('wk');if(e){const t=safe(weekSay,M,formItem(),FM.job,S.act.air);e.innerHTML=t;e.hidden=!t}}
+// typing changes the green line at once. Leaving a box puts its number within reason
+function formType(e,done){
+  const [f,i]=e.dataset.of.split('.'),x=FM.x;
+  if(f=='n'){x.n=e.value;if(done)e.value=x.n=cleanName(x.n);return}
+  if(e.tagName=='SELECT'){if(f=='mo')x.mo=i!=null?x.mo.map((m,k)=>k==i?+e.value:m):e.value=='mon'?[4,10]:e.value||null;else{x[f]=e.value;if(f=='e'){x.v=EV0[e.value]??null;x.vx=null}if(f=='at'&&e.value=='s'&&x.hrs==null)x.hrs=24;if(f=='lit'&&e.value!='night')x.moon=null}ownStay();return}
+  const raw=e.value.trim()===''?NaN:+e.value,up=i==1||f=='dew'||f=='v'&&x.e=='cold';let v=Number.isFinite(raw)?isDeg(f,x)?up?undg(Math.round(raw)+1)-1:undg(Math.round(raw)):raw:null;
+  if(i!=null){const p=Array.isArray(x[f])?x[f].slice():WIDE[f].slice();p[i]=v??WIDE[f][i];x[f]=p}else x[f]=v;
+  if(done){const c=formItem();x[f]=c[f]??(i!=null?WIDE[f].slice():null);dlg().querySelectorAll(`[data-of^="${f}"]`).forEach(o=>{const [g,k]=o.dataset.of.split('.');if(g==f)o.value=fVal(f,k==null?null:+k)});if(f=='snow'&&!x.snow==!!dlg().querySelector('[data-of="melt"]')){ownStay();return}}
+  week()}
+// ---- every tap in the pop-up ----
+function ownTap(d,b){
+  const [a,v]=d.split(':');
+  if(a=='back')ownBack();
+  else if(a=='more'||a=='dup'){AD=+v;ownGo(a)}
+  else if(a=='side'){AD=+v;ownShow('more')}
+  else if(a=='code')ownGo('code');
+  else if(a=='new')openForm({title:'Make your own',job:AD,pick:true,x:{n:'',ic:'star',ty:'good',...GOOD0}});
+  else if(a=='lib'){const x=libItem(AD,v);openForm({title:x.n,job:AD,x})}
+  else if(a=='add'){if(ownOf(AD).length>=MAXOWN)return toast(FULL);ownAdd([[side_(AD),libItem(AD,v)]]);ownStay();toast(addedSay(AD))}
+  else if(a=='has'||a=='edit'){const j=a=='has'?AD:+v[0],x=a=='has'?ownOf(AD).find(x=>x.l==v):ownOf(j).find(x=>x.k==v.slice(1));if(x)openForm({title:'Change it',job:j,k:x.k,x:{...x}})}
+  else if(a=='copy'){const x=copyOf(AD,v,S);openForm({title:'Your copy',job:AD,note:AD&&LEFT[v]||'',x})}
+  else if(a=='kind'){FM.job=+v;if(FM.job&&!FM.x.ty)FM.x.ty='good';if(!FM.job)FM.x={...GOOD0,...FM.x};ownStay()}
+  else if(a=='ty'){const x=FM.x;if(v!=x.ty){FM.was={...FM.was,[x.ty]:x};FM.x={...(FM.was[v]||RULE0[v]),n:x.n,ic:x.ic,l:x.l,mo:x.mo,rest:x.rest,ty:v}}ownStay()} // each kind of rule keeps what was typed in it
+  else if(a=='sea'){FM.x.sea=!FM.x.sea;ownStay()}
+  else if(a=='icons')ownGo('icons');
+  else if(a=='ic'){FM.x.ic=v;ownBack()}
+  else if(a=='save'){
+    const j=FM.job,t=side_(j),x=cleanItem(FM.x,j);if(!x){dlg().querySelector('.err').textContent='Give it a name first.';dlg().querySelector('.nmi').focus();return}
+    if(FM.k)ownPut({...S.own,[t]:S.own[t].map(o=>o.k==FM.k?{...x,k:o.k}:o)});else{if(S.own[t].length>=MAXOWN)return toast(FULL);ownAdd([[t,x]])}
+    AD=j;ownBack();toast(FM.k?'Saved':addedSay(j))}
+  else if(a=='drop'){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap again to remove it';return}const t=side_(FM.job);ownPut({...S.own,[t]:S.own[t].filter(o=>o.k!=FM.k)});ownBack();toast('Removed')}
+  else if(a=='share'){SR=new Set(shareable().map(([,x])=>x.k));ownGo('share')}
+  else if(a=='pick'){SR.has(v)?SR.delete(v):SR.add(v);ownStay()}
+  else if(a=='send'||a=='copycode')sendOwn(a=='send');
+  else if(a=='check'){const L=unpackOwn(document.getElementById('cd').value);if(!L)dlg().querySelector('.msg').textContent='That code isn’t whole. Copy all of it and try again.';else gotOwn(L)}
+  else if(a=='want'){GT.on[+v]=!GT.on[+v];ownStay()}
+  else if(a=='take'){const L=GT.L.filter((_,i)=>GT.on[i]),n=ownAdd(L);STK=[];dlg().close();toast(n<L.length?`Added ${n}. The rest didn’t fit, because a list holds ${MAXOWN}`:`Added ${n==1?L[0][1].n:n}. Change ${n==1?'it':'them'} in Settings`)}}
+async function sendOwn(link){
+  const code=packOwn(shareable().filter(([,x])=>SR.has(x.k))),url=location.origin+location.pathname+'#add='+code,n=SR.size;
+  if(link&&navigator.share)try{await navigator.share({title:'For your weather app',text:`${n==1?'A job or activity':n+' jobs and activities'} for your weather app`,url});return}catch(e){if(e&&e.name=='AbortError')return}
+  try{await navigator.clipboard.writeText(link?url:code);toast(link?'Link copied. Paste it in a message':'Code copied. Paste it in a message')}catch{const q=dlg().querySelector('.sheet');let t=q.querySelector('textarea');if(!t){t=document.createElement('textarea');t.rows=5;t.readOnly=true;t.setAttribute('aria-label','Copy this');q.append(t)}t.value=link?url:code;t.scrollIntoView();t.select();toast('Copy the text at the bottom')}}
+// ---- what someone sent. It is checked part by part, shown first, and added only on a tap ----
+function gotOwn(L){const had=L.map(([t,x])=>S.own[t].some(o=>sameItem(o,x)));GT={L,had,on:had.map(h=>!h)};if(dlg().open)ownGo('got');else{STK=[];ownShow('got')}}
+function ownLink(){if(!/^#add=/i.test(location.hash))return;const L=unpackOwn(location.hash);history.replaceState(null,'',location.pathname+location.search);if(L)gotOwn(L);else toast('That link didn’t come through whole. Ask for it again')}
+
 // ---- the app ----
 const SNAP=window.SNAP||null,KEY='bh-weather-v1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
-const saved=store.get(),S={places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false,xl:saved.xl,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,al:saved.al||{},frame:0,moon:0,dark:0,
+const saved=store.get(),OWN=setOwn(saved.own),S={own:OWN,places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false,xl:saved.xl,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,al:saved.al||{},frame:0,moon:0,dark:0,
   look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),home:saved.home===true,first:saved.first===true,ed:saved.ed!==false,c:saved.c===true,act:cleanAct(saved.act),shut:Array.isArray(saved.shut)?['best','jobs','good','orbit','phases','weeks','look'].filter(k=>saved.shut.includes(k)):saved.icons===false?['good']:[],act7:saved.act7!==false,job:cleanJob(saved.job),done:saved.done&&typeof saved.done=='object'?saved.done:{},undo:null,air:saved.air||{},gnd:saved.gnd||{},obs:saved.obs||{}};
 // ---- what can be shown: every part, its name and the tab it lives on. Each tab, and My page, can leave parts out; My page has its own order ----
 const PARTS=[['doing','Best times outside',0],['jobs','Around the house',0],['wheel','24-hour wheel',0],['today','Today in four parts',0],['five','Next 5 days',1],['air','Air quality',1],['amt','Rain and snow bars',1],['pop','Rain chance and cloud',1],['temp','Temperature curve',1],['wind','Wind curve',1],['radar','Radar',3],['seven','7 days by time of day',2],['moon','Moon tonight',4],['orbit','Why the Moon looks that way',4],['cal','Moon phases and calendar',4],['sky','Night sky',4]];
@@ -721,7 +1090,7 @@ S.off=known(saved.off);S.myOff=known(saved.myOff);S.ord=Array.isArray(saved.ord)
 S.noTab=Array.isArray(saved.noTab)?[0,1,2,3,4,5].filter(i=>saved.noTab.includes(i)):[];if(S.noTab.length>5)S.noTab=[];
 if(S.bands)TEMP=S.bands;CELS=S.c;SHUT=S.shut;
 if(S.at>=S.places.length)S.at=0;
-const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,first:S.first,ed:S.ed,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,shut:S.shut,act7:S.act7,job:S.job,done:S.done,air:S.air,gnd:S.gnd,obs:S.obs});
+const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,first:S.first,ed:S.ed,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,shut:S.shut,act7:S.act7,own:S.own,job:S.job,done:S.done,air:S.air,gnd:S.gnd,obs:S.obs});
 const nowMs=()=>SNAP?SNAP.now:Date.now();
 const get=async(u,ms=15e3,tries=3)=>{for(let i=0;;i++){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(r.ok)return await r.json();if(r.status==404)throw Object.assign(new Error('not found'),{stop:1});throw new Error(r.status)}catch(e){if(e.stop||i>=tries-1)throw e;await new Promise(z=>setTimeout(z,700*(i+1)))}finally{clearTimeout(t)}}};
 async function load(p){
@@ -752,7 +1121,7 @@ const asked={};
 async function side(o,p,age,f){const k=id(p),n=(o==S.air?'a':o==S.gnd?'g':'o')+k,c=o[k];if(asked[n]||c&&nowMs()-Math.max(c.at||0,c.err||0)<(c.err>(c.at||0)?5*6e4:age))return;asked[n]=1;
   try{o[k]={...await f(p,nowMs()),at:nowMs()}}catch(e){o[k]={...c,err:nowMs()};console.warn('extra data:',e&&e.message)}
   delete asked[n];if(S.places.some(x=>id(x)==k))save();else delete o[k];draw();const e=document.getElementById('sn');if(e&&M)e.textContent=snowSay(M.gnd,nowMs(),rules(S.act,'ski').back)}
-const skiable=p=>{const d=S.data[id(p)];return S.act.show&&!S.act.off.includes('ski')&&!!d&&d.hours.some(x=>x.t<=45)};
+const skiable=p=>{const d=S.data[id(p)];return actsOn(S.act).some(a=>a.snow!=null)&&!!d&&d.hours.some(x=>x.t<=45)};
 function checkSides(){const p=here();if(!p||SNAP)return;side(S.air,p,36e5,airFor);if(S.data[id(p)])side(S.obs,p,6*6e4,obsFor);if(skiable(p))side(S.gnd,p,6*36e5,snowFor)}
 const airNow=()=>{const a=S.air[id(here())];return a&&a.v&&nowMs()-a.at<24*36e5?a:null},gndNow=()=>{const g=S.gnd[id(here())];return g&&(g.v||g.s)&&nowMs()-g.at<36*36e5?g:null};
 const alerts=()=>{const a=here()&&S.al[id(here())],L=a?a.L.filter(x=>!x.off||x.off>nowMs()):[],w=M&&!L.some(x=>/air quality|smoke/i.test(x.event))&&airAlert(M);return w?L.concat(w):L},alOld=()=>{const a=S.al[id(here())];return !a||!(nowMs()-a.at<=15*6e4)},unsure=()=>{const k=here()&&id(here());return !!k&&alOld()&&!!((S.al[k]||{}).err||alLate==k)};
@@ -867,11 +1236,12 @@ function bandAdd(){const B=wholeBands(),l=B[B.length-1];if(l[0]>125){toast('Ther
 function bandDrop(i){const B=wholeBands();B.splice(i,1);B[0][0]=-99;setBands(B)}
 // ---- activities: which ones to look for, and the limits each one has to meet ----
 let actEd='';
+const ownRow=(j,x)=>`<div class="ar1">${sw_((j?'job:':'act:')+x.k,!(j?S.job:S.act).off.includes(x.k),icoI(x.ic,24)+x.n)}<button class="lm" data-own="edit:${j}${x.k}" aria-label="Change ${x.n}">Change</button></div>`;
 const limShow=(f,v)=>LIM[f][1]=='°'?dg(v):v,limUnit=f=>LIM[f][1]=='°'?DC():LIM[f][1];
 function limRow(k,f,v){const two=Array.isArray(v),[t]=LIM[f],n=(i,x)=>`<input type="number" inputmode="numeric" value="${limShow(f,x)}" data-lim="${k}.${f}.${i}" aria-label="${t}${two?i?', most':', least':''}">`;return `<div class="lmr"><span>${k=='ski'&&f=='p'?'Chance of rain up to':t}</span>${two?`${n(0,v[0])}<em>to</em>${n(1,v[1])}`:n(0,v)}<u>${limUnit(f)}</u></div>`}
 function actFold(){
   const all=sw_('acts',S.act.show,'<b>Show activity icons</b>');if(!S.act.show)return all+'<p>Off on every screen. Your choices and limits are kept for when you turn it back on.</p>';
-  return `${all}${sw_('g7',S.act7,'Icons on the 7 days table')}<p>Icons show on 24 hours, 5 days, 7 days and My page when the weather suits them. Tap Limits to change what counts as good.</p>${ACT.map(a=>{const r=rules(S.act,a.k),open=actEd==a.k,own=!!S.act.lim[a.k];
+  return `${all}${sw_('g7',S.act7,'Icons on the 7 days table')}<p>Icons show on 24 hours, 5 days, 7 days and My page when the weather suits them. Tap Limits to change what counts as good.</p>${ownBar(0)}${ownList(0,ACT.filter(a=>a.own).map(a=>ownRow(0,a)).join(''))}${ACT.filter(a=>!a.own).map(a=>{const r=rules(S.act,a.k),open=actEd==a.k,own=!!S.act.lim[a.k];
    return `<div class="ar1" data-row="${a.k}">${sw_('act:'+a.k,!S.act.off.includes(a.k),`${actI(a,24)}${a.n}`)}<button class="lm" data-lims="${a.k}" aria-expanded="${open}" aria-label="Limits for ${a.n}">Limits</button></div>${open?`<div class="lims">${Object.keys(LIM).filter(f=>a[f]!=null).map(f=>limRow(a.k,f,r[f])).join('')}${a.when?`<p>${a.when}</p>`:''}${a.k=='ski'&&M?`<p id="sn">${snowSay(M.gnd,nowMs(),r.back)}</p>`:''}${a.no?`<p>${a.no}</p>`:''}<button class="wide" data-limr="${a.k}"${own?'':' hidden'}>Put back the starting limits</button></div>`:''}`}).join('')}
   <div class="lmr all"><span>Air quality up to, for all of them</span><input type="number" inputmode="numeric" value="${S.act.air}" data-lim="air" aria-label="Air quality up to, for all of them"></div><p>All but stargazing need daylight, and thunderstorms or an official storm warning rule everything out.</p>`}
 // a typed limit is kept within reason, and the two ends of a range can't cross. The sheet isn't drawn again, so moving from box to box is smooth
@@ -897,12 +1267,12 @@ function tickOff(k){
   if(k=='undo'){if(S.undo){S.done={...S.done};if(S.undo.was)S.done[p+S.undo.k]=S.undo.was;else delete S.done[p+S.undo.k];S.undo=null}}
   else{const j=jobsLeft(M,S.job,doneNow()).find(j=>j.k==k);if(!j)return;S.undo={p:id(here()),k,t:j.t,was:S.done[p+k]};S.done=Object.fromEntries(Object.entries(S.done).filter(([,v])=>v>ms-864e5));S.done[p+k]=jobUntil(j,ms)}
   save();draw()}
-const jobFold=()=>{const all=sw_('jobs',S.job.show,'<b>Show house and yard jobs</b>');if(!S.job.show)return all+'<p>Off on every screen. Your choices and limits are kept for when you turn it back on.</p>';return `${all}<p>They show on 24 hours and My page when the weather calls for them.</p>${JOBS.map(j=>`<div class="ar1">${sw_('job:'+j.k,!S.job.off.includes(j.k),`${jobI(j,24)}${j.n}`)}</div>`).join('')}${Object.keys(JLIM).map(f=>{const [t,u]=JLIM[f],v=jobLim(S.job,f);return `<div class="lmr"><span>${t}</span><input type="number" inputmode="decimal" step="any" value="${u=='°'?dg(v):v}" data-jlim="${f}" aria-label="${t}"><u>${u=='°'?DC():u}</u></div>`}).join('')}`};
+const jobFold=()=>{const all=sw_('jobs',S.job.show,'<b>Show house and yard jobs</b>');if(!S.job.show)return all+'<p>Off on every screen. Your choices and limits are kept for when you turn it back on.</p>';return `${all}<p>They show on 24 hours and My page when the weather calls for them.</p>${ownBar(1)}${ownList(1,JOBS.filter(j=>j.own).map(j=>ownRow(1,j)).join(''))}${JOBS.filter(j=>!j.own).map(j=>`<div class="ar1">${sw_('job:'+j.k,!S.job.off.includes(j.k),`${jobI(j,24)}${j.n}`)}</div>`).join('')}${Object.keys(JLIM).map(f=>{const [t,u]=JLIM[f],v=jobLim(S.job,f);return `<div class="lmr"><span>${t}</span><input type="number" inputmode="decimal" step="any" value="${u=='°'?dg(v):v}" data-jlim="${f}" aria-label="${t}"><u>${u=='°'?DC():u}</u></div>`}).join('')}`};
 function jobChange(e){const f=e.dataset.jlim,deg=JLIM[f][1]=='°',raw=e.value.trim()===''?NaN:+e.value,was=jobLim(S.job,f);if(Number.isFinite(raw)&&raw!=(deg?dg(was):was))S.job=cleanJob({...S.job,lim:{...S.job.lim,[f]:deg?undg(Math.round(raw)+1)-1:raw}});const v=jobLim(S.job,f);e.value=deg?dg(v):v;save();draw()}
 function about(p){const L=(p==MY?S.ord.filter(onMy):partsOf(p<3&&shape()=='desk'?0:p).map(x=>x[0]).filter(on)).filter(k=>k!='jobs'||S.job.show),q=dlg();SH='info';q.setAttribute('aria-label','About this page');q.innerHTML=aboutSheet(M,L,{act:S.act,act7:S.act7,icons:actsOn(S.act).length>0});if(!q.open)q.showModal();q.querySelector('.sheet').scrollTop=0}
 // draws the open sheet again where it stands: same folds open, same place, same button in focus
 function paint(msg){
-  const q=dlg(),b=q.querySelector&&q.querySelector('.sheet'),y=b?b.scrollTop:0,open=b?[...q.querySelectorAll('details[open]')].map(x=>x.dataset.k):[],f=document.activeElement,ks=['do','sw','v','up','bs','b','bx','lims','jlim'].filter(k=>f&&q.contains(f)&&f.dataset&&f.dataset[k]!=null).map(k=>`[data-${k}="${f.dataset[k]}"]`).join('')+(f&&f.dataset&&f.dataset.by?`[data-by="${f.dataset.by}"]`:'')+(f&&f.dataset&&f.dataset.f?`[data-f="${f.dataset.f}"]`:'');
+  const q=dlg(),b=q.querySelector&&q.querySelector('.sheet'),y=b?b.scrollTop:0,open=b?[...q.querySelectorAll('details[open]')].map(x=>x.dataset.k):[],f=document.activeElement,ks=['do','own','sw','v','up','bs','b','bx','lims','jlim'].filter(k=>f&&q.contains(f)&&f.dataset&&f.dataset[k]!=null).map(k=>`[data-${k}="${f.dataset[k]}"]`).join('')+(f&&f.dataset&&f.dataset.by?`[data-by="${f.dataset.by}"]`:'')+(f&&f.dataset&&f.dataset.f?`[data-f="${f.dataset.f}"]`:'');
   q.setAttribute('aria-label',SH=='set'?'Settings':'Edit this page');q.innerHTML=SH=='set'?sheet(msg):editSheet(+SH.slice(5));
   open.forEach(k=>{const d=q.querySelector(`details[data-k="${k}"]`);if(d)d.open=true});q.querySelector('.sheet').scrollTop=y;if(ks){const n=q.querySelector(ks);if(n)n.focus({preventScroll:true})}
 }
@@ -996,7 +1366,7 @@ async function locate(m){
 }
 const rim=()=>{shown='';S.selMs=S.sel==null?0:M.n24[S.sel].ms;document.getElementById('wh').innerHTML=wheel(M,S.sel)};
 const dlg=()=>document.getElementById('set');
-const toast=t=>{document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),4000)};
+const toast=t=>{document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;(dlg().open?dlg():document.body).append(d);setTimeout(()=>d.remove(),4000)};
 // ---- share: one picture with the sentence, the wheel and the 5 days ----
 function card(){
   const css=document.getElementById('css').textContent,v=k=>`var(--${k})`,T=(x,y,s,t,o='')=>`<text x="${x}" y="${y}" font-size="${s}" ${o}>${t}</text>`,b='font-weight="700"',mid='text-anchor="middle"',g=`fill="${v('mid')}"`;
@@ -1029,17 +1399,18 @@ function boot(){
   theme();const th=()=>{theme();draw()};matchMedia('(prefers-color-scheme:dark)').addEventListener('change',th);new MutationObserver(th).observe(document.documentElement,{attributeFilter:['data-theme']});
   S.tab=S.home&&tabs().includes(MY)?MY:tabs()[0];
   const link=()=>{const i=['24','5','7','radar','sky','my'].indexOf(location.hash.slice(1).toLowerCase());if(i>=0)go(i)};link();addEventListener('hashchange',link);
-  draw();refresh();
+  draw();refresh();ownLink();addEventListener('hashchange',ownLink);
   addEventListener('resize',draw);swipes(document.getElementById('app'));drags(dlg());holds();
   const tick=()=>{if(!here())return;const d=S.data[id(here())];if(!d||nowMs()-d.at>20*6e4)refresh();else{const a=S.al[id(here())];if(!a||a.err||nowMs()-a.at>4.5*6e4)checkAlerts();checkSides();if(wantsRadar())loadRadar();draw()}};
   setInterval(()=>{if(!document.hidden&&!dlg().open)tick()},6e4);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});addEventListener('online',()=>refresh());
   document.addEventListener('keydown',e=>{if(!e.target.closest||!e.target.closest('.wheel'))return;const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(d){e.preventDefault();S.sel=S.sel==null?(d>0?0:23):(S.sel+d+M.n24.length)%M.n24.length}else if(e.key=='Escape')S.sel=null;else return;rim();document.querySelector('.wheel').focus()});
-  document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.b!=null)bandChange(e.target);else if(e.target.dataset&&e.target.dataset.lim)limChange(e.target);else if(e.target.dataset&&e.target.dataset.jlim)jobChange(e.target)});
+  document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.b!=null)bandChange(e.target);else if(e.target.dataset&&e.target.dataset.lim)limChange(e.target);else if(e.target.dataset&&e.target.dataset.jlim)jobChange(e.target);else if(e.target.dataset&&e.target.dataset.of)formType(e.target,true)});
+  document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.of&&e.target.tagName!='SELECT')formType(e.target)});
   document.addEventListener('submit',async e=>{e.preventDefault();const q=e.target.elements.q.value.trim(),m=e.target.parentElement.querySelector('.msg');if(!q)return;if(SNAP){m.textContent='Adding a place works once the app has its own address.';return}m.textContent='Looking…';
     try{found=await find(q);if(!found.length)m.textContent='No match. Try a 5-digit zip code.';else if(found.length==1)add(found[0]);else m.innerHTML='Which one?'+found.map((p,i)=>`<div class="pl2"><button data-found="${i}"><b>${esc(p.name)}</b><span>${esc(p.county)}</span></button></div>`).join('')}catch(x){m.textContent=x.stop?'No match for that zip code.':'The lookup didn’t answer. Try again in a moment.'}});
   document.addEventListener('click',e=>{if(armed&&here()&&!dlg().open&&!e.target.closest('input,[data-do=share],[data-do=settings]'))goFull(true)},true);
-  dlg().addEventListener('close',()=>{const b=document.querySelector(SH=='set'?'.ib[data-do=settings]':SH=='info'?'.inf':'button.ed');if(b)b.focus({preventScroll:true})});
+  dlg().addEventListener('close',()=>{const b=document.querySelector(SH=='info'?'.inf':/^edit/.test(SH)?'button.ed':'.ib[data-do=settings]');if(b)b.focus({preventScroll:true})});
   document.addEventListener('click',e=>{
     if(e.target===dlg()){dlg().close();return}
     const b=e.target.closest('button'),g=e.target.closest('.hr');
@@ -1052,6 +1423,7 @@ function boot(){
     else if(d.dark!=null){S.dark=+d.dark;draw()}
     else if(d.moon!=null){S.moon=+d.moon;draw()}
     else if(d.sw)flip(d.sw);
+    else if(d.own)ownTap(d.own,b);
     else if(d.set=='look'){S.look=d.v;save();theme();shown='';draw();paint()}
     else if(d.edit!=null){if(b.className=='ed'&&e.detail>0){toast('Hold it for 2 seconds to edit this page');return}openEdit(d.edit);}
     else if(d.up){const L=S.ord.slice(),i=L.indexOf(d.up);if(i>0){[L[i-1],L[i]]=[L[i],L[i-1]];reorder(L)}}
@@ -1072,7 +1444,7 @@ function boot(){
     else if(d.place!=null){S.at=+d.place;S.sel=null;save();dlg().close();S.err=false;draw();refresh()}
     else if(d.found!=null)add(found[+d.found]);
     else if(d.rm!=null){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap to remove'}else{const i=+d.rm,cur=here();S.places=S.places.filter((_,k)=>k!=i);S.at=Math.max(0,S.places.indexOf(cur));save();paint();draw();refresh()}}
-    else if(d.do=='settings'){SH='set';bandEd=false;actEd='';dlg().innerHTML='';paint();dlg().showModal()}
+    else if(d.do=='settings'){SH='set';STK=[];bandEd=false;actEd='';dlg().innerHTML='';paint();dlg().showModal()}
     else if(d.do=='close')dlg().close();
     else if(d.do=='full'){S.full=!isFull();save();dlg().close();goFull(S.full,true)}
     else if(d.tour)tourGo(b,+d.tour);
