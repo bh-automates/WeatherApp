@@ -14,5 +14,5 @@ const obsNow=()=>{const o=!SNAP&&S.obs[id(here())];return o&&o.v&&goodAge(o.v.ms
 const away=mi=>mi<.75?'less than a mile':Math.round(mi)==1?'1 mile':Math.round(mi)+' miles';
 function nowLine(){
   const k=id(here()),o=S.obs[k]||{},T=`<b>${dgs(M.cur.t)}</b>`,z=ms=>{const q=zoned(M.src.tz)(ms);return clock(q.h+q.m/60)};
-  return `<p class="key nowl">${M.obs?`${T} was measured at ${z(M.obs.ms)}, ${away(M.obs.mi)} away. The rings are the forecast.`:`${T} is the forecast for this hour. ${SNAP?'':asked['o'+k]&&!o.err?'Checking the nearest weather station…':o.err>(o.at||0)?'The weather stations didn’t answer.':'No station nearby has a fresh reading.'}`}</p>`;
+  return `${M.obs?`${T} was measured at ${z(M.obs.ms)}, ${away(M.obs.mi)} away. The rings are the forecast.`:`${T} is the forecast for this hour. ${SNAP?'':asked['o'+k]&&!o.err?'Checking the nearest weather station…':o.err>(o.at||0)?'The weather stations didn’t answer.':'No station nearby has a fresh reading.'}`}`;
 }

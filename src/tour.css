@@ -9,5 +9,4 @@
 .side main.wel,.desk main.wel{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 26px;align-items:center;align-content:center;max-width:none;text-align:left}.side .who,.desk .who{grid-column:2;margin:0 16px 0 0;align-self:end;font-size:16px}.side .wel .tour,.desk .wel .tour{grid-column:1;grid-row:1/3}.side .wf,.desk .wf{grid-column:2;margin:10px 0 0;padding:0 16px 0 0;align-self:start}.side .wf h3,.desk .wf h3{display:block;margin:0 0 8px;font-size:20px}.side .lnk,.desk .lnk{padding:0}
 .side .tour{--sh:calc(var(--H) - 150px)}.side .ts h2{font-size:18px;margin:6px 0 2px}.side .ts p{font-size:14px;min-height:2.6em;max-width:none}.side .tn button{height:40px}.side .sheet .tour{--sh:max(150px,calc(var(--H) - 240px))}
 .desk .wel{max-width:1040px!important;margin:auto;min-height:94vh}.desk .tour{--sh:500px}.sheet .tour{margin:0 -16px;--sh:clamp(190px,calc(var(--H,844px) - 380px),440px)}
-.nowl b{color:var(--ink)}.nowl+.key{margin-top:4px}
 .sheet .ts h2{display:block;text-align:center;font-size:20px}

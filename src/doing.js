@@ -55,24 +55,23 @@ const gap=(M,a,x)=>M.has.air&&x.air==null?'air quality':a.g!=null&&M.has.gust&&x
 const nightOfDay=x=>x.h<12?new Date(+new Date(x.d+'T12:00Z')-864e5).toISOString().slice(0,10):x.d;
 function wins(M,a,air,n=HRS,sure){const R=[];M.H.slice(0,n).forEach((x,i)=>{if(!fits(M,a,x,air)||sure&&gap(M,a,x))return;const d=a.k=='stars'?nightOfDay(x):x.d,l=R[R.length-1];if(l&&l.e==i&&l.d==d)l.e=i+1;else R.push({a:i,e:i+1,d,h:x.h})});return R.filter(r=>r.e-r.a>=a.r||r.a==0&&a.r<3)}
 const span2=r=>{const a=hr(r.h,1),b=hr((r.h+r.e-r.a)%24,1);return r.a==0?'to '+b:(a.slice(-1)==b.slice(-1)&&r.e-r.a<12?a.slice(0,-1):a)+'–'+b};
-// icons with their best hours. Once the sun is down, tonight's stars and tomorrow's daytime each get a row
-function goodDay(M,o){
-  const A=actsOn(o);if(!A.length)return '';
-  const W=A.map(a=>[a,wins(M,a,o.air)]),dark=!M.up&&M.nh>12,tm=nextDate(M.nd),best=(q,d)=>q.filter(r=>r.d==d||r.a==0&&d==M.nd).sort((x,y)=>(y.a==0)-(x.a==0)||(y.e-y.a)-(x.e-x.a))[0],of=(d,f=()=>true)=>W.filter(([a])=>f(a)).map(([a,q])=>[a,best(q,d)]).filter(x=>x[1]);
-  const T=(t,L)=>L.length?`<h3>${t}</h3><div class="${L.length>7?'g5':''}">${L.map(([a,r])=>`<button class="${r.a==0?'nw':''}" data-act="${a.k}" aria-label="${a.n}, ${r.a==0?'now ':''}${span2(r)}. See its limits">${actI(a,26)}<b>${a.s}</b><small>${span2(r)}</small></button>`).join('')}</div>`:'';
-  const h=dark?T('Good tonight',of(M.nd))+T('Good tomorrow',of(tm)):T('Good today',of(M.nd))||T('Good tomorrow',of(tm));
-  return `<div class="gtd">${h||'<p>No activity fits the weather today or tomorrow.</p>'}</div>`}
-// under the 5 days: just the icons, two across, behind an arrow. An activity that fits as far as anyone can tell, but where a forecast stops short, gets a dashed edge
+// what fits each day ahead: [activity, its best stretch, the forecast that stops short of it]. Hours that are known come first
 const longSpan=r=>{const b=hr((r.h+r.e-r.a)%24);return r.a==0?'now to '+b:hr(r.h)+' to '+b};
-function dayIcons(M,o,open){
-  const A=actsOn(o);if(!A.length)return '';
-  const D=M.days.slice(0,5).filter(Boolean),head=`<button class="dof" data-do="dayIcons" aria-expanded="${!!open}">Good to do<i></i></button>`;if(!open)return head;
-  M.has={air:M.H.some(x=>x.air!=null),gust:M.H.some(x=>x.gust!=null)};const short=new Set(),n=150,top=q=>q.sort((x,y)=>(y.a==0)-(x.a==0)||(y.e-y.a)-(x.e-x.a))[0];
+function dayActs(M,o){
+  const A=actsOn(o),n=M.H.length,top=q=>q.sort((x,y)=>(y.a==0)-(x.a==0)||(y.e-y.a)-(x.e-x.a))[0];M.has={air:M.H.some(x=>x.air!=null),gust:M.H.some(x=>x.gust!=null)};
   const W=A.map(a=>[a,wins(M,a,o.air,n,1),wins(M,a,o.air,n)]),mine=(q,d)=>q.filter(r=>r.d==d||r.a==0&&d==M.nd);
-  const C=D.map((x,i)=>{const L=W.map(([a,s,l])=>{const r=top(mine(s,x.d));if(r)return [a,r];const m=top(mine(l,x.d));if(!m)return 0;const g=[...new Set(M.H.slice(m.a,m.e).map(h=>gap(M,a,h)).filter(Boolean))].join(' and ');short.add(g);return [a,m,g]}).filter(Boolean),told=M.H.some(h=>h.d==x.d&&h.wind!=null&&h.pop!=null);
-    return `<div>${L.map(([a,r,g])=>{const t=`${a.n}, ${i?day(x.d):'today'}: ${longSpan(r)}${g?`. The ${g} forecast doesn’t reach that far yet`:''}`;return `<button data-say="${t}" aria-label="${t}" title="${t}"${g?' class="du"':''}>${actI(a,24)}</button>`}).join('')||`<em>${told?'None':'–'}</em>`}</div>`}).join('');
-  const N=[short.size?`A dashed edge means it looks good, but the ${[...short].flatMap(s=>s.split(' and ')).filter((s,i,l)=>l.indexOf(s)==i).join(' or ')} forecast stops before then.`:'',M.airErr?'Air quality didn’t answer, so it isn’t counted.':'',M.gndErr?'Skiing is left out, because the snow readings didn’t come.':''].filter(Boolean).join(' ');
-  return `${head}<div class="d5">${C}</div>${C.includes('data-say')||N?`<p class="cap">${C.includes('data-say')?'Tap an icon for its name and hours.':''} ${N}</p>`:''}`}
+  return M.days.map(x=>!x?[]:W.map(([a,s,l])=>{const r=top(mine(s,x.d));if(r)return [a,r,''];const m=top(mine(l,x.d));return m&&[a,m,[...new Set(M.H.slice(m.a,m.e).map(h=>gap(M,a,h)).filter(Boolean))].join(' and ')]}).filter(Boolean))}
+// one icon to tap for its name and hours. A dashed edge: it fits as far as anyone can tell, but a forecast stops short
+const actB=(M,d,[a,r,g],z)=>{const t=`${a.n}, ${d==M.nd?'today':day(d)}: ${longSpan(r)}${g?`. The ${g} forecast doesn’t reach that far yet`:''}`;return `<button data-say="${t}" aria-label="${t}" title="${t}"${g?' class="du"':''}>${actI(a,z)}</button>`};
+// under the 5 days: just the icons, two across, in a section that folds
+function dayIcons(M,o){
+  if(!actsOn(o).length)return '';const A=dayActs(M,o),D=M.days.slice(0,5).map((x,i)=>x&&[x.d,A[i]]).filter(Boolean),told=d=>M.H.some(h=>h.d==d&&h.wind!=null&&h.pop!=null);
+  const N=[M.airErr?'Air quality didn’t answer, so it isn’t counted.':'',M.gndErr?'Skiing is left out, because the snow readings didn’t come.':''].filter(Boolean).join(' ');
+  return foldSec('good','Good to do',`<div class="d5">${D.map(([d,L])=>`<div>${L.map(x=>actB(M,d,x,24)).join('')||`<em>${told(d)?'None':'–'}</em>`}</div>`).join('')}</div>${N?`<p class="cap">${N}</p>`:''}`)}
+// at the end of each row of the 7 days: small icons, and one tap on a day names them all with their hours
+function weekIcons(M,o){
+  if(!actsOn(o).length)return null;return dayActs(M,o).map((L,i)=>{const x=M.days[i];if(!x)return '';const n=i?day(x.d):'Today',t=L.length?`${n}: ${L.map(([a,r])=>`${a.s.toLowerCase()} ${r.a==0?'now ':''}${span2(r)}`).join(', ')}`:'';
+    return `<td class="ga">${t?`<button data-say="${t}" aria-label="Good to do, ${t}">${L.map(([a,,g])=>`<span${g?' class="du"':''}>${actI(a,19)}</span>`).join('')}</button>`:`<em>${M.H.some(h=>h.d==x.d&&h.wind!=null&&h.pop!=null)?'None':'–'}</em>`}</td>`})}
 // ---- the air and the snow on the ground come from other services, each on its own, so neither can hold up the forecast ----
 const near1=v=>+(+v).toFixed(1);
 // the U.S. air quality index by the hour, about four days ahead, for a square about 28 miles wide. Asked for to a tenth of a degree
