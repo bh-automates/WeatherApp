@@ -1,0 +1,23 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Blocks test</title><pre id="o" style="font:13px monospace;white-space:pre-wrap"></pre><script>
+// how far each part of a day's average sits from its high and low, on past airport readings (Iowa State's archive), for several ways to cut the day
+const o=document.getElementById('o'),say=s=>o.textContent+=s+'\n',ST=['MSP','STC','EAU','AUW'],nap=ms=>new Promise(r=>setTimeout(r,ms));
+async function txt(u){const c=await caches.open('blocks'),k='https://x.test/'+encodeURIComponent(u),h=await c.match(k);if(h)return h.text();for(let i=0;i<7;i++){await nap(1200);try{const r=await fetch(u,{signal:AbortSignal.timeout(6e4)});if(r.ok){const t=await r.text();await c.put(k,new Response(t));return t}o.textContent+=' ['+r.status+'] '}catch(e){o.textContent+=' ['+e.name+'] '}await nap(4000)}throw 0}
+const sea=d=>{const m=+d.slice(5,7);return m==12||m<3?'winter':m<6?'spring':m<9?'summer':'fall'},END={winter:18,spring:19,summer:20,fall:18},next=d=>new Date(Date.parse(d+'T12:00Z')+864e5).toISOString().slice(0,10);
+// sunset in local hours, for the even-sliding version
+function sunset(date,lat,lon){const r=Math.PI/180,n=Math.floor((new Date(date+'T12:00Z')-new Date(date.slice(0,4)+'-01-01T00:00Z'))/864e5)+1,g=2*Math.PI/365*(n-1),eq=229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g)),dec=.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g),ha=Math.acos(Math.cos(90.833*r)/(Math.cos(lat*r)*Math.cos(dec))-Math.tan(lat*r)*Math.tan(dec))/r,off=-new Date(new Date(date+'T12:00Z').toLocaleString('en-US',{timeZone:'UTC'})-new Date(new Date(date+'T12:00Z').toLocaleString('en-US',{timeZone:'America/Chicago'}))).getTime()/36e5;return (720-4*lon-eq)/60+off+ha/15}
+const sunEnd=d=>Math.max(18,Math.min(20,Math.round(sunset(d,45,-93.2))));
+const avg=a=>a.reduce((x,y)=>x+y,0)/a.length,f1=x=>x.toFixed(1).padStart(6);
+(async()=>{const DAY=[];for(const s of ST){const H={};for(const y of [2025,2026])for(const [a,b] of [[1,4],[4,7],[7,10],[10,13]]){let t;try{t=await txt(`https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=${s}&data=tmpf&year1=${y}&month1=${a}&day1=1&year2=${b==13?y+1:y}&month2=${b==13?1:b}&day2=1&tz=America/Chicago&format=onlycomma&latlon=no&missing=empty&trace=empty&report_type=3`)}catch(e){say('left out '+s+y+a);continue}
+  for(const l of t.trim().split('\n').slice(1)){const c=l.split(',');if(!c[2])continue;let [d,hm]=c[1].split(' '),[h,m]=hm.split(':').map(Number);if(m>=40){h++;if(h==24){h=0;d=next(d)}}else if(m>10)continue;(H[d]=H[d]||{})[h]=+c[2]}}
+  let n=0;for(const d in H){const N=H[next(d)]||{},v=[];for(let h=0;h<30;h++)v.push(h<24?H[d][h]:N[h-24]);if(v.slice(6).some(x=>x==null))continue;n++;DAY.push({s,d,v,q:sea(d)})}say(s+' '+n+' whole days')}
+ const cut=(v,a,b)=>{const x=v.slice(a,b);return {a:avg(x),hi:Math.max(...x),lo:Math.min(...x)}};
+ for(const q of ['winter','spring','summer','fall']){const D=DAY.filter(x=>x.q==q);if(!D.length)continue;const A=(f)=>avg(D.map(f));say(`\n${q}: ${D.length} days. averages of each block, then its high and low`);
+  for(const [n,E] of [['now 12-8',()=>20],['his hours',x=>END[q]],['sunset 6-8',x=>sunEnd(x.d)]]){const m=A(x=>avg(x.v.slice(6,12))),p=k=>A(x=>cut(x.v,12,E(x))[k]),e=k=>A(x=>cut(x.v,E(x),24)[k]);
+   say(`${n.padEnd(11)} afternoon avg${f1(p('a'))} high${f1(p('hi'))} short by${f1(p('hi')-p('a'))} | evening avg${f1(e('a'))} high${f1(e('hi'))} low${f1(e('lo'))} above low${f1(e('a')-e('lo'))} | end hour ${A(E).toFixed(2)}`)}
+  say(`morning avg${f1(A(x=>cut(x.v,6,12).a))} high${f1(A(x=>cut(x.v,6,12).hi))} low${f1(A(x=>cut(x.v,6,12).lo))} | overnight avg${f1(A(x=>cut(x.v,24,30).a))} low${f1(A(x=>cut(x.v,24,30).lo))} low by 8am`);
+  const big=D.filter(x=>cut(x.v,12,20).hi-cut(x.v,12,20).a>=4).length/D.length,h0=D.filter(x=>Math.max(...x.v.slice(12,18))>=Math.max(...x.v.slice(6,24))).length/D.length;say(`afternoon 12-8 short by 4+ on ${(big*100).toFixed(0)}% of days; day's high (6am-12am) falls 12-6pm on ${(h0*100).toFixed(0)}%`);
+  say('mean by hour 6..29: '+Array.from({length:24},(_,i)=>A(x=>x.v[i+6]).toFixed(0)).join(' '));
+  // the day at MSP closest to the season's mean shape: a typical day for the picture
+  const M=Array.from({length:24},(_,i)=>avg(D.filter(x=>x.s=='MSP').map(x=>x.v[i+6]))),C=D.filter(x=>x.s=='MSP').map(x=>[Math.sqrt(avg(M.map((m,i)=>(m-x.v[i+6])**2))),x]).sort((a,b)=>a[0]-b[0]).slice(0,4);for(const [e,x] of C)say(`typical ${x.d} (${e.toFixed(1)}): ${x.v.slice(6).map(z=>z.toFixed(0)).join(' ')}`)}
+ say('DONE')})()
+</script>
