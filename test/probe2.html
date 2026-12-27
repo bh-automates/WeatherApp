@@ -1,5 +1,0 @@
-<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Probe</title><pre id="o" style="font:12px monospace;white-space:pre-wrap"></pre><script>
-const o=document.getElementById('o'),say=s=>o.textContent+=s+'\n';let left=0;
-(async()=>{const I='https://mesonet.agron.iastate.edu/',U=(location.hash.length>2?decodeURIComponent(location.hash.slice(1)).split('|'):[]);say('now '+new Date().toISOString());
-await Promise.all(U.map(async u=>{const t=Date.now();if(!u.startsWith('http'))u=I+u;try{const r=await fetch(u),x=await r.text();say(`== ${u}\n${r.status} ${Date.now()-t}ms ${x.length}B ${x.replace(/\s+/g,' ').slice(0,900)}`)}catch(e){say(`== ${u}\n${Date.now()-t}ms ${e.message}`)}}));say('done')})()
-</script>

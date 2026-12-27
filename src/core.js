@@ -54,7 +54,7 @@ const feelsLike=(x,up)=>x.t==null?null:Math.round(feelsRaw(x,up));
 const UVB=[[0,'Low','No protection needed for most','#cfe9c0','#1c2b14'],[3,'Moderate','Sunscreen and some shade','#ffc62e','#2b2000'],[6,'High','Sunscreen, a hat and shade','#ff9640','#2b1500'],[8,'Very high','Skin burns fast. Keep to the shade','#d13a30','#fff'],[11,'Extreme','Skin burns in minutes. Stay in the shade','#8f48bd','#fff']],uvB=v=>UVB.reduce((a,b)=>Math.round(v)>=b[0]?b:a);
 const uvTag=v=>{const b=uvB(v);return `<span class="uvt" style="background:${b[3]};color:${b[4]}">UV ${Math.round(v)}</span>`};
 const uvOf=a=>{const L=a.filter(x=>x.uv!=null);return !L.length||a.some(x=>x.uv==null&&x.h>=9&&x.h<16)?null:max(L.map(x=>x.uv))};
-function model(src,ms,amt={rain:1,snow:1},air,obs){ // src: {hours,tz,lat,lon}; ms: the present moment; amt: which amounts to show; air: the air quality numbers, if they came; obs: a temperature measured near by, if there is a fresh one
+function model(src,ms,amt={rain:1,snow:1},air,obs){ // src: {hours,tz,lat,lon}; ms: the present moment; amt: which amounts to show; air: the air quality numbers, if they came; obs: the temperature right now from the stations near by, measured or worked out, if there is one
   const z=zoned(src.tz),q=z(ms),nd=q.d,nh=q.h+q.m/60,noon=Date.parse(nd+'T12:00Z'),lz=z(noon),off=lz.h+lz.m/60-12+(lz.d>nd?24:lz.d<nd?-24:0),s=sun(nd,src.lat,src.lon,off);
   const all=src.hours.map(x=>({...x,gov:x.feels,feels:feelsLike(x,x.h+.5>=s[0]&&x.h+.5<s[1]),fx:feelsRaw(x,x.h+.5>=s[0]&&x.h+.5<s[1]),air:air?air.v[Math.round((x.ms-air.t)/36e5)]??null:null,uv:air&&air.uv?air.uv[Math.round((x.ms-air.t)/36e5)]??null:null}));
   let i0=all.findIndex(x=>x.ms+36e5>ms);if(i0<0)return null;
@@ -70,7 +70,7 @@ function model(src,ms,amt={rain:1,snow:1},air,obs){ // src: {hours,tz,lat,lon}; 
   const up=nh>=s[0]&&nh<s[1],kind=pk.kind||(pk.t<=33?'snow':'rain'),at=pk===now?'this hour':'around '+hr(pk.h),K=kind[0].toUpperCase()+kind.slice(1);
   const say=pk.pop==null?'weather.gov gives no rain or snow chance right now.':pk.pop>=60?`${K} ${/s$/.test(kind)?'are':'is'} likely, ${pk.pop}% ${at}.`:pk.pop>=15?`${/^(8|11|18)/.test(pk.pop)?'An':'A'} ${pk.pop}% chance of ${kind} ${at}.`:`Dry for the next 24 hours.`;
   const hiH=n24.reduce((a,b)=>b.t>a.t?b:a),loH=n24.reduce((a,b)=>b.t<a.t?b:a);
-  // right now: the measured temperature takes the forecast's place, and 'feels like' follows it. One that is 25 degrees off the forecast is more likely a broken thermometer
+  // right now: the temperature from the stations takes the forecast's place, and 'feels like' follows it. One that is 25 degrees off the forecast is more likely a broken thermometer
   if(obs&&Math.abs(obs.t-now.t)>25)obs=null;const cur=obs?{...now,t:obs.t,hum:now.dew==null?now.hum:humAt(now.dew,obs.t)}:now;if(obs){const u=now.h+.5>=s[0]&&now.h+.5<s[1];cur.feels=feelsLike(cur,u);cur.fx=feelsRaw(cur,u)}
   const fl=cur.feels!=null&&Math.abs(cur.feels-cur.t)>=3?`, feels like ${dgs(cur.fx,DC())}`:'';
   return {src,amt,H,n24,now,cur,obs:obs||null,nd,nh,sun:s,days,curP,up,hiH,loH,line:`${band(cur.t)[1]} now${fl}. ${say}`};
@@ -113,6 +113,7 @@ function wheel(M,sel){
   o+=`<path class="until" d="M${ux.toFixed(1)} ${uy.toFixed(1)}A${OUT} ${OUT} 0 ${na<0?1:0} 1 200 ${200+OUT}v-6"/>`;
   o+=`<circle class="handb" cx="${x1}" cy="${y1}" r="4.5"/>`;
   const C=(y,s,t,k='',w=400)=>`<text x="200" y="${y}" font-size="${s}" font-weight="${w}" class="${k}">${t}</text>`,on=sel!=null;
+  if(!on)o+=C(134,11.5,M.obs?M.obs.est?'Estimated':'Measured':'Forecast','mid');
   o+=C(149,14,on?`${day(c.d)}, ${hr(c.h)}`:`${day(M.nd)}, ${clock(M.nh)}`,'mid')+`<text x="${CELS?200:204}" y="201" font-size="58" font-weight="700" style="fill:${tint(b)}">${dgs(c.t)}${CELS?'<tspan font-size="26">C</tspan>':''}</text>`+C(222,18,b[1],'',700)+C(241,14,on?(c.feels!=null?c.uv>=.5?`Feels ${dgs(c.fx)}, UV ${Math.round(c.uv)}`:`Feels like ${dgs(c.fx)}`:c.sky==null?'':`${SKY[skyLvl(c.sky)]} sky`):`High ${dgs(Math.max(M.hiH.t,M.cur.t))}, low ${dgs(Math.min(M.loH.t,M.cur.t))}`,'mid')+C(258,14,c.wind==null?'Wind –':`${c.dir||''} ${c.wind} mph`,'wtx',700);
   const nd=nextDate(M.nd);
   return `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" aria-label="Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}

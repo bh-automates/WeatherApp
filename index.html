@@ -269,7 +269,7 @@ const feelsLike=(x,up)=>x.t==null?null:Math.round(feelsRaw(x,up));
 const UVB=[[0,'Low','No protection needed for most','#cfe9c0','#1c2b14'],[3,'Moderate','Sunscreen and some shade','#ffc62e','#2b2000'],[6,'High','Sunscreen, a hat and shade','#ff9640','#2b1500'],[8,'Very high','Skin burns fast. Keep to the shade','#d13a30','#fff'],[11,'Extreme','Skin burns in minutes. Stay in the shade','#8f48bd','#fff']],uvB=v=>UVB.reduce((a,b)=>Math.round(v)>=b[0]?b:a);
 const uvTag=v=>{const b=uvB(v);return `<span class="uvt" style="background:${b[3]};color:${b[4]}">UV ${Math.round(v)}</span>`};
 const uvOf=a=>{const L=a.filter(x=>x.uv!=null);return !L.length||a.some(x=>x.uv==null&&x.h>=9&&x.h<16)?null:max(L.map(x=>x.uv))};
-function model(src,ms,amt={rain:1,snow:1},air,obs){ // src: {hours,tz,lat,lon}; ms: the present moment; amt: which amounts to show; air: the air quality numbers, if they came; obs: a temperature measured near by, if there is a fresh one
+function model(src,ms,amt={rain:1,snow:1},air,obs){ // src: {hours,tz,lat,lon}; ms: the present moment; amt: which amounts to show; air: the air quality numbers, if they came; obs: the temperature right now from the stations near by, measured or worked out, if there is one
   const z=zoned(src.tz),q=z(ms),nd=q.d,nh=q.h+q.m/60,noon=Date.parse(nd+'T12:00Z'),lz=z(noon),off=lz.h+lz.m/60-12+(lz.d>nd?24:lz.d<nd?-24:0),s=sun(nd,src.lat,src.lon,off);
   const all=src.hours.map(x=>({...x,gov:x.feels,feels:feelsLike(x,x.h+.5>=s[0]&&x.h+.5<s[1]),fx:feelsRaw(x,x.h+.5>=s[0]&&x.h+.5<s[1]),air:air?air.v[Math.round((x.ms-air.t)/36e5)]??null:null,uv:air&&air.uv?air.uv[Math.round((x.ms-air.t)/36e5)]??null:null}));
   let i0=all.findIndex(x=>x.ms+36e5>ms);if(i0<0)return null;
@@ -285,7 +285,7 @@ function model(src,ms,amt={rain:1,snow:1},air,obs){ // src: {hours,tz,lat,lon}; 
   const up=nh>=s[0]&&nh<s[1],kind=pk.kind||(pk.t<=33?'snow':'rain'),at=pk===now?'this hour':'around '+hr(pk.h),K=kind[0].toUpperCase()+kind.slice(1);
   const say=pk.pop==null?'weather.gov gives no rain or snow chance right now.':pk.pop>=60?`${K} ${/s$/.test(kind)?'are':'is'} likely, ${pk.pop}% ${at}.`:pk.pop>=15?`${/^(8|11|18)/.test(pk.pop)?'An':'A'} ${pk.pop}% chance of ${kind} ${at}.`:`Dry for the next 24 hours.`;
   const hiH=n24.reduce((a,b)=>b.t>a.t?b:a),loH=n24.reduce((a,b)=>b.t<a.t?b:a);
-  // right now: the measured temperature takes the forecast's place, and 'feels like' follows it. One that is 25 degrees off the forecast is more likely a broken thermometer
+  // right now: the temperature from the stations takes the forecast's place, and 'feels like' follows it. One that is 25 degrees off the forecast is more likely a broken thermometer
   if(obs&&Math.abs(obs.t-now.t)>25)obs=null;const cur=obs?{...now,t:obs.t,hum:now.dew==null?now.hum:humAt(now.dew,obs.t)}:now;if(obs){const u=now.h+.5>=s[0]&&now.h+.5<s[1];cur.feels=feelsLike(cur,u);cur.fx=feelsRaw(cur,u)}
   const fl=cur.feels!=null&&Math.abs(cur.feels-cur.t)>=3?`, feels like ${dgs(cur.fx,DC())}`:'';
   return {src,amt,H,n24,now,cur,obs:obs||null,nd,nh,sun:s,days,curP,up,hiH,loH,line:`${band(cur.t)[1]} now${fl}. ${say}`};
@@ -328,6 +328,7 @@ function wheel(M,sel){
   o+=`<path class="until" d="M${ux.toFixed(1)} ${uy.toFixed(1)}A${OUT} ${OUT} 0 ${na<0?1:0} 1 200 ${200+OUT}v-6"/>`;
   o+=`<circle class="handb" cx="${x1}" cy="${y1}" r="4.5"/>`;
   const C=(y,s,t,k='',w=400)=>`<text x="200" y="${y}" font-size="${s}" font-weight="${w}" class="${k}">${t}</text>`,on=sel!=null;
+  if(!on)o+=C(134,11.5,M.obs?M.obs.est?'Estimated':'Measured':'Forecast','mid');
   o+=C(149,14,on?`${day(c.d)}, ${hr(c.h)}`:`${day(M.nd)}, ${clock(M.nh)}`,'mid')+`<text x="${CELS?200:204}" y="201" font-size="58" font-weight="700" style="fill:${tint(b)}">${dgs(c.t)}${CELS?'<tspan font-size="26">C</tspan>':''}</text>`+C(222,18,b[1],'',700)+C(241,14,on?(c.feels!=null?c.uv>=.5?`Feels ${dgs(c.fx)}, UV ${Math.round(c.uv)}`:`Feels like ${dgs(c.fx)}`:c.sky==null?'':`${SKY[skyLvl(c.sky)]} sky`):`High ${dgs(Math.max(M.hiH.t,M.cur.t))}, low ${dgs(Math.min(M.loH.t,M.cur.t))}`,'mid')+C(258,14,c.wind==null?'Wind –':`${c.dir||''} ${c.wind} mph`,'wtx',700);
   const nd=nextDate(M.nd);
   return `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" aria-label="Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
@@ -989,23 +990,47 @@ function unpackOwn(t){ // takes a whole link or just its code. Gives null for an
     const L=a.slice(0,2*MAXOWN).map(e=>{if(!Array.isArray(e))return null;const t=e[0]==='job'?'job':e[0]==='act'?'act':'',x=t&&cleanItem(e[1],t=='job');return x&&[t,x]}).filter(Boolean);return L.length?L:null}catch{return null}}
 const sameItem=(a,b)=>{const f=x=>{const {k,l,...y}=x;return JSON.stringify(Object.entries(y).sort())};return f(a)==f(b)};
 
-// ---- the temperature measured near you, from the closest weather station with a fresh reading. Without one, the forecast for the hour stands in, and the app says so ----
-const FRESH=90*6e4,NEAR=12; // no older than 90 minutes, no farther than 12 miles
+// ---- the big number: the temperature right now, near you. Weather stations post anywhere from every 20 minutes to once an hour, so between readings the number is worked out:
+// each reading nearby is moved along by the forecast's change since it was taken, and the closest and newest count most. A reading under 15 minutes old from the closest station is shown as it is ----
+const FRESH=15*6e4,OLDEST=100*6e4,NEAR=12,REACH=25; // minutes: shown as measured, and still of use. Miles: near enough to show as it is, and near enough to help
+const stationId=s=>/^K.{3}$/.test(s)?s.slice(1):s; // Iowa State leaves off the K of the lower 48
 async function obsFor(p){
-  const k=id(p),el=(S.data[k]||{}).el,st=(S.obs[k]||{}).st||(await get(`https://api.weather.gov/points/${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}/stations`)).features.map(f=>({id:f.properties.stationIdentifier,mi:f.properties.distance.value/1609.34,el:(f.properties.elevation||{}).value??null})).filter(s=>s.mi<=NEAR).slice(0,4);
-  let v=null,bad=0;
-  for(const s of st){
-    if(el!=null&&s.el!=null&&Math.abs(el-s.el)>200)continue; // 650 feet up or down is other weather
-    try{const o=(await get(`https://api.weather.gov/stations/${s.id}/observations/latest`,8e3,2)).properties,t=o.temperature||{},ms=Date.parse(o.timestamp);
-      if(t.value==null||/^[XQ]$/.test(t.qualityControl)||!goodAge(ms))continue;v={t:Math.round(t.value*9/5+32),ms,mi:s.mi};break}catch(e){if(!e.stop)bad++}}
-  if(!v&&bad)throw new Error('stations');return {st,v};
+  const k=id(p),o=S.obs[k]||{},el=(S.data[k]||{}).el,near=o.near||(await get(`https://api.weather.gov/points/${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}/stations`)).features.map(f=>({id:f.properties.stationIdentifier,mi:f.properties.distance.value/1609.34,el:(f.properties.elevation||{}).value??null})).filter(s=>s.mi<=REACH).sort((a,b)=>a.mi-b.mi).slice(0,8);
+  const use=near.filter(s=>el==null||s.el==null||Math.abs(el-s.el)<=200),L=[],now=nowMs(); // 650 feet up or down is other weather
+  let bad=0;if(!use.length)return {near,L};
+  // Iowa State passes the airports' reports on within minutes. weather.gov checks them first, which can take most of an hour, so it is the second place to ask
+  try{const D=(await get(IEM+'api/1/currents.json?'+use.map(s=>'station='+encodeURIComponent(stationId(s.id))).join('&'),8e3,1)).data;
+    for(const s of use){const x=D.filter(d=>d.station==stationId(s.id)&&/ASOS|AWOS/.test(d.network)&&d.tmpf!=null&&usable(Date.parse(d.utc_valid),now)).sort((a,b)=>Date.parse(b.utc_valid)-Date.parse(a.utc_valid))[0];if(x)L.push({id:s.id,mi:s.mi,t:x.tmpf,ms:Date.parse(x.utc_valid)})}}catch{bad=1}
+  if(!L.length){let no=0;const Q=use.slice(0,4);await Promise.all(Q.map(async s=>{try{
+    const O=(await get(`https://api.weather.gov/stations/${s.id}/observations?start=${new Date(now-OLDEST).toISOString().slice(0,19)}Z`,8e3,2)).features.map(f=>f.properties).map(o=>({t:o.temperature||{},ms:Date.parse(o.timestamp)})).filter(o=>o.t.value!=null&&!/^[XQ]$/.test(o.t.qualityControl)&&usable(o.ms,now)).sort((a,b)=>b.ms-a.ms)[0];
+    if(O)L.push({id:s.id,mi:s.mi,t:O.t.value*1.8+32,ms:O.ms})}catch(e){if(!e.stop)no++}}));if(!L.length&&bad&&no==Q.length)throw new Error('stations')}
+  // a station that this answer skipped keeps the reading it had
+  for(const x of o.L||[])if(!L.some(y=>y.id==x.id)&&usable(x.ms,now)&&use.some(s=>s.id==x.id))L.push(x);
+  return {near,L};
 }
-const goodAge=ms=>nowMs()-ms<=FRESH&&nowMs()-ms>-6e5;
-const obsNow=()=>{const o=!SNAP&&S.obs[id(here())];return o&&o.v&&goodAge(o.v.ms)?o.v:null};
+const usable=(ms,now)=>now-ms<=OLDEST&&now-ms>-6e5;
+// the forecast at any minute, straight from hour to hour. Hours that came with an older forecast are moved to join the new one, so a new forecast is never taken for a change in the weather
+function tempLine(src){
+  const H=src.hours,n=src.f0?H.findIndex(x=>x.ms>=src.f0):0,d=i=>H[i]&&H[i+1]&&H[i+1].ms-H[i].ms==36e5?H[i+1].t-H[i].t:null;let P=H.map(x=>[x.ms,x.t]);
+  if(n>0){const s=[d(n),n>1?d(n-2):null].filter(x=>x!=null),off=H[n].t-(s.length?s.reduce((a,b)=>a+b,0)/s.length:0)-H[n-1].t;P=P.map((p,i)=>i<n?[p[0],p[1]+off]:p)}
+  return ms=>{const i=P.findIndex(p=>p[0]>ms);if(i<0||!P.length)return null;if(i==0)return ms<P[0][0]-2*36e5||P.length<2?null:P[0][1]-(P[1][1]-P[0][1])*(P[0][0]-ms)/36e5;const a=P[i-1],b=P[i];return b[0]-a[0]>2*36e5?null:a[1]+(b[1]-a[1])*(ms-a[0])/(b[0]-a[0])}
+}
+function bigNow(src,L,ms){
+  const f=tempLine(src),n=f(ms);if(n==null)return null;
+  let X=L.filter(x=>usable(x.ms,ms)).map(x=>({...x,r:x.t-(f(x.ms)??n)})).filter(x=>Math.abs(x.r)<=25).sort((a,b)=>a.mi-b.mi); // 25 degrees off the forecast is more likely a broken thermometer
+  // a reading 12 degrees away from what the others say is left out; with only two, the one farther from the forecast goes
+  if(X.length>2){const s=X.map(x=>x.r).sort((a,b)=>a-b),m=(s[(s.length-1)>>1]+s[s.length>>1])/2;X=X.filter(x=>Math.abs(x.r-m)<=12)}else if(X.length==2&&Math.abs(X[0].r-X[1].r)>12)X=[Math.abs(X[0].r)<=Math.abs(X[1].r)?X[0]:X[1]];
+  if(!X.length)return null;
+  const a=X[0],last={t:Math.round(a.t),ms:a.ms,mi:a.mi};if(a.mi<=NEAR&&ms-a.ms<=FRESH)return {...last,last};
+  let w=.02,s=0;const C=[];for(const x of X){const k=Math.exp(-((x.mi/8)**2))*Math.exp(-Math.max(0,ms-x.ms)/48e5);w+=k;s+=k*x.r;if(k>=.01||x==a)C.push(x)} // .02: with only far or old readings, the forecast has its say. C: the ones that count for something
+  return {t:Math.round(n+s/w),est:1,ms,mi:a.mi,n:C.length,far:C[C.length-1].mi,last};
+}
+const obsNow=()=>{const k=id(here()),o=!SNAP&&S.obs[k],d=S.data[k];return o&&o.L&&d?bigNow(d,o.L,nowMs()):null};
 const away=mi=>mi<.75?'less than a mile':Math.round(mi)==1?'1 mile':Math.round(mi)+' miles';
 function nowLine(){
-  const k=id(here()),o=S.obs[k]||{},T=`<b>${dgs(M.cur.t)}</b>`,z=ms=>{const q=zoned(M.src.tz)(ms);return clock(q.h+q.m/60)};
-  return `${M.obs?`${T} was measured at ${z(M.obs.ms)}, ${away(M.obs.mi)} away. The rings are the forecast.`:`${T} is the forecast for this hour. ${SNAP?'':asked['o'+k]&&!o.err?'Checking the nearest weather station…':o.err>(o.at||0)?'The weather stations didn’t answer.':'No station nearby has a fresh reading.'}`}`;
+  const k=id(here()),o=S.obs[k]||{},T=`<b>${dgs(M.cur.t)}</b>`,z=ms=>{const q=zoned(M.src.tz)(ms);return clock(q.h+q.m/60)},m=M.obs;
+  if(m&&m.est)return `${T} is an estimate for ${z(m.ms)}, worked out from ${m.n>1?`${m.n} weather stations within ${away(m.far)}`:'the nearest weather station'} and the forecast’s change since they reported. The closest last measured ${dgs(m.last.t)} at ${z(m.last.ms)}, ${away(m.last.mi)} away. The number is worked out again every minute, and new readings are looked for every 5. The rings are the forecast.`;
+  return `${m?`${T} was measured at ${z(m.ms)}, ${away(m.mi)} away. The rings are the forecast.`:`${T} is the forecast for this hour. ${SNAP?'':asked['o'+k]&&!o.err?'Checking the weather stations…':o.err>(o.at||0)?'The weather stations didn’t answer.':'No station nearby has a fresh reading.'}`}`;
 }
 
 // ---- the wider view: air pressure, the weather map, gusts and direction, how today compares, more numbers, and clouds ----
@@ -1492,7 +1517,7 @@ async function load(p){
   // keep the last two days that weather.gov has already dropped, from the last copy on this device: today’s earlier hours, and snow that has just ended
   const old=S.data[id(p)],first=fresh[0].ms,keep=old?old.hours.filter(x=>x.ms<first&&x.ms>Date.now()-48*36e5):[];
   const c=pt.relativeLocation&&pt.relativeLocation.properties;
-  return {hours:keep.concat(fresh),el:((grid.properties||{}).elevation||{}).value??null,tz,lat:+p.lat,lon:+p.lon,at:Date.now(),city:c?`${c.city}, ${c.state}`:''};
+  return {hours:keep.concat(fresh),f0:first,el:((grid.properties||{}).elevation||{}).value??null,tz,lat:+p.lat,lon:+p.lon,at:Date.now(),city:c?`${c.city}, ${c.state}`:''};
 }
 const LATE=6e3; // after this long without an answer, the page says it is still waiting
 async function refresh(){
@@ -1522,7 +1547,7 @@ function checkSides(){const p=here();if(!p||SNAP)return;const k0=id(p),D0=S.data
   if(uses('baro','press','nums','clouds')){side(S.met,p,36e5,metFor);side(S.stn,p,15*6e4,stnFor)}
   if(D0&&uses('norm')){const v=(S.norm[k0]||{}).v;side(S.norm,p,v&&v.d==zoned(D0.tz)(nowMs()).d?864e5:0,normFor)}
   if(uses('nums')&&covers(p))side(S.spc,p,36e5,spcFor);
-  side(S.air,p,36e5,airFor);if(S.data[id(p)])side(S.obs,p,6*6e4,obsFor);if(skiable(p)||thaws(p))side(S.gnd,p,6*36e5,snowFor)}
+  side(S.air,p,36e5,airFor);if(S.data[id(p)])side(S.obs,p,4.5*6e4,obsFor);if(skiable(p)||thaws(p))side(S.gnd,p,6*36e5,snowFor)}
 const airNow=()=>{const a=S.air[id(here())];return a&&a.v&&nowMs()-a.at<24*36e5?a:null},gndNow=()=>{const g=S.gnd[id(here())];return g&&(g.v||g.s)&&nowMs()-g.at<36*36e5?g:null};
 const alerts=()=>{const a=here()&&S.al[id(here())],L=a?a.L.filter(x=>!x.off||x.off>nowMs()):[],w=M&&S.warn.air&&!L.some(x=>/air quality|smoke/i.test(x.event))&&airAlert(M),z=M&&S.warn.ice&&!L.some(x=>/freezing (rain|drizzle)|ice storm/i.test(x.event))&&iceAlert(M);return L.concat(z||[],w||[])},alOld=()=>{const a=S.al[id(here())];return !a||!(nowMs()-a.at<=15*6e4)},unsure=()=>{const k=here()&&id(here());return !!k&&alOld()&&!!((S.al[k]||{}).err||alLate==k)};
 // ---- radar: fetched only when its tab is open, and again every ten minutes while it is. On My page it counts as open ----
@@ -1758,7 +1783,7 @@ function sheet(msg=''){
   ${fold('bands','Temperature words and colors',S.bands?'Changed':'Excel’s own',bandFold())}
   ${fold('tabs','Tabs and pages',S.noTab.length?`${6-S.noTab.length} of 6 showing`:'All showing',`${sw_('first',S.first,'My page as the first tab')}${sw_('ed',S.ed,'Edit buttons on the pages')}<p>${S.first?'The app opens on My page. ':''}${S.ed?'Hold an edit button for 2 seconds to use it.':'With the buttons hidden, tap Edit here instead.'}</p><p>Turn off a tab you don’t use, or tap Edit to choose what it holds.</p>${tabOrder().map(i=>`<div class="ar1">${sw_('tab:'+i,!S.noTab.includes(i),TABS[i])}${partsOf(i).length>1?`<button class="lm" data-edit="${i}" aria-label="Edit ${TABS[i]}">Edit</button>`:''}</div>`).join('')}`)}
   ${aboutRow()}${fullRow()}
-  <div class="fold"><p>Forecast from weather.gov, the National Weather Service. Air quality is the Copernicus (CAMS) forecast from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, one number for each area about 28 miles wide, so it can miss smoke from something close by. Snow on the ground comes from the Regional Climate Centers’ weather stations and Open-Meteo. Air pressure ahead and cloud heights are based on data from <a href="https://www.met.no/en" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>). UV is from the Copernicus (CAMS) forecast too. Normals and records come from the Regional Climate Centers. Fronts, severe storm risk and the satellite picture are NOAA’s. Radar pictures and airport readings come from Iowa State University, and the star map from d3-celestial. This device remembers your places.</p></div></div>`}
+  <div class="fold"><p>Forecast from weather.gov, the National Weather Service. Air quality is the Copernicus (CAMS) forecast from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, one number for each area about 28 miles wide, so it can miss smoke from something close by. Snow on the ground comes from the Regional Climate Centers’ weather stations and Open-Meteo. Air pressure ahead and cloud heights are based on data from <a href="https://www.met.no/en" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>). UV is from the Copernicus (CAMS) forecast too. Normals and records come from the Regional Climate Centers. Fronts, severe storm risk and the satellite picture are NOAA’s. Radar pictures and airport readings, the ones behind the big number too, come from Iowa State University, and the star map from d3-celestial. This device remembers your places.</p></div></div>`}
 // ---- full screen: browsers only allow it from a tap, so the first tap after opening does it. iPhones allow it only from the home screen ----
 const canFull=()=>!!document.fullscreenEnabled,isFull=()=>!!document.fullscreenElement,home=()=>navigator.standalone===true||matchMedia('(display-mode: fullscreen)').matches&&!isFull();
 let armed=!SNAP&&S.full&&canFull()&&!home();
@@ -1803,7 +1828,7 @@ function card(){
   const words=M.line.split(' ');let lines=[''];const A0=alerts();if(A0.length)lines=[A0[0].event+', '+endWords(A0[0],nowMs(),M.src.tz,1).replace(/^[A-Z]/,x=>x.toLowerCase()),''];words.forEach(w=>{if((lines[lines.length-1]+' '+w).length>44)lines.push(w);else lines[lines.length-1]=(lines[lines.length-1]+' '+w).trim()});
   const D=M.days.slice(0,5).filter(Boolean),hi=max(D.map(x=>x.hi)),lo=min(D.map(x=>x.lo)),y0=1130+lines.length*40;
   const cols=D.map((x,i)=>{const c=band(x.hi),h=90+(x.hi-lo)/Math.max(hi-lo,1)*70,X=40+i*146,k=inkOn(c[2]);return T(X+67,y0-178,24,i?day(x.d):'Today',`${b} ${mid} fill="${v('ink')}"`)+`<rect x="${X}" y="${y0-h}" width="134" height="${h}" rx="8" fill="${c[2]}"/>`+T(X+67,y0-h+46,44,dgs(x.hi),`${b} ${mid} fill="${k}"`)+T(X+67,y0-14,26,dgs(x.lo),`${mid} fill="${k}"`)+T(X+67,y0+34,22,(x.popD==null?x.popN:Math.max(x.popD,x.popN||0))+'% rain/snow',`${mid} ${g}`)}).join('');
-  const H=y0+60;return {w:800,h:H,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${H}" viewBox="0 0 800 ${H}" class="${document.documentElement.className}" font-family="Carlito,Calibri,sans-serif"><style>${css}</style><rect width="800" height="${H}" fill="${v('bg')}"/>${T(40,66,42,esc(here().name),`${b} fill="${v('ink')}"`)}${T(40,100,24,`${day(M.nd)}, ${clock(M.nh)}. ${M.obs?'Measured now, then the forecast, from weather.gov':'Forecast from weather.gov'}`,g)}${lines.map((l,i)=>T(40,150+i*40,34,l,`${b} fill="${v('ink')}"`)).join('')}${wheel(M,null).replace('<svg class="wheel"',`<svg class="wheel" x="40" y="${130+lines.length*40}" width="720" height="720" style="width:720px;height:720px;max-width:none"`)}${cols}</svg>`};
+  const H=y0+60;return {w:800,h:H,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${H}" viewBox="0 0 800 ${H}" class="${document.documentElement.className}" font-family="Carlito,Calibri,sans-serif"><style>${css}</style><rect width="800" height="${H}" fill="${v('bg')}"/>${T(40,66,42,esc(here().name),`${b} fill="${v('ink')}"`)}${T(40,100,24,`${day(M.nd)}, ${clock(M.nh)}. ${M.obs?(M.obs.est?'Estimated from nearby stations now':'Measured now')+', then the forecast, from weather.gov':'Forecast from weather.gov'}`,g)}${lines.map((l,i)=>T(40,150+i*40,34,l,`${b} fill="${v('ink')}"`)).join('')}${wheel(M,null).replace('<svg class="wheel"',`<svg class="wheel" x="40" y="${130+lines.length*40}" width="720" height="720" style="width:720px;height:720px;max-width:none"`)}${cols}</svg>`};
 }
 async function share(){
   if(!M)return;if(SNAP){toast('Sharing works once the app has its own address');return}
