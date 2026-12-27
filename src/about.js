@@ -27,4 +27,37 @@ function aboutOf(M,k,o){
    cal:()=>['Moon phases and calendar','Each day shows the Moon at 9 PM. Tap a day to see it up close. A shaded day has a new, quarter or full Moon.'],
    sky:()=>['Stars','Pick a time, and the way you face. The bottom edge is the horizon in front of you. The middle is straight up, and the top is behind you. The clouds are drawn from the forecast for the time you pick: how much of the sky they cover and their type, not each cloud’s real place. Tap the cloud to hide them.']};
   return T[k]&&T[k]()}
-const aboutSheet=(M,L,o)=>`<div class="sheet"><h2>About this page<button class="ib" data-do="close" aria-label="Close">${I.x}</button></h2>${L.map(k=>safe(aboutOf,M,k,o)).map(a=>Array.isArray(a)?`<div class="fold ab"><h3>${a[0]}</h3><p>${a[1]}</p></div>`:'').join('')}<button class="wide dn" data-do="close">Done</button></div>`;
+// ---- where it all comes from: measured, forecast or worked out by the app. Only what the parts on show really use, so a page with fewer parts has a shorter list ----
+const SITE={gov:['weather.gov','https://www.weather.gov/'],iem:['Iowa State University','https://mesonet.agron.iastate.edu/'],rcc:['Regional Climate Centers','https://www.rcc-acis.org/'],cams:['Copernicus (CAMS)','https://atmosphere.copernicus.eu/'],om:['Open-Meteo','https://open-meteo.com/'],met:['MET Norway','https://www.met.no/en'],by:['CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'],wpc:['Weather Prediction Center','https://www.wpc.ncep.noaa.gov/'],spc:['Storm Prediction Center','https://www.spc.noaa.gov/'],now:['nowCOAST','https://nowcoast.noaa.gov/'],hrrr:['HRRR','https://rapidrefresh.noaa.gov/hrrr/'],d3:['d3-celestial','https://github.com/ofrohn/d3-celestial']};
+const siteA=k=>`<a href="${SITE[k][1]}" target="_blank" rel="noopener">${SITE[k][0]}</a>`,listAnd=L=>L.length<2?L.join(''):L.slice(0,-1).join(', ')+' and '+L[L.length-1];
+// K: the parts on show; o: the activity and warning choices. Gives [heading, [[what, where from], …]], leaving out what is empty
+function sourcesOf(M,K,o){
+  const on=(...p)=>p.some(k=>K.includes(k)),act=on('doing')||o.icons&&(on('five')||on('seven')&&o.act7),ski=act&&M.gnd&&actsOn(o.act).some(a=>a.snow!=null),A=siteA,
+    row=(L,from)=>{const w=listAnd(L.filter(x=>x[0]).map(x=>x[1]));return w&&[w[0].toUpperCase()+w.slice(1),from]},all=['wheel','today','five','seven','heat'];
+  return [['Measured',[
+    row([[on('wheel'),'readings behind the big number']],`Airport weather stations, through ${A('iem')}. ${A('gov')} is the backup.`),
+    row([[on('baro','press','nums'),'air pressure now'],[on('nums'),'dew point, humidity, visibility'],[on('nums','clouds'),'height of low clouds']],`A nearby airport station, through ${A('gov')}.`),
+    row([[on('norm'),'normals and records']],`The nearest long-running station, from the ${A('rcc')}.`),
+    row([[ski&&M.gnd.s,'snow on the ground']],`Stations and volunteers near you, from the ${A('rcc')}.`),
+    row([[on('radar'),'the radar picture of now']],`U.S. weather radars, through ${A('iem')}.`),
+    row([[on('radar'),'wind and pressure on the weather map']],`Airport weather stations, through ${A('iem')}.`),
+    row([[on('radar'),'clouds on the weather map']],`NOAA’s satellites, through ${A('now')}.`)]],
+   ['Forecast',[
+    row([[act||on(...all,'temp','jobs'),'temperature'],[on('five','temp'),'dew point'],[act||on(...all,'pop','radar','jobs'),'chance of rain or snow'],[(M.amt.rain||M.amt.snow)&&on('today','five','amt')||on('jobs'),'rain and snow amounts'],[act||on('wheel','today','pop','seven','heat','clouds','sky'),'cloud cover'],[act||on(...all,'wind','jobs'),'wind'],[on('nums','five','wind'),'gusts'],[o.off>0,'official warnings']],`The National Weather Service, from ${A('gov')}.`),
+    row([[on('wheel','today','uvd','five','uv','seven'),'UV'],[act||on('air','jobs')||o.airW,'air quality']],`${A('cams')}, through ${A('om')} (${A('by')}). One number for an area about 28 miles wide.`),
+    row([[on('baro','press'),'air pressure ahead'],[on('clouds','sky'),'cloud heights']],`Based on data from ${A('met')} (${A('by')}).`),
+    row([[on('nums'),'severe storm risk']],`NOAA’s ${A('spc')}.`),
+    row([[ski&&M.gnd.v,'snow on the ground in the days ahead']],`The European model (ECMWF), through ${A('om')} (${A('by')}).`),
+    row([[on('radar'),'the later radar pictures']],`NOAA’s ${A('hrrr')} computer model, through ${A('iem')}.`),
+    row([[on('radar'),'fronts, highs and lows']],`Drawn by forecasters at NOAA’s ${A('wpc')}, both the map of now and the days ahead.`)]],
+   ['Worked out by this app',[
+    row([[on('wheel'),'the big number between readings']],'The nearby readings, moved along with the forecast. It then says Estimated.'),
+    row([[on('wheel'),'feels like']],'Temperature, wind, sun and humidity.'),
+    row([[act,'good times outside'],[on('jobs'),'jobs around the house']],'The forecast, checked against the limits in Settings.'),
+    row([[on('clouds','sky'),'cloud type']],'How high the clouds are, how much of the sky they cover, the temperature, and any rain or snow.'),
+    row([[o.iceW,'the possible ice warning']],'Rain or a thaw in the forecast, and then a freeze.'),
+    row([[on('radar'),'pressure lines on the weather map']],'Drawn between the airport readings.'),
+    row([[on('wheel'),'sunrise and sunset'],[on('moon','orbit','cal'),'the Moon'],[on('sky'),'where the stars and planets are']],`Standard astronomy formulas.${on('sky')?` The star map is from ${A('d3')}.`:''}`)]]
+  ].map(([h,L])=>[h,L.filter(Boolean)]).filter(g=>g[1].length)}
+const sourcesHtml=(M,K,o)=>{const G=sourcesOf(M,K,o);return G.length?`<div class="fold ab" id="srcs" tabindex="-1"><h3>Sources</h3>${G.map(([h,L])=>`<h4>${h}</h4>${L.map(([a,b])=>`<p><b>${a}:</b> ${b}</p>`).join('')}`).join('')}</div>`:''};
+const aboutSheet=(M,L,o)=>{const src=safe(sourcesHtml,M,L,o);return `<div class="sheet"><h2>About this page${src?'<button class="toS" data-do="srcs">Sources</button>':''}<button class="ib" data-do="close" aria-label="Close">${I.x}</button></h2>${L.map(k=>safe(aboutOf,M,k,o)).map(a=>Array.isArray(a)?`<div class="fold ab"><h3>${a[0]}</h3><p>${a[1]}</p></div>`:'').join('')}${src}<button class="wide dn" data-do="close">Done</button></div>`};
