@@ -1,14 +1,16 @@
-// drafts of the 5-day bars, drawn over the built app: setBars(0 now | 1 tops shaped by the day | 2 the day inside a straight bar | 3 colors from the low up to the high | 4 shaped tops, colored hour by hour). Not part of the app
+// drafts of the 5-day bars, drawn over the built app: setBars(0 now | 1 tops shaped by the day | 2 the day as a hill inside a straight bar | 3 shaped tops, colored by height). Not part of the app
 let BN=0;
 {const f0=five;
  five=(M,u)=>{const o=f0(M,u);if(!BN)return o;const T=document.createElement('div');T.innerHTML=o;const D=M.days.slice(0,5).filter(Boolean),hi=max(D.map(x=>x.hi)),lo=min(D.map(x=>x.lo)),sp=Math.max(hi-lo,1),Y=t=>58+(t-lo)/sp*62;
-  T.querySelectorAll('.barw').forEach((w,i)=>{const x=D[i],b=w.querySelector('.bar'),c=band(x.hi)[2],ink=inkOn(c),L=[];x.per.forEach((p,j)=>p&&p.ln&&p.ln.forEach((v,k)=>{const h=M.parts[j][2]+k+(j==3?24:0);if(v!=null&&!L.some(q=>q[0]==h))L.push([h,v])}));if(L.length<3)return;
-   L.sort((a,b)=>a[0]-b[0]);const a=L[0][0],z=L[L.length-1][0],P=L.map(([h,v])=>[(h-a)/(z-a)*100,122-Math.max(56,Math.min(120,Y(Math.min(v,x.hi))))]),line=P.map(p=>p.map(n=>n.toFixed(1)).join(' ')).join('L'),d=`M0 122L${line}L100 122Z`;
-   const svg=(fill,extra='',st='')=>`<svg class="bv${BN}" viewBox="0 0 100 122" preserveAspectRatio="none" aria-hidden="true">${extra}<path d="${d}" fill="${fill}" style="${st}"/></svg>`;
-   if(BN==1||BN==4){const g=`<linearGradient id="bg${i}">${L.map(([h,v])=>`<stop offset="${((h-a)/(z-a)*100).toFixed(1)}%" stop-color="${band(v)[2]}"/>`).join('')}</linearGradient>`;
-    w.insertAdjacentHTML('afterbegin',BN==1?svg(c):svg(`url(#bg${i})`,g));b.style.cssText=`height:58px;background:none;color:${ink}`;w.classList.add('bw1')}
-   if(BN==2){w.classList.add('bw2');const h=parseInt(b.style.height);b.style.background=c;b.insertAdjacentHTML('afterbegin',`<svg class="bv2" viewBox="0 ${122-h} 100 ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="${ink=='#fff'?'#000':'#fff'}" opacity="${ink=='#fff'?.2:.34}"/></svg>`)}
-   if(BN==3){const s=[],n=8;for(let k=0;k<=n;k++)s.push(band(x.lo+(x.hi-x.lo)*k/n)[2]);b.style.background=`linear-gradient(to top,${s.join(',')})`}
+  T.querySelectorAll('.barw').forEach((w,i)=>{const x=D[i],b=w.querySelector('.bar'),c=band(x.hi)[2],ink=inkOn(c),all=M.src.hours,k0=all.findIndex(h=>h.d==x.d&&h.t!=null);if(k0<0)return;
+   const L=[];for(let k=k0;k<all.length;k++){if(all[k].d!=x.d){if(all[k].t!=null)L.push([24,all[k].t]);break}if(all[k].t!=null)L.push([all[k].h,all[k].t])}if(L.length<3)return;
+   // hourly readings come in whole degrees: soften the steps, then keep the top at the day's high and the bottom at its low
+   let V=L.map(q=>q[1]);for(let r=0;r<2;r++)V=V.map((v,j)=>((V[j-1]??v)+2*v+(V[j+1]??v))/4);const a=Math.min(...V),z=Math.max(...V),W=V.map(v=>z-a<.5?x.hi:x.lo+(v-a)/(z-a)*(x.hi-x.lo));
+   const h0=L[0][0],h1=L[L.length-1][0],P=L.map(([h],j)=>[(h-h0)/(h1-h0)*100,122-Y(W[j])]);let s;
+   s='M'+P.map(p=>p.map(n=>n.toFixed(1)).join(' ')).join('L');const d=s+'L100 122L0 122Z';
+   if(BN==2){const h=parseInt(b.style.height);w.classList.add('bw2');b.insertAdjacentHTML('afterbegin',`<svg class="bv2" viewBox="0 ${122-h} 100 ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="${ink=='#fff'?'#000':'#fff'}" opacity="${ink=='#fff'?.16:.3}"/></svg>`);return}
+   let fill=c,g='',nk=ink;if(BN==3){const st=[];let last=null;for(let t=Math.floor(lo)-1;t<=Math.ceil(hi)+1;t++){const bc=band(t)[2],y=Math.min(1,Math.max(0,Y(t)/122));if(bc!=last){if(last)st.push([Math.max(0,y-.02),last]);st.push([last?Math.min(1,y+.02):0,bc]);last=bc}}g=`<linearGradient id="bg${i}" gradientUnits="userSpaceOnUse" x1="0" y1="122" x2="0" y2="0">${st.map(q=>`<stop offset="${q[0].toFixed(3)}" stop-color="${q[1]}"/>`).join('')}</linearGradient>`;fill=`url(#bg${i})`;nk=inkOn(band(lo)[2])}
+   w.classList.add('bw1');w.insertAdjacentHTML('afterbegin',`<svg class="bv1" viewBox="0 0 100 122" preserveAspectRatio="none" aria-hidden="true">${g}<path d="${d}" fill="${fill}"/></svg>`);b.style.cssText=`height:58px;background:none;color:${nk}`;
   });return T.innerHTML};}
-{const st=document.createElement('style');st.textContent=`.barw{position:relative}.bw1 .bv1,.bw1 .bv4{position:absolute;inset:0;width:100%;height:122px}.bw1 .bar{position:relative}.bw2 .bar{position:relative;overflow:hidden}.bw2 .bar>*{position:relative}.bw2 .bv2{position:absolute!important;inset:0;width:100%;height:100%}`;document.head.append(st)}
+{const st=document.createElement('style');st.textContent=`.barw{position:relative}.bw1 .bv1{position:absolute;inset:0;width:100%;height:122px}.bw1 .bar{position:relative}.bw2 .bar{position:relative;overflow:hidden}.bw2 .bar>*{position:relative}.bw2 .bv2{position:absolute!important;inset:0;width:100%;height:100%}`;document.head.append(st)}
 function setBars(n){BN=n;shown='';draw()}
