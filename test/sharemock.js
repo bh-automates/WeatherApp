@@ -1,1 +1,2 @@
-navigator.canShare=()=>true;navigator.share=async o=>{const u=URL.createObjectURL(o.files[0]);document.body.innerHTML='<img style="display:block;width:100%" src="'+u+'">';console.log(o.files[0].size)};
+navigator.canShare=()=>true;navigator.share=async o=>{const u=URL.createObjectURL(o.files[0]);document.body.innerHTML='<img style="display:block;width:390px" src="'+u+'">';console.log(o.files[0].size)};
+window.warn=()=>{S.al[id(here())]={at:nowMs(),L:[{event:'Winter Storm Warning',ends:nowMs()+2e7,start:nowMs()-1e6,severity:'Severe',parts:[],office:''}]}};window.dk=()=>{document.documentElement.dataset.theme='dark';theme()};
