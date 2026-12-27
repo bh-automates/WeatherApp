@@ -42,3 +42,4 @@ section.gds{padding-top:14px}.side .my section.gds{padding-top:8px}
 .gd{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.gd button{height:50px;border-radius:10px;display:grid;place-items:center;background:var(--soft)}.gd .on{background:var(--windbg);outline:2.5px solid var(--wind);color:var(--wind)}
 .pk1{gap:12px;min-height:60px;padding:7px 0;border-top:1px solid var(--line)}.pk1 span{flex:1}.pk1[aria-checked=false] .aci{color:var(--mid)}
 .ft{position:sticky;bottom:0;z-index:1;margin:10px -16px 0;padding:10px 16px max(16px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}.ft .pv{margin:0}.own:has(.ft){padding-bottom:0;scroll-padding-bottom:140px}@media(max-height:480px){.ft{position:static}}.own:focus{outline:0}
+.say .adj{display:block;margin-top:3px;font-size:14.5px;line-height:1.25;font-weight:400;color:var(--mid)}.side .say .adj{font-size:13px}.desk .say .adj{font-size:16px}

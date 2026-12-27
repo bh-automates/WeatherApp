@@ -62,7 +62,7 @@ function model(src,ms,amt={rain:1,snow:1},air,obs){ // src: {hours,tz,lat,lon}; 
   const curP=nh<6?-1:nh<12?0:nh<20?1:2;
   const days=dates.map((d,k)=>{const a=all.filter(x=>x.d==d);if(!a.length)return null;const dy=a.filter(x=>x.h>=7&&x.h<20),nt=a.filter(x=>x.h>=20).concat(all.filter(x=>x.d==nextDate(d)&&x.h<7));
     const live=k?dy:dy.filter(x=>x.ms+36e5>ms),w=k?a:a.filter(x=>x.ms+36e5>ms),ww=w.length?w:a;
-    return {d,snow:sumIn(w,'snow'),rain:sumIn(w,'rain'),hi:max(a.map(x=>x.t)),lo:min(a.map(x=>x.t)),dew:max(ww.map(x=>x.dew)),wind:max(ww.map(x=>x.wind)),gust:max(ww.map(x=>x.gust)),dir:mode(ww.map(x=>x.dir)),
+    return {d,snow:sumIn(w,'snow'),rain:sumIn(w,'rain'),hi:max(a.map(x=>x.t).concat(!k&&src.seen?src.seen.hi:[])),lo:min(a.map(x=>x.t).concat(!k&&src.seen?src.seen.lo:[])),dew:max(ww.map(x=>x.dew)),wind:max(ww.map(x=>x.wind)),gust:max(ww.map(x=>x.gust)),dir:mode(ww.map(x=>x.dir)),
       uv:uvOf(k?a:w),popD:live.length?max(live.map(x=>x.pop)):null,popN:nt.length?max(nt.map(x=>x.pop)):null,
       per:PER.map((p,pi)=>{const night=pi==3,dd=night?nextDate(d):d,q=all.filter(x=>x.d==dd&&x.h>=p[2]&&x.h<p[3]&&(k||pi!=curP||x.ms+36e5>ms)),past=k==0&&!night&&nh>=p[3];if(!q.length)return past?{past,empty:1}:null;
         return {past,t:Math.round(avg(q.map(x=>x.t))),tx:avg(q.map(x=>x.t)),wind:max(q.map(x=>x.wind)),dir:mode(q.map(x=>x.dir)),sky:avg(q.map(x=>x.sky)),pop:max(q.map(x=>x.pop)),rain:sumIn(q,'rain'),snow:sumIn(q,'snow'),uv:night?null:max(q.map(x=>x.uv)),night,dark:pi>1}})}});
@@ -113,7 +113,7 @@ function wheel(M,sel){
   o+=`<path class="until" d="M${ux.toFixed(1)} ${uy.toFixed(1)}A${OUT} ${OUT} 0 ${na<0?1:0} 1 200 ${200+OUT}v-6"/>`;
   o+=`<circle class="handb" cx="${x1}" cy="${y1}" r="4.5"/>`;
   const C=(y,s,t,k='',w=400)=>`<text x="200" y="${y}" font-size="${s}" font-weight="${w}" class="${k}">${t}</text>`,on=sel!=null;
-  if(!on)o+=C(134,11.5,M.obs?M.obs.est?'Estimated':'Measured':'Forecast','mid');
+  if(!on||c.was!=null)o+=C(134,11.5,on?`Adjusted from ${dgs(c.was)}`:M.obs?M.obs.est?'Estimated':'Measured':'Forecast','mid');
   o+=C(149,14,on?`${day(c.d)}, ${hr(c.h)}`:`${day(M.nd)}, ${clock(M.nh)}`,'mid')+`<text x="${CELS?200:204}" y="201" font-size="58" font-weight="700" style="fill:${tint(b)}">${dgs(c.t)}${CELS?'<tspan font-size="26">C</tspan>':''}</text>`+C(222,18,b[1],'',700)+C(241,14,on?(c.feels!=null?c.uv>=.5?`Feels ${dgs(c.fx)}, UV ${Math.round(c.uv)}`:`Feels like ${dgs(c.fx)}`:c.sky==null?'':`${SKY[skyLvl(c.sky)]} sky`):`High ${dgs(Math.max(M.hiH.t,M.cur.t))}, low ${dgs(Math.min(M.loH.t,M.cur.t))}`,'mid')+C(258,14,c.wind==null?'Wind –':`${c.dir||''} ${c.wind} mph`,'wtx',700);
   const nd=nextDate(M.nd);
   return `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" aria-label="Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}

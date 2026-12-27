@@ -1,3 +1,0 @@
-<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><pre id="o" style="white-space:pre-wrap"></pre><script>
-(async()=>{const o=document.getElementById('o'),B='https://mesonet.agron.iastate.edu/';for(const u of (location.hash.slice(1)||'').split('|')){try{const r=await fetch(B+u),t=await r.text();o.textContent+=u+' -> '+r.status+' '+t.length+' '+t.slice(0,900)+'\n\n'}catch(e){o.textContent+=u+' -> '+e.message+'\n\n'}await new Promise(r=>setTimeout(r,1500))}o.textContent+='done'})()
-</script>

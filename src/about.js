@@ -8,6 +8,7 @@ function aboutOf(M,k,o){
    doing:()=>['Best times outside',`The best time is the longest stretch that day that meets your Walking limits. ${o.icons?'The icons are everything that fits at some point that day. '+icon+' ':''}Change the limits in Settings, under Activities.`],
    jobs:()=>['Around the house','Only the jobs that the next few days of weather call for. Tick one off and it stays away until the next time. Pick the jobs and their limits in Settings, under House and yard jobs. Opening the windows weighs temperature, humidity, rain, wind and air quality, but not pollen.'],
    wheel:()=>['24-hour clock',nowLine()+'</p><p>'+key(M)],
+   adj:()=>['Corrected by the readings',adjText(M)],
    today:()=>['Today','Average temperature, strongest wind and highest chance of rain or snow in each part of the day. Inches are for that part alone.'+(M.uv?' The UV tag is the highest in that part, and it’s left out when it would be 0.':'')],
    uvd:()=>['UV today','How strong the sun’s burning rays are, with the clouds in the forecast counted in. '+UVB.slice(1).map((b,i)=>`${b[0]} ${UVB[i+2]?'to '+(UVB[i+2][0]-1):'and up'} is ${b[1].toLowerCase()}`).join(', ')+'. Snow, sand and water bounce more of it at you. After sunset it shows tomorrow.'],
    uv:()=>['UV on 5 days','The line is the forecast for each hour, over the colors of the UV levels. The numbers are each day’s highest. The forecast reaches about five days.'],
@@ -27,6 +28,8 @@ function aboutOf(M,k,o){
    cal:()=>['Moon phases and calendar','Each day shows the Moon at 9 PM. Tap a day to see it up close. A shaded day has a new, quarter or full Moon.'],
    sky:()=>['Stars','Pick a time, and the way you face. The bottom edge is the horizon in front of you. The middle is straight up, and the top is behind you. The clouds are drawn from the forecast for the time you pick: how much of the sky they cover and their type, not each cloud’s real place. Tap the cloud to hide them.']};
   return T[k]&&T[k]()}
+// the parts that show the hours ahead or today, so the readings correct them
+const TEMPS=['wheel','today','five','seven','temp','heat','doing','jobs'];
 // ---- where it all comes from: measured, forecast or worked out by the app. Only what the parts on show really use, so a page with fewer parts has a shorter list ----
 const SITE={gov:['weather.gov','https://www.weather.gov/'],iem:['Iowa State University','https://mesonet.agron.iastate.edu/'],rcc:['Regional Climate Centers','https://www.rcc-acis.org/'],cams:['Copernicus (CAMS)','https://atmosphere.copernicus.eu/'],om:['Open-Meteo','https://open-meteo.com/'],met:['MET Norway','https://www.met.no/en'],by:['CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'],wpc:['Weather Prediction Center','https://www.wpc.ncep.noaa.gov/'],spc:['Storm Prediction Center','https://www.spc.noaa.gov/'],now:['nowCOAST','https://nowcoast.noaa.gov/'],hrrr:['HRRR','https://rapidrefresh.noaa.gov/hrrr/'],d3:['d3-celestial','https://github.com/ofrohn/d3-celestial']};
 const siteA=k=>`<a href="${SITE[k][1]}" target="_blank" rel="noopener">${SITE[k][0]}</a>`,listAnd=L=>L.length<2?L.join(''):L.slice(0,-1).join(', ')+' and '+L[L.length-1];
@@ -35,7 +38,7 @@ function sourcesOf(M,K,o){
   const on=(...p)=>p.some(k=>K.includes(k)),act=on('doing')||o.icons&&(on('five')||on('seven')&&o.act7),ski=act&&M.gnd&&actsOn(o.act).some(a=>a.snow!=null),A=siteA,
     row=(L,from)=>{const w=listAnd(L.filter(x=>x[0]).map(x=>x[1]));return w&&[w[0].toUpperCase()+w.slice(1),from]},all=['wheel','today','five','seven','heat'];
   return [['Measured',[
-    row([[on('wheel'),'readings behind the big number']],`Airport weather stations, through ${A('iem')}. ${A('gov')} is the backup.`),
+    row([[on('wheel'),'readings behind the big number'],[on('adj'),'today’s earlier hours']],`Airport weather stations, through ${A('iem')}. ${A('gov')} is the backup.`),
     row([[on('baro','press','nums'),'air pressure now'],[on('nums'),'dew point, humidity, visibility'],[on('nums','clouds'),'height of low clouds']],`A nearby airport station, through ${A('gov')}.`),
     row([[on('norm'),'normals and records']],`The nearest long-running station, from the ${A('rcc')}.`),
     row([[ski&&M.gnd.s,'snow on the ground']],`Stations and volunteers near you, from the ${A('rcc')}.`),
@@ -52,6 +55,7 @@ function sourcesOf(M,K,o){
     row([[on('radar'),'fronts, highs and lows']],`Drawn by forecasters at NOAA’s ${A('wpc')}, both the map of now and the days ahead.`)]],
    ['Worked out by this app',[
     row([[on('wheel'),'the big number between readings']],'The nearby readings, moved along with the forecast. It then says Estimated.'),
+    row([[on('adj'),'today’s temperatures and dew points']],`${A('gov')}’s forecast, moved toward what the stations measure. The shares were worked out from its past forecasts and past readings, both kept by ${A('iem')}.`),
     row([[on('wheel'),'feels like']],'Temperature, wind, sun and humidity.'),
     row([[act,'good times outside'],[on('jobs'),'jobs around the house']],'The forecast, checked against the limits in Settings.'),
     row([[on('clouds','sky'),'cloud type']],'How high the clouds are, how much of the sky they cover, the temperature, and any rain or snow.'),
