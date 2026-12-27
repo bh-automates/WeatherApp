@@ -2,7 +2,7 @@
 // how long a gap between readings and weather.gov's own forecast lasts. The forecasts are the offices' Point Forecast Matrices (weather.gov's numbers every 3 hours, as issued), the readings are the airports'
 const o=document.getElementById('o'),say=s=>o.textContent+=s+'\n',q=new URLSearchParams(location.search),I='https://mesonet.agron.iastate.edu/cgi-bin/',H=36e5;
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
-async function txt(u,cut=t=>t){const c=await caches.open('fade'),k='https://x.test/'+encodeURIComponent(u),h=await c.match(k);if(h)return h.text();await nap(1200);const g=()=>fetch(u).catch(e=>({ok:false,status:599}));let r=await g();for(let i=0;i<4&&!r.ok;i++){await nap(25e3);r=await g()}if(!r.ok)throw new Error(r.status);const t=cut(await r.text());await c.put(k,new Response(t));return t}
+async function txt(u,cut=t=>t){const c=await caches.open('fade'),k='https://x.test/'+encodeURIComponent(u),h=await c.match(k);if(h)return h.text();await nap(1200);const g=()=>{const a=Date.now();return fetch(u,{signal:AbortSignal.timeout(6e4)}).catch(e=>({ok:false,status:599+' '+e.name})).then(r=>{if(!r.ok)o.textContent+=' ['+r.status+' after '+((Date.now()-a)/1e3).toFixed(0)+' s] ';return r})};let r=await g();for(let i=0;i<4&&!r.ok;i++){await nap(25e3);r=await g()}if(!r.ok)throw new Error(r.status);const t=cut(await r.text());await c.put(k,new Response(t));return t}
 const PT={MPX:{'Minneapolis':'MSP','St Cloud':'STC','Eau Claire':'EAU'},GRB:{'Wausau':'AUW','Green Bay':'GRB'}};
 const OFFS={CST:6,CDT:5},MO='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 function pfm(t,names){const R={};for(const b of t.split('$$')){const n=Object.keys(names).find(n=>new RegExp('^'+n+'\\b','m').test(b));if(!n)continue;const m=b.match(/^(\d{1,2})(\d\d) (AM|PM) (C[SD]T) \w+ (\w{3}) +(\d+) (\d{4})/m),L=b.split(/\r?\n/),u=L.find(l=>/^UTC 3hrly/.test(l));if(!m||!u)continue;
@@ -25,7 +25,7 @@ const av=a=>a.reduce((x,y)=>x+y,0)/a.length,F2=x=>isFinite(x)?x.toFixed(2):'-';
 const LE=[1,2,3,4,5,6,7,8,9,10,11,12,14,15,16,18,20,21,24,27,30,33,36];
 const fit=(R,h)=>{const L=R.filter(r=>r.G[h]!=null);let a=0,b=0;for(const r of L){a+=r.g0*r.G[h];b+=r.g0*r.g0}return [a/b,L.length]};
 const mae=(R,h,k)=>av(R.filter(r=>r.G[h]!=null).map(r=>Math.abs(r.G[h]-k*r.g0)));
-(async()=>{const fitS=(q.get('fit')||'').split(',').filter(Boolean),chk=(q.get('chk')||'').split(',').filter(Boolean),OF=(q.get('of')||'MPX,GRB').split(','),A=[],B=[];
+say('started');(async()=>{const fitS=(q.get('fit')||'').split(',').filter(Boolean),chk=(q.get('chk')||'').split(',').filter(Boolean),OF=(q.get('of')||'MPX,GRB').split(','),A=[],B=[];
 for(const [L,out] of [[fitS,A],[chk,B]])for(const x of L)for(const of of OF)try{const [s,e]=x.split('_'),P=await period(s,e,of);out.push(...P);say(`${x} ${of}: ${P.map(p=>p.k+' '+p.F.length+' forecasts, '+p.O.length+' readings').join('; ')}`)}catch(e){say(x+' '+of+' '+e.message)}
 for(const f of (q.get('f')||'t').split(',')){const Ra=rows(A,f,1),Rb=rows(B,f,1);say(`\n== ${f}: ${Ra.length} starts to fit, ${Rb.length} to check. now-gap avg size ${F2(av(Ra.map(r=>Math.abs(r.g0))))}, mean ${F2(av(Ra.map(r=>r.g0)))}`);
   const K={};say('ahead: '+LE.map(h=>String(h).padStart(5)).join(''));for(const h of LE)K[h]=fit(Ra,h)[0];say('keep : '+LE.map(h=>F2(K[h]).padStart(5)).join(''));
