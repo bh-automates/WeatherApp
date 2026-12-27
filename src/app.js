@@ -109,14 +109,15 @@ const safe=(f,...a)=>{try{return f(...a)}catch(e){console.error(e);return '<sect
 // the parts one page can hold. On a computer the three forecast tabs are one page
 const partsOf=p=>PARTS.filter(x=>p==MY||x[2]==p||p<3&&x[2]<3&&shape()=='desk');
 const editI=p=>S.ed?`<button class="ed edi" data-edit="${p}" aria-label="Hold to edit this page"><span>${I.ed}</span></button>`:'',edit=p=>S.ed?holdBtn(p):'',holdBtn=p=>`<button class="ed" data-edit="${p}"><span>${I.ed}Hold to edit this page</span></button>`,bare=p=>`<p class="bare">Every part of this page is turned off.</p>${holdBtn(p)}`;
-// My page: the parts in their own order. Curves that follow each other share one heading, and wide screens fill the shortest column next
-const TALL={uvd:240,uv:130,baro:300,norm:230,nums:80,clouds:150,press:130,doing:260,jobs:230,wheel:480,today:330,five:450,amt:150,pop:130,temp:130,wind:130,air:130,radar:600,seven:500,heat:290,moon:170,orbit:400,cal:430,sky:150};
+// My page: the parts in their own order. Curves that follow each other share one heading, moon parts that follow the moon sit in its row, and wide screens fill the shortest column next
+const TALL={uvd:240,uv:130,baro:300,norm:230,nums:80,clouds:150,press:130,doing:260,jobs:230,wheel:480,today:330,five:450,amt:150,pop:130,temp:130,wind:130,air:130,radar:600,seven:500,heat:290,moon:150,orbit:400,cal:430,sky:150};
+const MOONS=['moon','orbit','cal'];
 function myPage(L,o){
-  const B=[];for(const k of S.ord.filter(onMy)){const l=B[B.length-1];if(CHARTS.includes(k)&&l&&CHARTS.includes(l[0]))l.push(k);else B.push([k])}
+  const B=[];for(const k of S.ord.filter(onMy)){const l=B[B.length-1];if(l&&[CHARTS,MOONS].some(G=>G.includes(k)&&G.includes(l[0])))l.push(k);else B.push([k])}
   const n=L=='desk'?3:L=='side'?2:1,cw=L=='phone'?0:Math.floor((L=='desk'?Math.min(G.W,1440)-68-2*36:G.W-66-20-24-22)/n);
   const D={doing:()=>{const g=ahead(M,S.act);return g&&`<section class="gds">${g}</section>`},jobs:()=>{const g=houseNow();return g&&`<section class="gds">${g}</section>`},wheel:()=>`<section><h2>Next 24 hours</h2>${o.W}</section>`,today:()=>today(M),five:()=>five(M,safe(dayIcons,M,S.act)),seven:()=>seven(M,S.act7&&safe(weekIcons,M,S.act)),heat:()=>heat(M),radar:()=>radar(L,cw),sky:()=>o.row('sky'),clouds:()=>o.row('clouds'),...Object.fromEntries([['uvd',uvCard],['baro',baroCard],['norm',normCard],['nums',numsCard]].map(([k,f])=>[k,()=>{const g=f(M);return g&&`<section class="gds">${g}</section>`}]))};
   const C=Array.from({length:n},()=>({h:0,b:[]}));PT={parts:{}};
-  for(const b of B){const h=CHARTS.includes(b[0])?safe(curves,M,360,84,0,b,1):D[b[0]]?safe(D[b[0]]):o.moon([b[0]]).replace(' id="moon"','');if(!h)continue;const c=C.reduce((a,c)=>c.h<a.h?c:a),i=b.join('-');c.b.push(i);c.h+=b.reduce((s,k)=>s+TALL[k],0);PT.parts[i]=h}
+  for(const b of B){const h=CHARTS.includes(b[0])?safe(curves,M,360,84,0,b,1):D[b[0]]?safe(D[b[0]]):b.includes('moon')?o.row('moon',b):o.moon(b).replace(' id="moon"','');if(!h)continue;const c=C.reduce((a,c)=>c.h<a.h?c:a),i=b.join('-');c.b.push(i);c.h+=b.includes('moon')?TALL.moon:b.reduce((s,k)=>s+TALL[k],0);PT.parts[i]=h}
   PT.key=L+C.map(c=>c.b).join('|');
   const wrap=i=>`<div data-part="${i}">${PT.parts[i]}</div>`,cols=C.map(c=>c.b.map(wrap).join('')).join('</div><div>');
   return B.length?(n>1?`<div class="mc"><div>${cols}</div></div>`:cols):bare(MY).split('<button')[0];
@@ -139,7 +140,7 @@ function view(){
   const warn=SNAP?`<div class="warn">${esc(SNAP.note)}</div>`:S.err?`<div class="warn">weather.gov isn’t answering right now. This is the forecast from ${stamp(src.at)}. ${unsure()?'Storm warnings can’t be checked either. ':''}Tap refresh to try again.</div>`:S.busy&&S.late&&nowMs()-src.at>20*6e4?`<div class="warn">Still waiting for weather.gov. This is the forecast from ${stamp(src.at)}.${alOld()?' Storm warnings haven’t been checked yet.':''}</div>`:old&&!S.busy?`<div class="warn">This forecast is from ${stamp(src.at)}. Tap refresh for a new one.</div>`:unsure()?'<div class="warn">weather.gov isn’t answering about storm warnings right now, so '+(alerts().some(a=>!a.air)?`the one shown is from ${stamp(S.al[id(p)].at)} and may have changed`:'none are shown')+'.</div>':'';
   const bar=alertBar(alerts(),nowMs(),src.tz),sayI=p=>`<div class="say"><span>${M.line}</span>${infoB(p)}</div>`,W=`<div id="wh">${safe(wheel,M,S.sel)}</div>`;
   const nav=`<nav aria-label="Views">${tabs().map(i=>`<button data-tab="${i}" class="${i==S.tab?'on':''}"${i==S.tab?' aria-current="page"':''}>${I.tabs[i]}${TABS[i]}</button>`).join('')}</nav>`;
-  const top=bar+warn,where={lat:src.lat,lon:src.lon},ms=Math.floor(nowMs()/6e4)*6e4,moon=k=>safe(moonView,ms,where,src.tz,S.moon,k),SR=(on,all)=>skyRows(M,ms,where,src.tz,{t:S.dark,face:S.face,moon:S.moon,cl:S.cl},on,all),row=k=>`<section class="gds">${SR(()=>true)[k]()}</section>`;
+  const top=bar+warn,where={lat:src.lat,lon:src.lon},ms=Math.floor(nowMs()/6e4)*6e4,moon=k=>safe(moonView,ms,where,src.tz,S.moon,k),SR=(on,all)=>skyRows(M,ms,where,src.tz,{t:S.dark,face:S.face,moon:S.moon,cl:S.cl},on,all),row=(k,P)=>`<section class="gds">${safe(SR(P?x=>P.includes(x):()=>true)[k])}</section>`;
   if(S.tab==MY){const m=myPage(L,{W,moon,row}),t=head+top+sayI(MY)+(S.ed?`<div class="edt">${edit(MY)}</div>`:'');PT.parts.top=t;PT.key+=nav;
     const T=`<div data-part="top" class="ct0">${PT.parts.top}</div>`;return L=='side'?nav+`<main class="my">${T}${m}</main>`:T+`<main class="my">${m}</main>`+(L=='desk'?'':nav)}
   const p0=partsOf(S.tab<3&&L=='desk'?0:S.tab),some=p0.some(x=>on(x[0])),end=S.tab==3?'':edit(S.tab),say=some?sayI(S.tab):sayI(S.tab).replace(/<button[^]*<\/button>/,''),inf=h=>withInfo(h,S.tab,L!='phone'),only=h=>some?h:bare(S.tab);
