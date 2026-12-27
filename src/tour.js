@@ -9,7 +9,7 @@ function sampleWeek(){
 const TOUR=[
   ['Your day on one clock','Noon is at the top, midnight at the bottom, and the dashed hand is now. Tap any hour for its details.',380,w=>wheel(w.m,null).replace('tabindex="0"','')],
   ['Five days, with graphs','The big number is the high, the small one the low. Under them, graphs run through the next 96 hours.',366,w=>five(w.m)+curves(w.m,366,62,44,['pop','temp'])],
-  ['Seven days in quarters','Each box has the temperature, an arrow for the way the wind blows, and the chance of rain or snow. No graphs to read.',366,w=>seven(w.m)],
+  ['Seven days in quarters','Each box has the high or the low, an arrow for the way the wind blows, and the chance of rain or snow. The shape behind it is the warm-up or cool-down.',366,w=>seven(w.m)],
   ['Radar','See the rain or snow around you now, then step through the next 6 hours or press play.',366,()=>'<img src="tour-radar.webp" width="366" alt="">'],
   ['Tonight’s sky','Turn it to the way you face to find the Moon, the planets and the constellations.',380,w=>(skyView(w.m,w.ms,w.at,w.tz,{t:0,face:180}).match(/<svg class="nsky"[^]*?<\/svg>/)||[''])[0]]];
 let tourHtml='';const tourOn=q=>[...q.querySelectorAll('.tn i')].findIndex(x=>x.classList.contains('on'));
