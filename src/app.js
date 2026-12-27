@@ -2,10 +2,10 @@
 const SNAP=window.SNAP||null,KEY='bh-weather-v1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
-const saved=store.get(),OWN=setOwn(saved.own),S={own:OWN,places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false,xl:saved.xl,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,al:saved.al||{},frame:0,moon:0,dark:0,
+const saved=store.get(),OWN=setOwn(saved.own),S={own:OWN,places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false,xl:saved.xl,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,cl:saved.cl!==false,al:saved.al||{},frame:0,moon:0,dark:0,
   look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),home:saved.home===true,first:saved.first===true,ed:saved.ed!==false,c:saved.c===true,act:cleanAct(saved.act),shut:Array.isArray(saved.shut)?['best','jobs','uvd','baro','norm','nums','good','orbit','phases','weeks','look',...GRP.map(g=>g[0]),...SKYK].filter(k=>saved.shut.includes(k)||k=='nums'&&!(saved.fk>1)||!(saved.fk>2)&&GSHUT.includes(k)||!(saved.fk>3)&&SKYK.includes(k)):(saved.icons===false?['good']:[]).concat('nums',GSHUT,SKYK),act7:saved.act7!==false,job:cleanJob(saved.job),done:saved.done&&typeof saved.done=='object'?saved.done:{},undo:null,air:saved.air||{},gnd:saved.gnd||{},obs:saved.obs||{},met:saved.met||{},stn:saved.stn||{},norm:saved.norm||{},spc:saved.spc||{},warn:{ice:!saved.warn||saved.warn.ice!==false,air:!saved.warn||saved.warn.air!==false},rv:'radar',wide:false,wday:0,wl:'fronts'};
 // ---- what can be shown: every part, its name and the tab it lives on. Each tab, and My page, can leave parts out; My page has its own order ----
-const PARTS=[['doing','Best times outside',0],['jobs','Around the house',0],['wheel','24-hour wheel',0],['today','Today in four parts',0],['uvd','UV today',0],['baro','Air pressure',0],['norm','How today compares',0],['nums','More numbers',0],['five','Next 5 days',1],['temp','Temperature curve',1],['amt','Rain and snow bars',1],['pop','Rain chance and cloud',1],['wind','Wind, gusts and direction',1],['uv','UV curve',1],['air','Air quality',1],['press','Air pressure curve',1],['radar','Radar',3],['seven','7 days by time of day',2],['heat','7-day heatmaps',2],['clouds','Clouds now',4],['moon','Moon tonight',4],['orbit','Why the Moon looks that way',4],['cal','Moon phases and calendar',4],['sky','Night sky',4]];
+const PARTS=[['doing','Best times outside',0],['jobs','Around the house',0],['wheel','24-hour wheel',0],['today','Today in four parts',0],['uvd','UV today',0],['baro','Air pressure',0],['norm','How today compares',0],['nums','More numbers',0],['five','Next 5 days',1],['temp','Temperature curve',1],['amt','Rain and snow bars',1],['pop','Rain chance and cloud',1],['wind','Wind, gusts and direction',1],['uv','UV curve',1],['air','Air quality',1],['press','Air pressure curve',1],['radar','Radar',3],['seven','7 days by time of day',2],['heat','Heatmaps',2],['clouds','Clouds now',4],['moon','Moon tonight',4],['orbit','Why the Moon looks that way',4],['cal','Moon phases and calendar',4],['sky','Night sky',4]];
 const ALL=PARTS.map(p=>p[0]),MY=5,known=a=>Array.isArray(a)?ALL.filter(x=>a.includes(x)):[];
 S.off=known(saved.off);S.myOff=known(saved.myOff);if(Array.isArray(saved.ord)){const mv=(old,now)=>{const L=saved.ord.filter(x=>old.includes(x)),i=saved.ord.indexOf(L[0]);if(L.join()==old.filter(x=>L.includes(x)).join()&&saved.ord.slice(i,i+L.length).join()==L.join())saved.ord=[...saved.ord.slice(0,i),...now.filter(x=>L.includes(x)),...saved.ord.slice(i+L.length)]}; // parts left in their old order move to the new one
   if(!(saved.fk>2))mv(['air','uv','amt','pop','temp','wind','press'],CHARTS);if(!(saved.fk>3))mv(['moon','orbit','clouds','cal','sky'],['clouds','moon','orbit','cal','sky'])}
@@ -13,7 +13,7 @@ S.ord=Array.isArray(saved.ord)?[...new Set(saved.ord.filter(x=>ALL.includes(x)))
 S.noTab=Array.isArray(saved.noTab)?[0,1,2,3,4,5].filter(i=>saved.noTab.includes(i)):[];if(S.noTab.length>5)S.noTab=[];
 if(S.bands)TEMP=S.bands;CELS=S.c;SHUT=S.shut;
 if(S.at>=S.places.length)S.at=0;
-const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,first:S.first,ed:S.ed,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,shut:S.shut,act7:S.act7,own:S.own,job:S.job,done:S.done,air:S.air,gnd:S.gnd,obs:S.obs,met:S.met,stn:S.stn,norm:S.norm,spc:S.spc,warn:S.warn,fk:4});
+const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,cl:S.cl,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,first:S.first,ed:S.ed,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,shut:S.shut,act7:S.act7,own:S.own,job:S.job,done:S.done,air:S.air,gnd:S.gnd,obs:S.obs,met:S.met,stn:S.stn,norm:S.norm,spc:S.spc,warn:S.warn,fk:4});
 const nowMs=()=>SNAP?SNAP.now:Date.now();
 const get=async(u,ms=15e3,tries=3)=>{for(let i=0;;i++){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(r.ok)return await r.json();if(r.status==404)throw Object.assign(new Error('not found'),{stop:1});throw new Error(r.status)}catch(e){if(e.stop||i>=tries-1)throw e;await new Promise(z=>setTimeout(z,700*(i+1)))}finally{clearTimeout(t)}}};
 async function load(p){
@@ -110,7 +110,7 @@ const safe=(f,...a)=>{try{return f(...a)}catch(e){console.error(e);return '<sect
 const partsOf=p=>PARTS.filter(x=>p==MY||x[2]==p||p<3&&x[2]<3&&shape()=='desk');
 const edit=p=>S.ed?holdBtn(p):'',holdBtn=p=>`<button class="ed" data-edit="${p}"><span>${I.ed}Hold to edit this page</span></button>`,bare=p=>`<p class="bare">Every part of this page is turned off.</p>${holdBtn(p)}`;
 // My page: the parts in their own order. Curves that follow each other share one heading, and wide screens fill the shortest column next
-const TALL={uvd:240,uv:130,baro:300,norm:230,nums:80,clouds:150,press:130,doing:260,jobs:230,wheel:480,today:330,five:450,amt:150,pop:130,temp:130,wind:130,air:130,radar:600,seven:500,heat:560,moon:170,orbit:400,cal:430,sky:150};
+const TALL={uvd:240,uv:130,baro:300,norm:230,nums:80,clouds:150,press:130,doing:260,jobs:230,wheel:480,today:330,five:450,amt:150,pop:130,temp:130,wind:130,air:130,radar:600,seven:500,heat:290,moon:170,orbit:400,cal:430,sky:150};
 function myPage(L,o){
   const B=[];for(const k of S.ord.filter(onMy)){const l=B[B.length-1];if(CHARTS.includes(k)&&l&&CHARTS.includes(l[0]))l.push(k);else B.push([k])}
   const n=L=='desk'?3:L=='side'?2:1,cw=L=='phone'?0:Math.floor((L=='desk'?Math.min(G.W,1440)-68-2*36:G.W-66-20-24-22)/n);
@@ -139,7 +139,7 @@ function view(){
   const warn=SNAP?`<div class="warn">${esc(SNAP.note)}</div>`:S.err?`<div class="warn">weather.gov isn’t answering right now. This is the forecast from ${stamp(src.at)}. ${unsure()?'Storm warnings can’t be checked either. ':''}Tap refresh to try again.</div>`:S.busy&&S.late&&nowMs()-src.at>20*6e4?`<div class="warn">Still waiting for weather.gov. This is the forecast from ${stamp(src.at)}.${alOld()?' Storm warnings haven’t been checked yet.':''}</div>`:old&&!S.busy?`<div class="warn">This forecast is from ${stamp(src.at)}. Tap refresh for a new one.</div>`:unsure()?'<div class="warn">weather.gov isn’t answering about storm warnings right now, so '+(alerts().some(a=>!a.air)?`the one shown is from ${stamp(S.al[id(p)].at)} and may have changed`:'none are shown')+'.</div>':'';
   const bar=alertBar(alerts(),nowMs(),src.tz),sayI=p=>`<div class="say"><span>${M.line}</span>${infoB(p)}</div>`,W=`<div id="wh">${safe(wheel,M,S.sel)}</div>`;
   const nav=`<nav aria-label="Views">${tabs().map(i=>`<button data-tab="${i}" class="${i==S.tab?'on':''}"${i==S.tab?' aria-current="page"':''}>${I.tabs[i]}${TABS[i]}</button>`).join('')}</nav>`;
-  const top=bar+warn,where={lat:src.lat,lon:src.lon},ms=Math.floor(nowMs()/6e4)*6e4,moon=k=>safe(moonView,ms,where,src.tz,S.moon,k),SR=(on,all)=>skyRows(M,ms,where,src.tz,{t:S.dark,face:S.face,moon:S.moon},on,all),row=k=>`<section class="gds">${SR(()=>true)[k]()}</section>`;
+  const top=bar+warn,where={lat:src.lat,lon:src.lon},ms=Math.floor(nowMs()/6e4)*6e4,moon=k=>safe(moonView,ms,where,src.tz,S.moon,k),SR=(on,all)=>skyRows(M,ms,where,src.tz,{t:S.dark,face:S.face,moon:S.moon,cl:S.cl},on,all),row=k=>`<section class="gds">${SR(()=>true)[k]()}</section>`;
   if(S.tab==MY){const m=myPage(L,{W,moon,row}),t=head+top+sayI(MY)+(S.ed?`<div class="edt">${edit(MY)}</div>`:'');PT.parts.top=t;PT.key+=nav;
     const T=`<div data-part="top" class="ct0">${PT.parts.top}</div>`;return L=='side'?nav+`<main class="my">${T}${m}</main>`:T+`<main class="my">${m}</main>`+(L=='desk'?'':nav)}
   const p0=partsOf(S.tab<3&&L=='desk'?0:S.tab),some=p0.some(x=>on(x[0])),end=S.tab==3?'':edit(S.tab),say=some?sayI(S.tab):sayI(S.tab).replace(/<button[^]*<\/button>/,''),inf=h=>withInfo(h,S.tab,L!='phone'),only=h=>some?h:bare(S.tab);
@@ -368,7 +368,7 @@ function boot(){
   dlg().addEventListener('close',()=>{const b=document.querySelector(SH=='info'?'.inf':/^edit/.test(SH)?'button.ed':'.ib[data-do=settings]');if(b)b.focus({preventScroll:true})});
   document.addEventListener('click',e=>{
     if(e.target===dlg()){dlg().close();return}
-    const b=e.target.closest('button'),g=e.target.closest('.hr');
+    const b=e.target.closest('button,[data-say]'),g=e.target.closest('.hr');
     if(g){S.sel=S.sel===+g.dataset.i?null:+g.dataset.i;rim();return}
     if(!b)return;const d=b.dataset;
     if(d.tab!=null)go(+d.tab);
@@ -408,6 +408,7 @@ function boot(){
     else if(d.do=='install')install(b.parentElement.querySelector('.msg'));
     else if(d.do=='locate')locate(b.parentElement.querySelector('.msg'));
     else if(d.do=='share')share();
+    else if(d.do=='clouds'){S.cl=!S.cl;save();draw()}
     else if(d.do=='refresh'){if(SNAP)toast('Live refresh works once the app has its own address');else refresh()}
   });
   if('serviceWorker' in navigator&&!SNAP&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
