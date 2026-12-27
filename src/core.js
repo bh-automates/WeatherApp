@@ -151,7 +151,7 @@ function amtBars(M,k,W=360,Hh=84){
 const CHARTS=['temp','amt','pop','wind','uv','air','press'];
 // the charts in groups that fold: key, title, its charts. A closed one says what is ahead, in bold when it stands out
 const GRP=[['gtemp','Temperature',['temp']],['gwet','Rain and snow',['amt','pop']],['gwind','Wind',['wind']],['gsun','UV and air',['uv','air']],['gpress','Air pressure',['press']]];
-const GSHUT=['gwind','gsun','gpress'];
+const SKYK=['kc','km','ks'],GSHUT=['gwind','gsun','gpress'];
 function grpSum(M,g,ids){
   const H=M.H.slice(0,HRS),top=f=>H.reduce((a,x)=>f(x)!=null&&(!a||f(x)>f(a))?x:a,null),dw=x=>x.d==M.nd?'today':day(x.d).slice(0,3),big=(t,on)=>on?`<b>${t}</b>`:t,NA='no answer right now';
   if(g=='gtemp'){const T=H.map(x=>x.t).filter(v=>v!=null);return T.length?`${dgs(Math.min(...T)).replace('°','')} to ${dgs(Math.max(...T))}`:''}

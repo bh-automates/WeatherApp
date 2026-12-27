@@ -8,7 +8,7 @@ A weather page for your phone or computer, rebuilt from an Excel dashboard.
 - **5 days:** highs, lows, chance and inches of rain and snow, and an icon for each activity that fits the day (a dashed edge means a forecast it needs stops before then), with the next 96 hours of temperature, rain and snow, wind (with gusts and direction), UV and air quality, and air pressure, in groups that fold (a closed one says what is coming), as lines and bars
 - **7 days:** every part of every day, with small icons at the end for what fits it
 - **Radar:** the real picture now, then a forecast picture for each of the next 6 hours. Or the weather map: fronts, highs and lows, with lines of equal pressure, cloud from space, or measured wind, for now, tomorrow and the day after. Each one near you or for the whole country
-- **Sky:** the Moon tonight, its place in its orbit and the next five weeks, the clouds now with their likely type and the reasons, then the night sky over your place, turned to the way you face
+- **Sky:** three rows, each with a small round picture that opens in place: clouds now, with their likely type and the reasons; the Moon tonight, its place in its orbit and the next five weeks; and the stars over your place, at the time you pick and turned to the way you face
 - **My page:** every part in one scroll, in your own order
 - **Warnings:** a bar on every tab when the National Weather Service has one out for your place, or when the air quality forecast goes over 100, or when rain or melting snow may turn to ice
 

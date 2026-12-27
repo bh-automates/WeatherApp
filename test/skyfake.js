@@ -1,2 +1,0 @@
-{const k=id(here()),n=Math.floor(Date.now()/36e5)*36e5,H=[...Array(110).keys()];S.met[k]={at:Date.now(),t:n,h:H,p:H.map(h=>1019+Math.sin(h/9)*4),lo:H.map(()=>4),md:H.map(()=>48),hi:H.map(()=>34),r:H.map(()=>0)};S.data[k].hours.forEach(x=>{const h=(x.ms-n)/36e5;x.sky=h<0?50:h<3?Math.round(52-h*8):h<9?Math.round(26-h):h<14?18+Math.round((h-9)*9):70})}
-function rows(...o){S.shut=SHUT=SKYK.filter(k=>!o.includes(k))}
