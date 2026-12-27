@@ -9,8 +9,11 @@ const band=t=>TEMP.reduce((a,b)=>t>=b[0]?b:a);
 const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),lum=c=>rgb(c).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0),ratio=(a,b)=>{const x=lum(a)+.05,y=lum(b)+.05;return x>y?x/y:y/x};
 const own=c=>BASE.findIndex(b=>b[2]==c);
 const inkOn=c=>own(c)<0?(ratio(c,'#1a1a1a')>=ratio(c,'#ffffff')?'#1a1a1a':'#fff'):['#92d050','#ffc000','#5b9bd5','#ed7d31'].includes(c)?'#1a1a1a':'#fff';
+// a deeper shade of a band's color, for the hill inside its bar: clearly apart from the color, and dark enough for white numbers. With dark numbers a color too dark to deepen gets a lighter hill instead
+const mix=(c,to,k)=>'#'+rgb(c).map(v=>Math.round(v+(to-v)*k).toString(16).padStart(2,'0')).join('');
+function deep(c){const ink=inkOn(c)=='#fff'?'#ffffff':'#1a1a1a',go=to=>{let o=c;for(let k=.01;k<=.6;k+=.01){o=mix(c,to,k);if(ratio(o,c)>=1.27&&(ink=='#1a1a1a'||ratio(o,ink)>=4.5))break}return o},d=go(0);return ink=='#1a1a1a'&&ratio(d,ink)<4.5?go(255):d}
 // a band's color as text on the page: a color someone picked is darkened or lightened until it can be read
-function tint(b){const i=own(b[2]);if(i>=0)return `var(--t${i})`;const to=DARK?255:0;for(let k=0;k<1;k+=.05){const c='#'+rgb(b[2]).map(v=>Math.round(v+(to-v)*k).toString(16).padStart(2,'0')).join('');if(ratio(c,DARK?'#1d2024':'#f3f4f5')>=4.5)return c}return DARK?'#ffffff':'#000000'}
+function tint(b){const i=own(b[2]);if(i>=0)return `var(--t${i})`;const to=DARK?255:0;for(let k=0;k<1;k+=.05){const c=mix(b[2],to,k);if(ratio(c,DARK?'#1d2024':'#f3f4f5')>=4.5)return c}return DARK?'#ffffff':'#000000'}
 // bands someone changed: whole degrees, lowest first, plain words. Anything odd in the saved copy is ignored
 function cleanBands(a){if(!Array.isArray(a)||a.length<2||a.length>12)return null;const o=a.map((b,i)=>Array.isArray(b)?[i?Math.round(+b[0]):-99,String(b[1]).replace(/[<>&"]/g,'').trim().slice(0,14),String(b[2]).toLowerCase()]:[]);
   return o.every((b,i)=>b[1]&&/^#[0-9a-f]{6}$/.test(b[2])&&Number.isFinite(b[0])&&(!i||b[0]>o[i-1][0]))?o:null}
@@ -127,10 +130,16 @@ const amtRow=(k,s)=>{const A=AMT[k],on=s&&s.v>=A.min,t=on&&A.say(s.v);return `<d
 // when nothing is coming, one line says so and how far the amounts reach. Snow is only named when it is cold enough to wonder
 const noAmt=(D,ks)=>{const cold=min(D.map(x=>x.lo))<=40,L=ks.filter(k=>D[0][k]&&!D[0][k].part&&(k=='rain'||cold));if(!L.length)return '';let n=0;while(n<D.length&&L.every(k=>D[n][k]&&!D[n][k].part))n++;
   return `<p class="nosnow">${AMT[L[L.length-1]].ic(14)}0 inches of ${L.join(' or ')} expected ${n==1?'today':'through '+day(D[n-1].d)}</p>`};
+// a day as a hill inside its bar, midnight to midnight, on the bars' own scale: its top is the bar's top (the high) and its foot the day's low. up(t): how many pixels tall a temperature is
+// Hours come in whole degrees, so the steps are softened first. An hour nobody has, like the early ones on a place just added, stays level with the first that is known
+function hill(M,x,up,h,fill){const L=Array(25).fill(null);(M.src.early||[]).forEach(([k,t])=>{if(x.d==M.nd)L[k]=t});M.src.hours.forEach(q=>{if(q.t==null)return;if(q.d==x.d)L[q.h]=q.t;else if(q.h==0&&q.d==nextDate(x.d))L[24]=q.t});
+  const K=L.map((t,k)=>t==null?null:[k,t]).filter(Boolean);if(K.length<3)return '';let V=K.map(q=>q[1]);for(let r=0;r<2;r++)V=V.map((v,i)=>((V[i-1]??v)+2*v+(V[i+1]??v))/4);
+  const a=min(V),w=max(V)-a,y=v=>h-up(w<.01?x.hi:x.lo+(v-a)/w*(x.hi-x.lo)),P=K.map(([k],i)=>[k/24*100,y(V[i])]),z=P[P.length-1];if(P[0][0]>0)P.unshift([0,P[0][1]]);if(z[0]<100)P.push([100,z[1]]);
+  return `<svg class="hil" viewBox="0 0 100 ${h}" preserveAspectRatio="none" aria-hidden="true"><path fill="${fill}" d="M0 ${h}L${P.map(q=>q.map(n=>n.toFixed(1)).join(' ')).join('L')}L100 ${h}Z"/></svg>`}
 function five(M,under=''){ // under: what goes right below the days
   const D=M.days.slice(0,5).filter(Boolean),want=KINDS.filter(k=>M.amt[k]),K=want.filter(k=>D.some(x=>x[k]&&x[k].v>=AMT[k].min)),ns=K.length?'':noAmt(D,want),hi=max(D.map(x=>x.hi)),lo=min(D.map(x=>x.lo)),sp=Math.max(hi-lo,1),sun=D.some(x=>x.uv!=null);
-  return `<section id="five"><h2>5 days</h2><div class="cols">${D.map((x,i)=>{const b=band(x.hi),h=58+Math.round((x.hi-lo)/sp*62);
-   return `<div class="c"><b>${i?day(x.d):'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOn(b[2])}"><strong>${dgs(x.hi)}</strong><span>${dgs(x.lo)}</span></div></div>${sun?x.uv==null?'<span class="uvt no">–</span>':uvTag(x.uv):''}
+  return `<section id="five"><h2>5 days</h2><div class="cols">${D.map((x,i)=>{const b=band(x.hi),up=t=>58+(t-lo)/sp*62,h=Math.round(up(x.hi));
+   return `<div class="c"><b>${i?day(x.d):'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOn(b[2])}">${hill(M,x,up,h,deep(b[2]))}<strong>${dgs(x.hi)}</strong><span>${dgs(x.lo)}</span></div></div>${sun?x.uv==null?'<span class="uvt no">–</span>':uvTag(x.uv):''}
    <div class="rn"><i class="r${rainLvl(x.popD||0)}"><em>Day</em>${x.popD==null?'–':x.popD+'%'}</i><i class="r${rainLvl(x.popN||0)}"><em>Night</em>${x.popN==null?'–':x.popN+'%'}</i></div>${K.map(k=>amtRow(k,x[k])).join('')}
    <small>${arrowI(x.dir,x.wind,14)}${val(x.wind)}${x.gust>=x.wind+10&&x.gust>=20?`<u> to ${x.gust}</u>`:''}</small><small>Dew ${dgs(x.dew)}</small></div>`}).join('')}</div>${under}${ns}</section>`}
 // how the hours of a part run, as a soft shape behind its number: up for a warm-up, down for a cool-down. The part under way keeps its whole shape, the hours gone by included, so a day has no step in it. lo and sp: the bottom of the picture and how many degrees tall it is

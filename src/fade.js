@@ -19,7 +19,9 @@ function adjusted(src,obs,past,ms){
   let to=0;const hours=src.hours.map(x=>{const h=(x.ms-ms)/36e5;let t=x.t,dew=x.dew;if(h>-1){t=Math.round(x.t+moveBy(g,h));if(dew!=null)dew=Math.round(dew+moveBy(dg,h));if(t!=x.t&&h>0)to=x.ms+36e5}else if(x.d==nd){const r=lineAt(L,x.ms);if(r!=null)t=Math.round(r)}
     if(dew!=null)dew=Math.min(dew,t);if(t==x.t&&dew==x.dew)return x;return {...x,t,...(t==x.t?{}:{was:x.t}),dew,hum:dew==null?x.hum:humAt(dew,t)}});
   const T=L.map(o=>Math.round(o[1])).concat(obs?obs.t:[]);
-  return {...src,hours,adj:to?{gap:g,to}:null,seen:T.length?{hi:Math.max(...T),lo:Math.min(...T)}:null}}
+  // the hours of today from before the forecast began, as measured
+  const early=[];for(let q=src.hours[0].ms-36e5;zoned(src.tz)(q).d==nd;q-=36e5){const r=lineAt(L,q);if(r!=null)early.push([zoned(src.tz)(q).h,Math.round(r)])}
+  return {...src,hours,early,adj:to?{gap:g,to}:null,seen:T.length?{hi:Math.max(...T),lo:Math.min(...T)}:null}}
 // a gap in the degrees on show, and which way it goes
 const gapSay=g=>{const n=Math.abs(Math.round(CELS?g/1.8:g));return `${n}° ${g>0?'warmer':'colder'}`};
 const hourSay=(M,ms)=>{const q=zoned(M.src.tz)(ms);return hr(q.h)+(q.d==M.nd?'':' tomorrow')};
