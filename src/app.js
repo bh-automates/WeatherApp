@@ -321,7 +321,11 @@ async function locate(m){
 }
 const rim=()=>{shown='';S.selMs=S.sel==null?0:M.n24[S.sel].ms;document.getElementById('wh').innerHTML=wheel(M,S.sel)};
 const dlg=()=>document.getElementById('set');
-const toast=t=>{document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;(dlg().open?dlg():document.body).append(d);setTimeout(()=>d.remove(),4000)};
+const TOAST=4500;
+// the heatmap boxes are small, so a tap anywhere on them takes the nearest one, and marks that part of that day on all four
+let hOff;const heatTap=(m,e)=>{const B=[...m.querySelectorAll('[data-hb]')],far=b=>{const r=b.getBoundingClientRect();return (r.x+r.width/2-e.clientX)**2+(r.y+r.height/2-e.clientY)**2},b=B.includes(e.target)?e.target:B.reduce((a,x)=>far(x)<far(a)?x:a);
+  const un=()=>document.querySelectorAll('.hm .on').forEach(x=>x.classList.remove('on'));un();clearTimeout(hOff);B.forEach(x=>x.classList.toggle('on',x.dataset.hb==b.dataset.hb));toast(b.dataset.say);hOff=setTimeout(un,TOAST)};
+const toast=t=>{document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;(dlg().open?dlg():document.body).append(d);setTimeout(()=>d.remove(),TOAST)};
 // ---- share: one picture with the sentence, the wheel and the 5 days ----
 function card(){
   const css=document.getElementById('css').textContent,v=k=>`var(--${k})`,T=(x,y,s,t,o='')=>`<text x="${x}" y="${y}" font-size="${s}" ${o}>${t}</text>`,b='font-weight="700"',mid='text-anchor="middle"',g=`fill="${v('mid')}"`;
@@ -368,7 +372,8 @@ function boot(){
   dlg().addEventListener('close',()=>{const b=document.querySelector(SH=='info'?'.inf':/^edit/.test(SH)?'button.ed':'.ib[data-do=settings]');if(b)b.focus({preventScroll:true})});
   document.addEventListener('click',e=>{
     if(e.target===dlg()){dlg().close();return}
-    const b=e.target.closest('button,[data-say]'),g=e.target.closest('.hr');
+    const hb=e.target.closest('.hm3');if(hb){heatTap(hb,e);return}
+    const b=e.target.closest('button'),g=e.target.closest('.hr');
     if(g){S.sel=S.sel===+g.dataset.i?null:+g.dataset.i;rim();return}
     if(!b)return;const d=b.dataset;
     if(d.tab!=null)go(+d.tab);
