@@ -1,0 +1,1 @@
+navigator.canShare=()=>true;navigator.share=async o=>{const u=URL.createObjectURL(o.files[0]);document.body.innerHTML='<img style="display:block;width:100%" src="'+u+'">';console.log(o.files[0].size)};
