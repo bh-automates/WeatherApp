@@ -143,7 +143,7 @@ function heat(M){
     const hi=Math.max(...A),lo=Math.min(...A),T=!least,at=v=>T?hi-lo<1?.5:.07+.93*(v-lo)/(hi-lo):v<.5?0:.07+.93*v/Math.max(hi,least),say=v=>T?dgs(v).replace('°',''):Math.round(v);
     const box=(v,i,j)=>`<i${v==null?' class="hn"':` style="--a:${at(v).toFixed(2)}"`} data-hb="${i*4+j}" data-say="${tell(i,j)}"></i>`;
     return `<div class="hm ${cl}" role="img" aria-label="${name} by part of the day over 7 days, ${T?`${say(lo)} to ${say(hi)} degrees`:`up to ${say(hi)} ${unit}`}"><h4>${name}</h4>${V.map((r,i)=>r.map((v,j)=>box(v,i,j)).join('')).join('')}</div>`};
-  const o=HMAP.map(map).join('');return o&&`<section class="hms" id="heat">${foldSec('hms','Heatmaps',`<div class="hm3"><div class="hd"><h4></h4>${D.map(x=>`<b>${x[0].split(' ')[0]}</b>`).join('')}</div>${o}</div>`)}</section>`}
+  const o=HMAP.map(map).join('');return o&&`<section class="hms" id="heat"><h3 class="hmt">Heatmaps</h3><div class="hm3"><div class="hd"><h4></h4>${D.map(x=>`<b>${x[0].split(' ')[0]}</b>`).join('')}</div>${o}</div></section>`}
 // inches under the percent in one of today's blocks, only for the kinds that are switched on and on the way
 const blockAmt=(M,x)=>KINDS.filter(k=>M.amt[k]&&x[k]&&x[k].v>=AMT[k].min).map(k=>{const t=AMT[k].say(x[k].v);return `<small>${AMT[k].ic(12)}<span class="vh">${AMT[k].name} </span>${t}${x[k].part?'+':''}${t=='trace'?'':' in'}</small>`}).join('');
 function today(M){const d=M.days[0];return `<section id="today"><h2>Today</h2><div class="big4">${PER.map((p,i)=>{const x=d.per[i];if(!x)return '';const n=`<span class="nm">${p[0]}<small>${x.past?'Earlier today':i==M.curP?'Now to '+hr(p[3]%24).replace(' ','').toLowerCase():p[1]}</small></span>`;

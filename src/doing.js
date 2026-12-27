@@ -84,10 +84,10 @@ function dayIcons(M,o){
   if(!actsOn(o).length)return '';const A=dayActs(M,o),D=M.days.slice(0,5).map((x,i)=>x&&[x.d,A[i]]).filter(Boolean),told=d=>M.H.some(h=>h.d==d&&h.wind!=null&&h.pop!=null);
   const N=[M.airErr?'Air quality didn’t answer, so it isn’t counted.':'',M.gndErr?`${actsOn(o).filter(a=>a.snow!=null).map(a=>a.n).join(' and ')} left out, because the snow readings didn’t come.`:''].filter(Boolean).join(' ');
   return foldSec('good','Good to do',`<div class="d5">${D.map(([d,L])=>`<div>${L.map(x=>actB(M,d,x,24)).join('')||`<em>${told(d)?'None':'–'}</em>`}</div>`).join('')}</div>${N?`<p class="cap">${N}</p>`:''}`)}
-// at the end of each row of the 7 days: small icons, and one tap on a day names them all with their hours
+// at the end of each row of the 7 days: small icons (on a phone, eight at most in the space of six), and one tap on a day names them all with their hours
 function weekIcons(M,o){
   if(!actsOn(o).length)return null;return dayActs(M,o).map((L,i)=>{const x=M.days[i];if(!x)return '';const n=i?day(x.d):'Today',t=L.length?`${n}: ${L.map(([a,r])=>`${a.s.toLowerCase()} ${r.a==0?'now ':''}${span2(r)}`).join(', ')}`:'';
-    return `<td class="ga">${t?`<button data-say="${t}" aria-label="Good to do, ${t}">${L.map(([a,,g])=>`<span${g?' class="du"':''}>${actI(a,19)}</span>`).join('')}</button>`:`<em>${M.H.some(h=>h.d==x.d&&h.wind!=null&&h.pop!=null)?'None':'–'}</em>`}</td>`})}
+    return `<td class="ga">${t?`<button data-say="${t}" aria-label="Good to do, ${t}"${L.length>6?' class="mny"':''}>${L.map(([a,,g],k)=>`<span class="${g?'du':''}${L.length>8&&k>6?' xt':''}">${actI(a,19)}</span>`).join('')}${L.length>8?`<em class="mr">+${L.length-7}</em>`:''}</button>`:`<em>${M.H.some(h=>h.d==x.d&&h.wind!=null&&h.pop!=null)?'None':'–'}</em>`}</td>`})}
 // ---- the air and the snow on the ground come from other services, each on its own, so neither can hold up the forecast ----
 const near1=v=>+(+v).toFixed(1);
 // the U.S. air quality index by the hour, about four days ahead, for a square about 28 miles wide. Asked for to a tenth of a degree

@@ -108,7 +108,7 @@ const tabs=()=>tabOrder().filter(i=>!S.noTab.includes(i));
 const safe=(f,...a)=>{try{return f(...a)}catch(e){console.error(e);return '<section class="oops"><p class="cap">This part can’t be drawn right now.</p></section>'}};
 // the parts one page can hold. On a computer the three forecast tabs are one page
 const partsOf=p=>PARTS.filter(x=>p==MY||x[2]==p||p<3&&x[2]<3&&shape()=='desk');
-const edit=p=>S.ed?holdBtn(p):'',holdBtn=p=>`<button class="ed" data-edit="${p}"><span>${I.ed}Hold to edit this page</span></button>`,bare=p=>`<p class="bare">Every part of this page is turned off.</p>${holdBtn(p)}`;
+const editI=p=>S.ed?`<button class="ed edi" data-edit="${p}" aria-label="Hold to edit this page"><span>${I.ed}</span></button>`:'',edit=p=>S.ed?holdBtn(p):'',holdBtn=p=>`<button class="ed" data-edit="${p}"><span>${I.ed}Hold to edit this page</span></button>`,bare=p=>`<p class="bare">Every part of this page is turned off.</p>${holdBtn(p)}`;
 // My page: the parts in their own order. Curves that follow each other share one heading, and wide screens fill the shortest column next
 const TALL={uvd:240,uv:130,baro:300,norm:230,nums:80,clouds:150,press:130,doing:260,jobs:230,wheel:480,today:330,five:450,amt:150,pop:130,temp:130,wind:130,air:130,radar:600,seven:500,heat:290,moon:170,orbit:400,cal:430,sky:150};
 function myPage(L,o){
@@ -147,7 +147,7 @@ function view(){
   if(L=='desk'&&S.tab>2)return head+top+(S.tab==3?`<main class="radv">${rd()}</main>`:`<main class="skyv">${some?sky():bare(4)}</main>${some?`<div class="edb">${end}</div>`:''}`);
   if(L=='desk')return head+top+say+(gd&&`<div class="band">${gd}</div>`)+(some?`<main class="d3">${[fv+cv(500,84,56),sv+jb,(wh&&`<section><h2>Next 24 hours</h2>${wh}</section>`)+td].filter(Boolean).map(x=>`<div>${x}</div>`).join('')}</main><div class="edb">${end}</div>`:`<main>${bare(0)}</main>`);
   if(L=='side')return nav+[()=>`<main class="v0">${wh}<div class="col">${head+top+say+(some?gd+jb+td+end:bare(0))}</div></main>`,()=>`<main class="v1">${head+top}${some?`<div class="two">${inf([fv,cv(380,50,42)].filter(Boolean).join(''))}</div>${end}`:bare(1)}</main>`,()=>`<main class="v2">${head+top+(sv?sv+end:bare(2))}</main>`,()=>`<main class="radv">${head+top+rd()}</main>`,()=>`<main>${head+top}${some?`<div class="skyv">${sky()}</div>${end}`:bare(4)}</main>`][S.tab]();
-  return head+top+[()=>say+`<main>${some?gd+jb+wh+td+end:bare(0)}</main>`,()=>`<main>${some?inf(fv+cv())+end:bare(1)}</main>`,()=>`<main>${sv?sv+end:bare(2)}</main>`,()=>`<main class="radv">${rd()}</main>`,()=>`<main>${some?`<section>${sky()}</section>`+end:bare(4)}</main>`][S.tab]()+nav;
+  return head+top+[()=>say+`<main>${some?gd+jb+wh+td+end:bare(0)}</main>`,()=>`<main>${some?inf(fv+cv())+end:bare(1)}</main>`,()=>`<main${sv?' class="v7"':''}>${sv?sv.replace('<button class="inf"',x=>editI(2)+x):bare(2)}</main>`,()=>`<main class="radv">${rd()}</main>`,()=>`<main>${some?`<section>${sky()}</section>`+end:bare(4)}</main>`][S.tab]()+nav;
 }
 // ---- one of three arrangements, sized to fill the screen: upright phone, sideways (phone, tablet, small window) and wide computer ----
 const shape=()=>innerWidth>=1250&&innerHeight>=560?'desk':innerWidth>=560&&innerWidth>innerHeight*1.2?'side':'phone';
@@ -324,7 +324,7 @@ const dlg=()=>document.getElementById('set');
 const TOAST=4500;
 // the heatmap boxes are small, so a tap anywhere on them takes the nearest one, and marks that part of that day on all four
 let hOff;const heatTap=(m,e)=>{const B=[...m.querySelectorAll('[data-hb]')],far=b=>{const r=b.getBoundingClientRect();return (r.x+r.width/2-e.clientX)**2+(r.y+r.height/2-e.clientY)**2},b=B.includes(e.target)?e.target:B.reduce((a,x)=>far(x)<far(a)?x:a);
-  const un=()=>document.querySelectorAll('.hm .on').forEach(x=>x.classList.remove('on'));un();clearTimeout(hOff);B.forEach(x=>x.classList.toggle('on',x.dataset.hb==b.dataset.hb));toast(b.dataset.say);hOff=setTimeout(un,TOAST)};
+  const un=()=>document.querySelectorAll('.hm .on').forEach(x=>x.classList.remove('on'));un();clearTimeout(hOff);B.forEach(x=>x.classList.toggle('on',x.dataset.hb==b.dataset.hb));toast(b.dataset.say);const o=document.querySelector('.toast'),y=m.getBoundingClientRect().top;if(o&&y>120)o.style.bottom=innerHeight-y+6+'px';hOff=setTimeout(un,TOAST)};
 const toast=t=>{document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;(dlg().open?dlg():document.body).append(d);setTimeout(()=>d.remove(),TOAST)};
 // ---- share: one picture with the sentence, the wheel and the 5 days ----
 function card(){
@@ -386,7 +386,7 @@ function boot(){
     else if(d.sw)flip(d.sw);
     else if(d.own)ownTap(d.own,b);
     else if(d.set=='look'){S.look=d.v;save();theme();shown='';draw();paint()}
-    else if(d.edit!=null){if(b.className=='ed'&&e.detail>0){toast('Hold it for 2 seconds to edit this page');return}openEdit(d.edit);}
+    else if(d.edit!=null){if(b.classList.contains('ed')&&e.detail>0){toast('Hold it for 2 seconds to edit this page');return}openEdit(d.edit);}
     else if(d.up){const L=S.ord.slice(),i=L.indexOf(d.up);if(i>0){[L[i-1],L[i]]=[L[i],L[i-1]];reorder(L)}}
     else if(d.bs)bandStep(+d.bs,+d.by);
     else if(d.bx!=null){if(b.classList.contains('sure'))bandDrop(+d.bx);else{dlg().querySelectorAll('.bx.sure').forEach(x=>x.classList.remove('sure'));b.classList.add('sure');b.setAttribute('aria-label','Tap again to remove')}}
