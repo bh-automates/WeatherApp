@@ -8,4 +8,7 @@ const blend=t=>{const i=TEMP.indexOf(band(t)),c=k=>tint(TEMP[k]),R=2.5,up=TEMP[i
   return `<svg class="shp v${VN}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0">${S.map(q=>`<stop offset="${f(q[0])}%" style="stop-color:${blend(q[1])}"/>`).join('')}</linearGradient>${VN==3?`<path d="M${f(L[0][0])} 100L${ln}L${f(L[L.length-1][0])} 100Z" style="fill:url(#${g})"/>`:''}<path class="vl" d="M${ln}" style="stroke:url(#${g})"/></svg>`};
  seven=(M,G)=>{VON=true;try{const o=s0(M,G);return VN==1?o.replace('id="seven"','id="seven" class="v1"'):o}finally{VON=false}};}
 {const st=document.createElement('style');st.textContent=`#seven.v1 .shp path{fill:color-mix(in oklab,var(--sc) 74%,var(--mid));opacity:.1}.shp.v2 path,.shp .vl{fill:none!important;stroke-width:4;vector-effect:non-scaling-stroke;opacity:.42}.shp.v3 .vl{display:none}.shp.v3 path{opacity:.13}`;document.head.append(st)}
-function setSev(n){VN=n;shown='';draw()}
+// only the table, with rows as tall as on a real phone, so four drafts fit in one picture
+function setSev(n,k=1){VN=n;if(k){const e=document.createElement('style');e.textContent='header,nav,#heat{display:none!important}#seven .grid tbody tr{height:56px!important}#seven .grid{height:auto!important}main{padding-bottom:0!important}';document.head.append(e)}shown='';draw()}
+// a made-up week that cools from warm to chilly, through five or so of the bands
+const cool=()=>S.data[id(here())].hours.forEach((x,i)=>x.t+=Math.round(13-i*.2));
