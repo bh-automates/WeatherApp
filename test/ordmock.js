@@ -1,0 +1,15 @@
+// drafts of the order of the 96-hour charts on 5 days. Not part of the app
+{const st=document.createElement('style');st.textContent=`.oh{display:flex;justify-content:space-between;align-items:baseline;margin:20px 4px 0;padding-top:12px;border-top:1px solid var(--line);font-size:17px;font-weight:700}.oh:first-of-type{margin-top:8px}.oh small{font-size:14.5px;font-weight:400;color:var(--mid)}.oh+.cv{margin-top:4px}.og{border:0;border-top:1px solid var(--line);margin:18px 0 0}.ow{color:var(--wind)}.or{display:flex;gap:8px;align-items:baseline;margin:14px 4px -6px;font-size:14px;color:var(--wind);font-weight:700}`;document.head.append(st)}
+const oCh=k=>curves(M,360,84,0,[k]).replace(/^<section[^>]*><h2>.*?<\/h2>/,'').replace(/<\/section>$/,''),oH=(t,s)=>`<h3 class="oh">${t}<small>${s}</small></h3>`;
+function ordMode(m){const five0=five;const c0=curves;let on=false;const W=L=>`<section id="ahead"><h2>Next 96 hours</h2>${L}</section>`;const H=()=>M.H.slice(0,HRS),mx=k=>H().reduce((a,b)=>(b[k]??-1)>(a[k]??-1)?b:a),dw=x=>x.d==M.nd?'today':day(x.d).slice(0,3);
+ curves=(...a)=>{if(on||!a[4])return c0(...a);on=true;try{const P=Object.fromEntries(CHARTS.map(k=>[k,oCh(k)]));
+  if(m=='now')return W(CHARTS.map(k=>P[k]).join(''));
+  if(m=='cat')return W(['temp','amt','pop','wind','uv','air','press'].map(k=>P[k]).join(''));
+  if(m=='head')return W([P.temp,P.amt+P.pop,P.wind,P.uv+P.air,P.press].filter(Boolean).join('<hr class="og">'));
+  if(m=='fold'){const r=mx('pop'),g=mx('gust'),u=mx('uv'),a=mx('air'),t=mx('t'),nt=h=>h.replace("Temperature","");return W([['Temperature',`up to ${dgs(t.t)} ${dw(t)}`,nt(P.temp),1],['Rain and snow',`${r.pop}% ${dw(r)}`,P.amt+P.pop,1],['Wind',`<b class="ow">gusts to ${g.gust} ${dw(g)}</b>`,P.wind,0],['UV and air',`<b class="ow">UV 10 ${dw(u)}</b>, air ${a.air} ${dw(a)}`,P.uv+P.air,0],['Pressure','lowest Sun',P.press,0]].map(([n,s,b,o])=>`<div class="fs${o?'':' shut'}"><h3><button aria-expanded="${!!o}">${n}${o?'':`<span>${s}</span>`}<i></i></button></h3>${o?`<div class="fb">${b}</div>`:''}</div>`).join(''))}
+  if(m=='rel'){const r=mx('pop'),g=mx('gust'),u=mx('uv'),a=mx('air'),L=[[r.pop>=50?90:r.pop,'amt pop',`Rain likely ${dw(r)}, ${r.pop}%`],[g.gust>=35?88:0,'wind',`Gusts to ${g.gust} mph ${dw(g)}`],[a.air>100?86:0,'air',`Unhealthy for some ${dw(a)}`],[u.uv>=7.5?80:0,'uv',`Very high ${dw(u)}`],[1,'temp',''],[0,'press','']].sort((x,y)=>y[0]-x[0]);return W(L.map(l=>(l[0]>=50?`<p class="or">${l[2]}</p>`:'')+l[1].split(' ').map(k=>P[k]).join('')).join(''))}
+  return c0(...a)}finally{on=false}}}
+// made-up UV for the sample week: five days known, then nothing, as from the real source
+{const k=id(here()),pk=[9.2,8.4,4.1,10.3,8.8];S.air[k].uv=S.data[k].hours.map((x,i)=>{const d=Math.floor(i/24);return d>4?null:Math.max(0,pk[d]*Math.exp(-(((x.h+.5-13.3)/3.1)**2)))});S.warn.air=false}
+
+{const k=id(here()),n=Math.floor(Date.now()/36e5)*36e5,H=[...Array(110).keys()];S.met[k]={at:Date.now(),t:n,h:H,p:H.map(h=>1019-15*Math.exp(-(((h-74)/20)**2))+1.2*Math.sin(h/4)),lo:H.map(()=>0),mi:H.map(()=>0),hi:H.map(()=>0)}}
