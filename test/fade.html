@@ -2,7 +2,7 @@
 // how long a gap between readings and weather.gov's own forecast lasts. The forecasts are the offices' Point Forecast Matrices (weather.gov's numbers every 3 hours, as issued), the readings are the airports'
 const o=document.getElementById('o'),say=s=>o.textContent+=s+'\n',q=new URLSearchParams(location.search),I='https://mesonet.agron.iastate.edu/cgi-bin/',H=36e5;
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
-async function txt(u){const c=await caches.open('fade'),k='https://x.test/'+encodeURIComponent(u),h=await c.match(k);if(h)return h.text();await nap(5e3);let r=await fetch(u);for(let i=0;i<3&&(r.status==429||r.status>=500);i++){await nap(25e3);r=await fetch(u)}if(!r.ok)throw new Error(r.status);const t=await r.text();await c.put(k,new Response(t));return t}
+async function txt(u){const c=await caches.open('fade'),k='https://x.test/'+encodeURIComponent(u),h=await c.match(k);if(h)return h.text();await nap(3e3);const g=()=>fetch(u).catch(e=>({ok:false,status:599}));let r=await g();for(let i=0;i<4&&!r.ok;i++){await nap(25e3);r=await g()}if(!r.ok)throw new Error(r.status);const t=await r.text();await c.put(k,new Response(t));return t}
 const PT={MPX:{'Minneapolis':'MSP','St Cloud':'STC','Eau Claire':'EAU'},GRB:{'Wausau':'AUW','Green Bay':'GRB'}};
 const OFFS={CST:6,CDT:5},MO='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 function pfm(t,names){const R={};for(const b of t.split('$$')){const n=Object.keys(names).find(n=>new RegExp('^'+n+'\\b','m').test(b));if(!n)continue;const m=b.match(/^(\d{1,2})(\d\d) (AM|PM) (C[SD]T) \w+ (\w{3}) +(\d+) (\d{4})/m),L=b.split(/\r?\n/),u=L.find(l=>/^UTC 3hrly/.test(l));if(!m||!u)continue;
@@ -11,7 +11,7 @@ function pfm(t,names){const R={};for(const b of t.split('$$')){const n=Object.ke
   (R[names[n]]=R[names[n]]||[]).push({iss,t:num(T),d:num(row('Dewpt')),w:num(row('Wind spd')),c:new Map((row('Clouds')||[]).map((v,i)=>[t0+(i-i0)*3*H,{CL:3,FW:18,SC:38,B1:60,B2:80,OV:95}[v]]).filter(x=>x[1]!=null)),})}
   for(const k in R)R[k].sort((a,b)=>a.iss-b.iss);return R}
 const D=s=>s.split('-').map(Number);
-async function period(s,e,of){const st=Object.values(PT[of]),[y,m,d]=D(s),[y2,m2,d2]=D(e),F=pfm(await txt(`${I}afos/retrieve.py?pil=PFM${of}&fmt=text&limit=9999&sdate=${s}&edate=${e}`),PT[of]);
+async function period(s,e,of){const st=Object.values(PT[of]),[y,m,d]=D(s),[y2,m2,d2]=D(e),dd=n=>new Date(Date.parse(s)+n*864e5).toISOString().slice(0,10),N=(Date.parse(e)-Date.parse(s))/864e5;let tx='';for(let n=0;n<N;n+=4){tx+='$$'+await txt(`${I}afos/retrieve.py?pil=PFM${of}&fmt=text&limit=9999&sdate=${dd(n)}&edate=${dd(Math.min(N,n+4))}`);o.textContent+='.'}const F=pfm(tx,PT[of]);
   const a=await txt(`${I}request/asos.py?${st.map(k=>'station='+k).join('&')}&data=tmpf&data=dwpf&data=sknt&data=skyc1&data=skyc2&data=skyc3&year1=${y}&month1=${m}&day1=${d}&year2=${y2}&month2=${m2}&day2=${d2}&tz=Etc/UTC&format=onlycomma&latlon=no&missing=empty&trace=empty&report_type=3&report_type=4`),O={};
   const SK={CLR:0,SKC:0,FEW:18,SCT:38,BKN:70,OVC:100,VV:100};for(const l of a.trim().split('\n').slice(1)){const c=l.split(',');if(c[2]==='')continue;const sk=[c[5],c[6],c[7]].map(x=>SK[(x||'').trim()]).filter(x=>x!=null);(O[c[0]]=O[c[0]]||[]).push({ms:Date.parse(c[1].replace(' ','T')+'Z'),t:+c[2],d:c[3]===''?null:+c[3],w:c[4]===''?null:+c[4]*1.15078,c:sk.length?Math.max(...sk):null})}
   return st.map(k=>({k,s,F:F[k]||[],O:O[k]||[]}))}
