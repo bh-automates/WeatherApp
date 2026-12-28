@@ -29,7 +29,8 @@ function dayIcons(M, o) {
   return foldSec(
     'good',
     'Good to do',
-    `<div class="d5">${D.map(([d, L]) => `<div>${L.map(x => activityButton(M, d, x, 24)).join('') || `<em>${told(d) ? 'None' : '–'}</em>`}</div>`).join('')}</div>${N ? `<p class="cap">${N}</p>` : ''}`
+    `<div ` +
+      `class="d5">${D.map(([d, L]) => `<div>${L.map(x => activityButton(M, d, x, 24)).join('') || `<em>${told(d) ? 'None' : '–'}</em>`}</div>`).join('')}</div>${N ? `<p class="cap">${N}</p>` : ''}`
   );
 }
 // at the end of each row of the 7 days: small icons (on a phone, eight at most in the space of six), and one
@@ -43,6 +44,9 @@ function weekIcons(M, o) {
       t = L.length
         ? `${n}: ${L.map(([a, r]) => `${a.s.toLowerCase()} ${r.a == 0 ? 'now ' : ''}${windowText(r)}`).join(', ')}`
         : '';
-    return `<td class="ga">${t ? `<button data-say="${t}" aria-label="Good to do, ${t}"${L.length > 6 ? ' class="mny"' : ''}>${L.map(([a, , g], k) => `<span class="${g ? 'du' : ''}${L.length > 8 && k > 6 ? ' xt' : ''}">${activityIcon(a, 19)}</span>`).join('')}${L.length > 8 ? `<em class="mr">+${L.length - 7}</em>` : ''}</button>` : `<em>${M.H.some(h => h.d == x.d && h.wind != null && h.pop != null) ? 'None' : '–'}</em>`}</td>`;
+    return (
+      `<td ` +
+      `class="ga">${t ? `<button data-say="${t}" aria-label="Good to do, ${t}"${L.length > 6 ? ' class="mny"' : ''}>${L.map(([a, , g], k) => `<span class="${g ? 'du' : ''}${L.length > 8 && k > 6 ? ' xt' : ''}">${activityIcon(a, 19)}</span>`).join('')}${L.length > 8 ? `<em class="mr">+${L.length - 7}</em>` : ''}</button>` : `<em>${M.H.some(h => h.d == x.d && h.wind != null && h.pop != null) ? 'None' : '–'}</em>`}</td>`
+    );
   });
 }

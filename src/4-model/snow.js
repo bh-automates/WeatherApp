@@ -27,5 +27,7 @@ const snowSay = (g, ms, back) => {
     ? ''
     : x.top < 0.5
       ? `No snow on the ground near you${g.s ? ', by the nearest weather stations' : ', by a computer estimate'}.`
-      : `Near you: about ${x.now < 0.5 ? 'no snow' : Math.round(x.now) + ' in'} now, ${Math.round(x.top)} in at its deepest in the last ${back} days${g.s ? `, measured at ${g.s.n} weather station${g.s.n > 1 ? 's' : ''}` : ', by a computer estimate'}.`;
+      : `Near you: about ${x.now < 0.5 ? 'no snow' : Math.round(x.now) + ' in'} now, ${Math.round(x.top)} in ` +
+        `at its deepest in the last ${back} ` +
+        `days${g.s ? `, measured at ${g.s.n} weather station${g.s.n > 1 ? 's' : ''}` : ', by a computer estimate'}.`;
 };

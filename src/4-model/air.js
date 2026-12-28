@@ -23,7 +23,8 @@ function airAlert(M) {
     parts: [
       [
         'When',
-        `${i ? `From ${hourLabel(H[i].h)} ${shortDay(H[i].d)}` : 'Now'}${z ? ` until about ${z}` : `, through the next ${HOURS_AHEAD} hours`}. Highest around ${at}, at ${p.air} (${b[1].toLowerCase()}).`
+        `${i ? `From ${hourLabel(H[i].h)} ${shortDay(H[i].d)}` : 'Now'}${z ? ` until about ${z}` : `, through the next ${HOURS_AHEAD} hours`}. ` +
+          `Highest around ${at}, at ${p.air} (${b[1].toLowerCase()}).`
       ],
       [
         'What it means',

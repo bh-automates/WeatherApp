@@ -85,7 +85,12 @@ function shareCard() {
   const d = document.createElement('div');
   d.className = cls;
   d.style.cssText = `width:${W}px;background:var(--bg);color:var(--ink);font:16px/1.35 Carlito,Calibri,sans-serif`;
-  d.innerHTML = `<header style="position:static"><div class="pl"><b>${escapeHtml(placeNow().name)}</b><span>${shortDay(shownModel.nd)}, ${clockText(shownModel.nh)}. ${from}</span></div></header>${alertBar(alertsNow(), nowMs(), shownModel.src.tz).replace(/<em>.*?<\/em>/, '')}<div class="say"><span>${shownModel.line}</span></div><main style="padding-bottom:18px">${drawWheel(shownModel, null)}${drawFiveDays(shownModel)}</main>`;
+  d.innerHTML =
+    `<header style="position:static"><div class="pl"><b>${escapeHtml(placeNow().name)}</b>` +
+    `<span>${shortDay(shownModel.nd)}, ${clockText(shownModel.nh)}. ${from}</span></div>` +
+    `</header>${alertBar(alertsNow(), nowMs(), shownModel.src.tz).replace(/<em>.*?<\/em>/, '')}<div ` +
+    `class="say"><span>${shownModel.line}</span></div><main ` +
+    `style="padding-bottom:18px">${drawWheel(shownModel, null)}${drawFiveDays(shownModel)}</main>`;
   const css = document.getElementById('css').textContent,
     box = document.createElement('div');
   box.style.cssText = `position:fixed;left:-9999px;top:0;width:${W}px`;
@@ -99,7 +104,10 @@ function shareCard() {
   return {
     w: W,
     h,
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}"><style>${css}</style><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(d)}</foreignObject></svg>`
+    svg:
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}">` +
+      `<style>${css}</style><foreignObject width="100%" ` +
+      `height="100%">${new XMLSerializer().serializeToString(d)}</foreignObject></svg>`
   };
 }
 async function sharePicture() {

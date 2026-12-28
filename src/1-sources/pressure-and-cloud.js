@@ -5,7 +5,8 @@
 async function fetchPressureAndCloud(p, ms) {
   const h = (
       await getJson(
-        `https://api.open-meteo.com/v1/forecast?latitude=${roundToTenth(p.lat)}&longitude=${roundToTenth(p.lon)}&hourly=pressure_msl,cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation&models=gfs_seamless&forecast_days=8&timezone=GMT`
+        `https://api.open-meteo.com/v1/forecast?latitude=${roundToTenth(p.lat)}&longitude=${roundToTenth(p.lon)}&hourly=pressure_msl,cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation` +
+          `&models=gfs_seamless&forecast_days=8&timezone=GMT`
       )
     ).hourly,
     T = h.time.map(x => Date.parse(x + 'Z'));

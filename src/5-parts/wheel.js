@@ -7,12 +7,19 @@ const wheelSegment = (r0, r1, a0, a1) => {
     [c, d] = pointOnWheel(r1, a1),
     [e, f] = pointOnWheel(r0, a1),
     [g, h] = pointOnWheel(r0, a0);
-  return `M${a.toFixed(1)} ${b.toFixed(1)}A${r1} ${r1} 0 0 1 ${c.toFixed(1)} ${d.toFixed(1)}L${e.toFixed(1)} ${f.toFixed(1)}A${r0} ${r0} 0 0 0 ${g.toFixed(1)} ${h.toFixed(1)}Z`;
+  return (
+    `M${a.toFixed(1)} ${b.toFixed(1)}A${r1} ${r1} 0 0 ` +
+    `1 ${c.toFixed(1)} ${d.toFixed(1)}L${e.toFixed(1)} ${f.toFixed(1)}A${r0} ${r0} 0 0 ` +
+    `0 ${g.toFixed(1)} ${h.toFixed(1)}Z`
+  );
 };
 const wheelArrow = (x, y, dir, w, s = 1) => {
   if (!dir || w == null) return '';
   const k = `M0 5V-5M-3-1.8 0-5 3-1.8`;
-  return `<g class="wi" transform="translate(${x} ${y}) rotate(${COMPASS_DEGREES[dir] + 180}) scale(${s})">${w > WIND_STARTS[0] ? `<path d="${k}" transform="translate(-2.6 0)"/><path d="${k}" transform="translate(2.6 0)"/>` : `<path d="${k}"/>`}</g>`;
+  return (
+    `<g class="wi" transform="translate(${x} ${y}) rotate(${COMPASS_DEGREES[dir] + 180}) ` +
+    `scale(${s})">${w > WIND_STARTS[0] ? `<path d="${k}" transform="translate(-2.6 0)"/><path d="${k}" transform="translate(2.6 0)"/>` : `<path d="${k}"/>`}</g>`
+  );
 };
 function drawWheel(M, sel) {
   const OUT = 203.5; // just outside the rings: the dot at the end of the hand, and the line that runs from it to midnight
@@ -95,7 +102,8 @@ function drawWheel(M, sel) {
     );
   o +=
     C(149, 14, on ? `${shortDay(c.d)}, ${hourLabel(c.h)}` : `${shortDay(M.nd)}, ${clockText(M.nh)}`, 'mid') +
-    `<text x="${SHOW_CELSIUS ? 200 : 204}" y="201" font-size="58" font-weight="700" style="fill:${bandTextColor(b)}">${degreesText(c.t)}${SHOW_CELSIUS ? '<tspan font-size="26">C</tspan>' : ''}</text>` +
+    (`<text x="${SHOW_CELSIUS ? 200 : 204}" y="201" font-size="58" font-weight="700" ` +
+      `style="fill:${bandTextColor(b)}">${degreesText(c.t)}${SHOW_CELSIUS ? '<tspan font-size="26">C</tspan>' : ''}</text>`) +
     C(222, 18, b[1], '', 700) +
     C(
       241,
@@ -113,9 +121,21 @@ function drawWheel(M, sel) {
     ) +
     C(258, 14, c.wind == null ? 'Wind –' : `${c.dir || ''} ${c.wind} mph`, 'wtx', 700);
   const nd = nextDate(M.nd);
-  return `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" aria-label="Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
-   <text class="cor" x="-3" y="10">Sunrise</text><text class="cob" x="-3" y="27">${clockText(M.sun[0])}</text><text class="cor e" x="403" y="10">Sunset</text><text class="cob e" x="403" y="27">${clockText(M.sun[1])}</text>
-   <text class="cob" x="-3" y="396">${shortDay(nd)}</text><text class="cor" x="-3" y="411">After Midnight Until Now</text><text class="cob e" x="403" y="396">${shortDay(M.nd)}</text><text class="cor e" x="403" y="411">Now Until Midnight</text></svg>`;
+  return (
+    `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" aria-label="Next 24 hours on a ` +
+    `24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
+   <text ` +
+    `class="cor" x="-3" y="10">Sunrise</text><text class="cob" x="-3" ` +
+    `y="27">${clockText(M.sun[0])}</text><text class="cor e" x="403" y="10">Sunset</text><text ` +
+    `class="cob e" x="403" y="27">${clockText(M.sun[1])}</text>
+   <text class="cob" x="-3" ` +
+    `y="396">${shortDay(nd)}</text><text class="cor" x="-3" y="411">After Midnight Until Now</text><text ` +
+    `class="cob e" x="403" y="396">${shortDay(M.nd)}</text><text class="cor e" x="403" y="411">Now Until ` +
+    `Midnight</text></svg>`
+  );
 }
 const wheelKey = M =>
-  `Rings, outside in: sky, hour, <b class="kr">rain or snow %</b>, <b class="kt">temperature</b>, <b class="kw">wind mph</b>. ${M && M.H.some(x => x.uv != null) ? `</p><p>The hour ring also shows the sun’s strength. Night is gray, and pale yellow is daylight with low UV. It turns gold at UV 3, orange at 6, red at 8 and purple at 11. ` : ''}Tap an hour for its details.`;
+  `Rings, outside in: sky, hour, <b class="kr">rain or snow %</b>, <b class="kt">temperature</b>, <b ` +
+  `class="kw">wind ` +
+  `mph</b>. ${M && M.H.some(x => x.uv != null) ? `</p><p>The hour ring also shows the sun’s strength. Night is gray, and pale yellow is daylight with low UV. It turns gold at UV 3, orange at 6, red at 8 and purple at 11. ` : ''}Tap ` +
+  `an hour for its details.`;

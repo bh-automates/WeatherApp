@@ -1,6 +1,8 @@
 // ---- the i at the top right of a page: what its parts mean, kept off the page itself ----
 const infoButton = p =>
-  `<button class="inf" data-info="${p}" aria-label="About this page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.700h.01"/></svg></button>`;
+  `<button class="inf" data-info="${p}" aria-label="About this page"><svg viewBox="0 0 24 24" ` +
+  `aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.700h.01"/></svg>` +
+  `</button>`;
 // beside the first title of a page, or the last one where two or three columns sit side by side
 function withInfo(h, p, last) {
   const T = [...h.matchAll(/<h2>([^]*?)<\/h2>/g)],
@@ -13,7 +15,13 @@ function withInfo(h, p, last) {
 }
 // what the number of each part of the day is, and when the evening starts
 const partsText = (M, t) =>
-  `Morning and afternoon show their high, evening and overnight their low${t ? ', with the hour it comes' : ''}. The shape behind each one is how its hours warm up or cool down, and its color blends as they cross from one temperature band into the next${t ? '' : '. All seven days share one scale, so the warmest day stands highest'}. The part under way counts only the hours left, so its number is the high or low still to come. Its shape is the whole part. The evening starts at 6 PM from September to February, 7 PM from March to May and 8 PM from June to August.`;
+  `Morning and afternoon show their high, evening and overnight their ` +
+  `low${t ? ', with the hour it comes' : ''}. The shape behind each one is how its hours warm up or ` +
+  `cool down, and its color blends as they cross from one temperature band into the ` +
+  `next${t ? '' : '. All seven days share one scale, so the warmest day stands highest'}. The part ` +
+  `under way counts only the hours left, so its number is the high or low still to come. Its shape is ` +
+  `the whole part. The evening starts at 6 PM from September to February, 7 PM from March to May and 8 ` +
+  `PM from June to August.`;
 function aboutOf(M, k, o) {
   const short = o.icons
       ? [
@@ -37,11 +45,15 @@ function aboutOf(M, k, o) {
   const T = {
     doing: () => [
       'Best times outside',
-      `The best time is the longest stretch that day that meets your Walking limits. ${o.icons ? 'The icons are everything that fits at some point that day. ' + icon + ' ' : ''}Change the limits in Settings, under Activities.`
+      `The best time is the longest stretch that day that meets your Walking ` +
+        `limits. ${o.icons ? 'The icons are everything that fits at some point that day. ' + icon + ' ' : ''}Change ` +
+        `the limits in Settings, under Activities.`
     ],
     jobs: () => [
       'Around the house',
-      'Only the jobs that the next few days of weather call for. Tick one off and it stays away until the next time. Pick the jobs and their limits in Settings, under House and yard jobs. Opening the windows weighs temperature, humidity, rain, wind and air quality, but not pollen.'
+      'Only the jobs that the next few days of weather call for. Tick one off and it stays away until the ' +
+        'next time. Pick the jobs and their limits in Settings, under House and yard jobs. Opening the ' +
+        'windows weighs temperature, humidity, rain, wind and air quality, but not pollen.'
     ],
     wheel: () => ['24-hour clock', nowLine() + '</p><p>' + wheelKey(M)],
     adj: () => ['Corrected by the readings', adjText(M)],
@@ -68,11 +80,22 @@ function aboutOf(M, k, o) {
     ],
     five: () => [
       '5 days',
-      `Big number is the high. At the foot of the bar are the low, in bold, and the dew point, softer. The dew point says how humid the air is, and it is the day’s highest, so it can read above the low. The hill in a second shade is that day’s temperature from midnight to midnight, on one scale for all five days, so you can see when it warms up and cools down. Blue boxes are the highest chance of rain or snow.${K.length ? ` ${K.map((k, i) => `${i ? 'the ' : 'The '}${k == 'rain' ? 'drop' : 'purple snowflake'} is inches of ${k}`).join(', ')}, midnight to midnight${D.some(x => K.some(k => !x[k] || x[k].part)) ? '. A dash or a plus means weather.gov hasn’t given the whole day yet' : ''}.` : ''} ${M.uv ? 'UV is the day’s highest. ' : ''}Wind is in mph, with gusts after “to”. Today’s ${M.uv ? 'UV, ' : ''}rain, wind and dew point count only the hours left.</p><p><b>Next 96 hours:</b> tap a heading to open or close its graphs. A closed one says what’s coming, in bold green when it stands out.${o.icons ? '</p><p><b>Good to do:</b> ' + icon : ''}`
+      `Big number is the high. At the foot of the bar are the low, in bold, and the dew point, softer. The ` +
+        `dew point says how humid the air is, and it is the day’s highest, so it can read above the low. The ` +
+        `hill in a second shade is that day’s temperature from midnight to midnight, on one scale for all ` +
+        `five days, so you can see when it warms up and cools down. Blue boxes are the highest chance of ` +
+        `rain or ` +
+        `snow.${K.length ? ` ${K.map((k, i) => `${i ? 'the ' : 'The '}${k == 'rain' ? 'drop' : 'purple snowflake'} is inches of ${k}`).join(', ')}, midnight to midnight${D.some(x => K.some(k => !x[k] || x[k].part)) ? '. A dash or a plus means weather.gov hasn’t given the whole day yet' : ''}.` : ''} ${M.uv ? 'UV is the day’s highest. ' : ''}Wind ` +
+        `is in mph, with gusts after “to”. Today’s ${M.uv ? 'UV, ' : ''}rain, wind and dew point count only ` +
+        `the hours left.</p><p><b>Next 96 hours:</b> tap a heading to open or close its graphs. A closed one ` +
+        `says what’s coming, in bold green when it stands ` +
+        `out.${o.icons ? '</p><p><b>Good to do:</b> ' + icon : ''}`
     ],
     air: () => [
       'Air quality',
-      'The line is the forecast for each hour on the U.S. index, and the colors behind it are the index’s levels. Up to 50 is good, and over 100 is unhealthy for some people. The number on the line is the highest.'
+      'The line is the forecast for each hour on the U.S. index, and the colors behind it are the index’s ' +
+        'levels. Up to 50 is good, and over 100 is unhealthy for some people. The number on the line is the ' +
+        'highest.'
     ],
     amt: () => [
       'Rain and snow bars',
@@ -84,7 +107,9 @@ function aboutOf(M, k, o) {
     ],
     press: () => [
       'Air pressure on 5 days',
-      `A computer forecast, moved to meet what the nearest station measures now. The average is ${SHOW_CELSIUS ? '1013 millibars' : '29.92 inches'}. A dip often means a front or a storm is passing, and a climb means it’s clearing out.`
+      `A computer forecast, moved to meet what the nearest station measures now. The average ` +
+        `is ${SHOW_CELSIUS ? '1013 millibars' : '29.92 inches'}. A dip often means a front or a storm is ` +
+        `passing, and a climb means it’s clearing out.`
     ],
     baro: () => [
       'Air pressure',
@@ -93,24 +118,39 @@ function aboutOf(M, k, o) {
     norm: () => [
       'How today compares',
       M.norm && !M.norm.none
-        ? `Normal is the average for this date from 1991 to 2020. Normals and records are from ${escapeHtml(M.norm.n)}, ${M.norm.mi < 1 ? 'right by you' : M.norm.mi + ' miles away'}, with readings back to ${M.norm.y}.`
+        ? `Normal is the average for this date from 1991 to 2020. Normals and records are ` +
+          `from ${escapeHtml(M.norm.n)}, ${M.norm.mi < 1 ? 'right by you' : M.norm.mi + ' miles away'}, with ` +
+          `readings back to ${M.norm.y}.`
         : 'It shows once a station nearby with 50 years of readings has answered.'
     ],
     nums: () => [
       'More numbers',
-      `Measured at the nearest airport station${M.stn ? `, ${distanceText(M.stn.mi)} away` : ''}, apart from gusts and severe storms, which are forecasts. Dew point says how humid it feels better than humidity does: under ${degreesText(50)} is dry, and over ${degreesText(65)} is sticky.`
+      `Measured at the nearest airport station${M.stn ? `, ${distanceText(M.stn.mi)} away` : ''}, apart ` +
+        `from gusts and severe storms, which are forecasts. Dew point says how humid it feels better than ` +
+        `humidity does: under ${degreesText(50)} is dry, and over ${degreesText(65)} is sticky.`
     ],
     clouds: () => [
       'Clouds',
-      'Tap Clouds, Moon or Stars to open or close it. The type is worked out, not seen by anyone. Stations measure how high the cloud is and how much of the sky it covers, but only up to 12,000 feet, and none reports the type. Higher cloud comes from a computer forecast. When the clues fit two types, it says so.'
+      'Tap Clouds, Moon or Stars to open or close it. The type is worked out, not seen by anyone. Stations ' +
+        'measure how high the cloud is and how much of the sky it covers, but only up to 12,000 feet, and ' +
+        'none reports the type. Higher cloud comes from a computer forecast. When the clues fit two types, ' +
+        'it says so.'
     ],
     seven: () => [
       '7 days by time of day',
-      `${partsText(M)} Wind is the strongest, and rain or snow the highest chance, in each part.${M.uv ? ' UV by the day’s name is that day’s highest. The forecast for it reaches about five days, so the last days have none.' : ''} Two arrows mean wind over ${WIND_STARTS[0]} mph.${dash ? ' A dash fills in at weather.gov’s next update.' : ''}${o.icons && o.act7 ? '</p><p><b>Good to do:</b> everything that fits at some point that day. ' + icon.replace('an icon for its name', 'a day’s icons for their names') : ''}`
+      `${partsText(M)} Wind is the strongest, and rain or snow the highest chance, in each ` +
+        `part.${M.uv ? ' UV by the day’s name is that day’s highest. The forecast for it reaches about five days, so the last days have none.' : ''} ` +
+        `Two arrows mean wind over ${WIND_STARTS[0]} ` +
+        `mph.${dash ? ' A dash fills in at weather.gov’s next update.' : ''}${o.icons && o.act7 ? '</p><p><b>Good to do:</b> everything that fits at some point that day. ' + icon.replace('an icon for its name', 'a day’s icons for their names') : ''}`
     ],
     heat: () => [
       'Heatmaps',
-      'Each row is a day, and its four boxes are morning, afternoon, evening and overnight, with the high of the first two and the low of the last two. Tap anywhere on them for the numbers, and the same part of that day is marked on all four. The stronger the color, the higher the number, compared with the whole week and not only that day. For temperature, the coldest part of the week is palest. When rain or snow is under 10% all week, or the wind under 5 mph, those boxes stay pale. A dashed box has no forecast yet, or that part of today is already over.'
+      'Each row is a day, and its four boxes are morning, afternoon, evening and overnight, with the high ' +
+        'of the first two and the low of the last two. Tap anywhere on them for the numbers, and the same ' +
+        'part of that day is marked on all four. The stronger the color, the higher the number, compared ' +
+        'with the whole week and not only that day. For temperature, the coldest part of the week is palest. ' +
+        'When rain or snow is under 10% all week, or the wind under 5 mph, those boxes stay pale. A dashed ' +
+        'box has no forecast yet, or that part of today is already over.'
     ],
     radar: () => ['Radar', radarAbout(M.src.tz)],
     orbit: () => [
@@ -123,7 +163,10 @@ function aboutOf(M, k, o) {
     ],
     sky: () => [
       'Stars',
-      'Pick a time, and the way you face. The bottom edge is the horizon in front of you. The middle is straight up, and the top is behind you. The clouds are drawn from the forecast for the time you pick: how much of the sky they cover and their type, not each cloud’s real place. Tap the cloud to hide them.'
+      'Pick a time, and the way you face. The bottom edge is the horizon in front of you. The middle is ' +
+        'straight up, and the top is behind you. The clouds are drawn from the forecast for the time you ' +
+        'pick: how much of the sky they cover and their type, not each cloud’s real place. Tap the cloud to ' +
+        'hide them.'
     ]
   };
   return T[k] && T[k]();
@@ -231,7 +274,8 @@ function sourcesOf(M, K, o) {
         ),
         row(
           [[on('adj'), 'today’s temperatures and dew points']],
-          `${A('gov')}’s forecast, moved toward what the stations measure. The shares were worked out from its past forecasts and past readings, both kept by ${A('iem')}.`
+          `${A('gov')}’s forecast, moved toward what the stations measure. The shares were worked out from its ` +
+            `past forecasts and past readings, both kept by ${A('iem')}.`
         ),
         row([[on('wheel'), 'feels like']], 'Temperature, wind, sun and humidity.'),
         row(
@@ -253,7 +297,8 @@ function sourcesOf(M, K, o) {
             [on('moon', 'orbit', 'cal'), 'the Moon'],
             [on('sky'), 'where the stars and planets are']
           ],
-          `Standard astronomy formulas.${on('moon', 'orbit', 'cal') ? ` The Moon’s face is made from a map by ${A('moon')}.` : ''}${on('sky') ? ` The star map is from ${A('d3')}.` : ''}`
+          `Standard astronomy ` +
+            `formulas.${on('moon', 'orbit', 'cal') ? ` The Moon’s face is made from a map by ${A('moon')}.` : ''}${on('sky') ? ` The star map is from ${A('d3')}.` : ''}`
         )
       ]
     ]
@@ -264,14 +309,19 @@ function sourcesOf(M, K, o) {
 const sourcesHtml = (M, K, o) => {
   const G = sourcesOf(M, K, o);
   return G.length
-    ? `<div class="fold ab" id="srcs" tabindex="-1"><h3>Sources</h3>${G.map(([h, L]) => `<h4>${h}</h4>${L.map(([a, b]) => `<p><b>${a}:</b> ${b}</p>`).join('')}`).join('')}</div>`
+    ? `<div class="fold ab" id="srcs" tabindex="-1">` +
+        `<h3>Sources</h3>${G.map(([h, L]) => `<h4>${h}</h4>${L.map(([a, b]) => `<p><b>${a}:</b> ${b}</p>`).join('')}`).join('')}</div>`
     : '';
 };
 const aboutSheet = (M, L, o) => {
   const src = drawSafely(sourcesHtml, M, L, o);
-  return `<div class="sheet"><h2>About this page${src ? '<button class="toS" data-do="srcs">Sources</button>' : ''}<button class="ib" data-do="close" aria-label="Close">${UI_ICONS.x}</button></h2>${L.map(
-    k => drawSafely(aboutOf, M, k, o)
-  )
-    .map(a => (Array.isArray(a) ? `<div class="fold ab"><h3>${a[0]}</h3><p>${a[1]}</p></div>` : ''))
-    .join('')}${src}<button class="wide dn" data-do="close">Done</button></div>`;
+  return (
+    `<div class="sheet"><h2>About this ` +
+    `page${src ? '<button class="toS" data-do="srcs">Sources</button>' : ''}<button class="ib" ` +
+    `data-do="close" aria-label="Close">${UI_ICONS.x}</button>` +
+    `</h2>${L.map(k => drawSafely(aboutOf, M, k, o))
+      .map(a => (Array.isArray(a) ? `<div class="fold ab"><h3>${a[0]}</h3><p>${a[1]}</p></div>` : ''))
+      .join('')}${src}<button ` +
+    `class="wide dn" data-do="close">Done</button></div>`
+  );
 };

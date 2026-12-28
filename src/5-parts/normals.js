@@ -35,7 +35,14 @@ function normCard(M) {
   return foldSec(
     'norm',
     'How today compares',
-    `<p class="bsay"><b>${say}</b> for ${mo}, going by today’s high of ${T(hi)}. ${rec}</p><svg class="bch nrm" viewBox="0 0 350 104" role="img" aria-label="Today’s high ${T(hi)}. Normal ${T(N.nl)} to ${T(N.nh)}. Records ${T(N.rl[0])} in ${N.rl[1]} and ${T(N.rh[0])} in ${N.rh[1]}."><rect class="nb0" x="10" y="47" width="330" height="10" rx="5"/><rect class="nb1" x="${X(N.nl).toFixed(1)}" y="47" width="${(X(N.nh) - X(N.nl)).toFixed(1)}" height="10"/>${tick(N.rl[0])}${tick(N.rh[0])}${tick(hi, 'td')}<text class="pk" x="${tx.toFixed(1)}" y="16">${T(hi)}</text><text x="${tx.toFixed(1)}" y="32">today</text>${lab(a, T(N.rl[0]), 'record ' + N.rl[1])}${lab(b, `${shownDegrees(N.nl)} to ${T(N.nh)}`, 'normal')}${lab(c, T(N.rh[0]), 'record ' + N.rh[1])}</svg>`,
+    `<p class="bsay"><b>${say}</b> for ${mo}, going by today’s high of ${T(hi)}. ${rec}</p><svg ` +
+      `class="bch nrm" viewBox="0 0 350 104" role="img" aria-label="Today’s high ${T(hi)}. ` +
+      `Normal ${T(N.nl)} to ${T(N.nh)}. Records ${T(N.rl[0])} in ${N.rl[1]} and ${T(N.rh[0])} ` +
+      `in ${N.rh[1]}."><rect class="nb0" x="10" y="47" width="330" height="10" rx="5"/><rect class="nb1" ` +
+      `x="${X(N.nl).toFixed(1)}" y="47" width="${(X(N.nh) - X(N.nl)).toFixed(1)}" ` +
+      `height="10"/>${tick(N.rl[0])}${tick(N.rh[0])}${tick(hi, 'td')}<text class="pk" x="${tx.toFixed(1)}" ` +
+      `y="16">${T(hi)}</text><text x="${tx.toFixed(1)}" ` +
+      `y="32">today</text>${lab(a, T(N.rl[0]), 'record ' + N.rl[1])}${lab(b, `${shownDegrees(N.nl)} to ${T(N.nh)}`, 'normal')}${lab(c, T(N.rh[0]), 'record ' + N.rh[1])}</svg>`,
     say.toLowerCase()
   );
 }

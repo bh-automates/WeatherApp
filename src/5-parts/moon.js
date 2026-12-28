@@ -26,7 +26,9 @@ const moonShade = (age, n) => {
   return s;
 };
 const moonIcon = (age, z, label = '') =>
-  `<svg class="moon" width="${z}" height="${z}" viewBox="-1.04 -1.04 2.08 2.08" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><g class="mnt">${moonShade(age, z > 60 ? 12 : z > 30 ? 7 : 5)}</g><circle class="rim" r=".995"/></svg>`;
+  `<svg class="moon" width="${z}" height="${z}" viewBox="-1.04 -1.04 2.08 ` +
+  `2.08" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><g ` +
+  `class="mnt">${moonShade(age, z > 60 ? 12 : z > 30 ? 7 : 5)}</g><circle class="rim" r=".995"/></svg>`;
 // from above: the Sun far off to the right, the Moon going round us anticlockwise, always half lit
 function drawOrbit(p) {
   const X = 180,
@@ -43,7 +45,10 @@ function drawOrbit(p) {
     if (Math.abs(signedAngle(k * 45 - p.age)) > 16) o += `<g opacity=".45">${half(x, y, 8, 'm')}</g>`;
     if (k % 2 == 0) {
       const [u, v] = at(k * 45, Q + (k % 4 ? 24 : 30));
-      o += `<text class="ol" x="${k == 0 ? X + Q + 14 : k == 4 ? X - Q - 14 : u}" y="${k == 2 ? Y - Q - 16 : k == 6 ? Y + Q + 26 : Y + 4}" text-anchor="${k == 0 ? 'start' : k == 4 ? 'end' : 'middle'}">${['New', 'First quarter', 'Full', 'Last quarter'][k / 2]}</text>`;
+      o +=
+        `<text class="ol" x="${k == 0 ? X + Q + 14 : k == 4 ? X - Q - 14 : u}" ` +
+        `y="${k == 2 ? Y - Q - 16 : k == 6 ? Y + Q + 26 : Y + 4}" ` +
+        `text-anchor="${k == 0 ? 'start' : k == 4 ? 'end' : 'middle'}">${['New', 'First quarter', 'Full', 'Last quarter'][k / 2]}</text>`;
     }
   }
   const [x, y] = at(p.age, Q),
@@ -55,12 +60,22 @@ function drawOrbit(p) {
     half(X, Y, 19, 'e') +
     `<text class="ot" x="${X}" y="${Y + 36}">Earth</text>` +
     half(x, y, r, 'm') +
-    `<path class="face" d="M${(x - uy * (r + 3.5)).toFixed(1)} ${(y + ux * (r + 3.5)).toFixed(1)}A${r + 3.5} ${r + 3.5} 0 0 0 ${(x + uy * (r + 3.5)).toFixed(1)} ${(y - ux * (r + 3.5)).toFixed(1)}"/>`;
+    (`<path class="face" ` +
+      `d="M${(x - uy * (r + 3.5)).toFixed(1)} ${(y + ux * (r + 3.5)).toFixed(1)}A${r + 3.5} ${r + 3.5} 0 0 ` +
+      `0 ${(x + uy * (r + 3.5)).toFixed(1)} ${(y - ux * (r + 3.5)).toFixed(1)}"/>`);
   // which way it moves
   const [c, d] = at(p.age + 20, Q),
     [e, f] = at(p.age + 34, Q);
-  o += `<path class="go" d="M${c.toFixed(1)} ${d.toFixed(1)}A${Q} ${Q} 0 0 0 ${e.toFixed(1)} ${f.toFixed(1)}"/><path class="goh" transform="translate(${e.toFixed(1)} ${f.toFixed(1)}) rotate(${(-(p.age + 34) - 90).toFixed(0)})" d="M-5-4.5 2.5 0-5 4.5"/>`;
-  return `<svg class="orbit" viewBox="0 0 360 280" role="img" aria-label="The Moon's place in its orbit, seen from above. Sunlight comes from the right.">${o}<text class="ol" x="356" y="16" text-anchor="end">Sunlight</text></svg>`;
+  o +=
+    `<path class="go" d="M${c.toFixed(1)} ${d.toFixed(1)}A${Q} ${Q} 0 0 ` +
+    `0 ${e.toFixed(1)} ${f.toFixed(1)}"/><path class="goh" ` +
+    `transform="translate(${e.toFixed(1)} ${f.toFixed(1)}) rotate(${(-(p.age + 34) - 90).toFixed(0)})" ` +
+    `d="M-5-4.5 2.5 0-5 4.5"/>`;
+  return (
+    `<svg class="orbit" viewBox="0 0 360 280" role="img" aria-label="The Moon's place in its orbit, seen ` +
+    `from above. Sunlight comes from the right.">${o}<text class="ol" x="356" y="16" ` +
+    `text-anchor="end">Sunlight</text></svg>`
+  );
 }
 const milesFromKm = km => (Math.round(km / 1.609344 / 1000) * 1000).toLocaleString('en-US');
 function moonView(ms, at, tz, sel, on = ['moon', 'orbit', 'cal'], bare) {
@@ -104,16 +119,27 @@ function moonView(ms, at, tz, sel, on = ['moon', 'orbit', 'cal'], bare) {
       g = z(x),
       on = sel ? z(sel).d == g.d : i == wd,
       a = moonPhase(x);
-    cal += `<button data-moon="${i == wd ? 0 : x}" class="${on ? 'on' : ''}${i < wd ? ' was' : ''}${full.includes(g.d) ? ' ph' : ''}" aria-label="${md(x)}, ${phaseName(x, tz)}">${moonIcon(a.age, 26)}<span>${+g.d.slice(8) == 1 || !i ? md(x) : +g.d.slice(8)}</span></button>`;
+    cal +=
+      `<button data-moon="${i == wd ? 0 : x}" ` +
+      `class="${on ? 'on' : ''}${i < wd ? ' was' : ''}${full.includes(g.d) ? ' ph' : ''}" ` +
+      `aria-label="${md(x)}, ${phaseName(x, tz)}">${moonIcon(a.age, 26)}<span>${+g.d.slice(8) == 1 || !i ? md(x) : +g.d.slice(8)}</span>` +
+      `</button>`;
   }
   const O = {
     moon: () =>
-      `<div class="mtop">${moonIcon(p.age, 118, nm)}<div><h2>${nm}</h2><p>${sel ? `${dd(t)} at 9 PM. ` : ''}<b>${Math.round(p.lit * 100)}% lit</b></p><p>${tm}</p><p>${milesFromKm(p.km)} miles away</p>${sel ? '<button class="chip" data-moon="0">Back to today</button>' : ''}</div></div>`,
+      `<div class="mtop">${moonIcon(p.age, 118, nm)}<div><h2>${nm}</h2>` +
+      `<p>${sel ? `${dd(t)} at 9 PM. ` : ''}<b>${Math.round(p.lit * 100)}% lit</b></p><p>${tm}</p>` +
+      `<p>${milesFromKm(p.km)} miles ` +
+      `away</p>${sel ? '<button class="chip" data-moon="0">Back to today</button>' : ''}</div></div>`,
     orbit: () =>
-      `<div class="morb">${foldSec('orbit', 'Why the Moon looks that way', `${drawOrbit(p)}<p class="cap why">${MOON_EXPLANATIONS.find(w => p.age < w[0])[1]}</p>`)}</div>`,
+      `<div ` +
+      `class="morb">${foldSec('orbit', 'Why the Moon looks that way', `${drawOrbit(p)}<p class="cap why">${MOON_EXPLANATIONS.find(w => p.age < w[0])[1]}</p>`)}</div>`,
     cal: () => {
       const N = nextPhases(ms);
-      return `<div class="mcal">${foldSec('phases', 'Next Moon phases', `<div class="nx">${N.map(x => `<div>${moonIcon(x.k * 90, 38)}<b>${x.n}</b><span>${dd(x.ms).slice(0, 3)}, ${md(x.ms)}</span></div>`).join('')}</div>`, `${N[0].n} ${md(N[0].ms)}`)}${foldSec('weeks', 'Five weeks', `<div class="cal">${SHORT_DAY_NAMES.map(d => `<i>${d}</i>`).join('')}${cal}</div>`)}</div>`;
+      return (
+        `<div ` +
+        `class="mcal">${foldSec('phases', 'Next Moon phases', `<div class="nx">${N.map(x => `<div>${moonIcon(x.k * 90, 38)}<b>${x.n}</b><span>${dd(x.ms).slice(0, 3)}, ${md(x.ms)}</span></div>`).join('')}</div>`, `${N[0].n} ${md(N[0].ms)}`)}${foldSec('weeks', 'Five weeks', `<div class="cal">${SHORT_DAY_NAMES.map(d => `<i>${d}</i>`).join('')}${cal}</div>`)}</div>`
+      );
     }
   };
   const h = on.map(k => O[k]()).join('');

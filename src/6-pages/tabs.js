@@ -132,18 +132,30 @@ function view() {
             )
             .join('')}</div>`
         : '';
-  const head = `<header><button class="pl" data-do="settings" aria-label="Change place"><b>${p.me ? UI_ICONS.pin : ''}${escapeHtml(p.name || p.zip || 'Your location')}</b><span>${state.busy && src && nowMs() - src.at > 20 * 6e4 ? `saved ${timeStamp(src.at)}` + (shownModel && inTimeZone(src.tz)(src.at).d == shownModel.nd ? ', updating…' : '') : escapeHtml(p.zip ? p.zip + ', ' : '') + (state.busy ? 'updating…' : src ? 'updated ' + timeStamp(src.at) : 'not loaded yet')}</span></button>${dt}<button class="ib${state.busy ? ' spin' : ''}" data-do="refresh" aria-label="Refresh">${UI_ICONS.re}<span class="lb">Refresh</span></button><button class="ib" data-do="share" aria-label="Share a picture">${UI_ICONS.sh}<span class="lb">Share</span></button><button class="ib" data-do="settings" aria-label="Settings">${UI_ICONS.se}<span class="lb">Settings</span></button></header>`;
+  const head =
+    `<header><button class="pl" data-do="settings" aria-label="Change place">` +
+    `<b>${p.me ? UI_ICONS.pin : ''}${escapeHtml(p.name || p.zip || 'Your location')}</b>` +
+    `<span>${state.busy && src && nowMs() - src.at > 20 * 6e4 ? `saved ${timeStamp(src.at)}` + (shownModel && inTimeZone(src.tz)(src.at).d == shownModel.nd ? ', updating…' : '') : escapeHtml(p.zip ? p.zip + ', ' : '') + (state.busy ? 'updating…' : src ? 'updated ' + timeStamp(src.at) : 'not loaded yet')}</span>` +
+    `</button>${dt}<button class="ib${state.busy ? ' spin' : ''}" data-do="refresh" ` +
+    `aria-label="Refresh">${UI_ICONS.re}<span class="lb">Refresh</span></button><button class="ib" ` +
+    `data-do="share" aria-label="Share a picture">${UI_ICONS.sh}<span class="lb">Share</span></button>` +
+    `<button class="ib" data-do="settings" aria-label="Settings">${UI_ICONS.se}<span ` +
+    `class="lb">Settings</span></button></header>`;
   if (!shownModel)
     return (
       head +
-      `<main class="load">${state.busy ? 'Getting the forecast from weather.gov…' : `<div>${state.err == 'far' ? 'weather.gov has no forecast for this spot. It covers the United States only.' : state.err ? 'weather.gov didn’t answer. Check your connection, then try again.' : 'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`
+      (`<main ` +
+        `class="load">${state.busy ? 'Getting the forecast from weather.gov…' : `<div>${state.err == 'far' ? 'weather.gov has no forecast for this spot. It covers the United States only.' : state.err ? 'weather.gov didn’t answer. Check your connection, then try again.' : 'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`)
     );
   const warn = PREVIEW_SNAPSHOT
     ? `<div class="warn">${escapeHtml(PREVIEW_SNAPSHOT.note)}</div>`
     : state.err
-      ? `<div class="warn">weather.gov isn’t answering right now. This is the forecast from ${timeStamp(src.at)}. ${alertsUnsure() ? 'Storm warnings can’t be checked either. ' : ''}Tap refresh to try again.</div>`
+      ? `<div class="warn">weather.gov isn’t answering right now. This is the forecast ` +
+        `from ${timeStamp(src.at)}. ${alertsUnsure() ? 'Storm warnings can’t be checked either. ' : ''}Tap ` +
+        `refresh to try again.</div>`
       : state.busy && state.late && nowMs() - src.at > 20 * 6e4
-        ? `<div class="warn">Still waiting for weather.gov. This is the forecast from ${timeStamp(src.at)}.${alertsAreOld() ? ' Storm warnings haven’t been checked yet.' : ''}</div>`
+        ? `<div class="warn">Still waiting for weather.gov. This is the forecast ` +
+          `from ${timeStamp(src.at)}.${alertsAreOld() ? ' Storm warnings haven’t been checked yet.' : ''}</div>`
         : old && !state.busy
           ? `<div class="warn">This forecast is from ${timeStamp(src.at)}. Tap refresh for a new one.</div>`
           : alertsUnsure()
@@ -157,12 +169,14 @@ function view() {
     sayI = p =>
       `<div class="say"><span>${shownModel.line}${drawSafely(adjNote, shownModel)}</span>${infoButton(p)}</div>`,
     W = `<div id="wh">${drawSafely(drawWheel, shownModel, state.sel)}</div>`;
-  const nav = `<nav aria-label="Views">${tabsShown()
-    .map(
-      i =>
-        `<button data-tab="${i}" class="${i == state.tab ? 'on' : ''}"${i == state.tab ? ' aria-current="page"' : ''}>${UI_ICONS.tabs[i]}${TAB_NAMES[i]}</button>`
-    )
-    .join('')}</nav>`;
+  const nav =
+    `<nav ` +
+    `aria-label="Views">${tabsShown()
+      .map(
+        i =>
+          `<button data-tab="${i}" class="${i == state.tab ? 'on' : ''}"${i == state.tab ? ' aria-current="page"' : ''}>${UI_ICONS.tabs[i]}${TAB_NAMES[i]}</button>`
+      )
+      .join('')}</nav>`;
   const top = bar + warn,
     where = { lat: src.lat, lon: src.lon },
     ms = Math.floor(nowMs() / 6e4) * 6e4,
@@ -272,7 +286,8 @@ function view() {
         () =>
           `<main class="v0">${wh}<div class="col">${head + top + say + (some ? gd + jb + td + end : emptyPageNote(0))}</div></main>`,
         () =>
-          `<main class="v1">${head + top}${some ? `<div class="two">${inf([fv, cv(380, 50, 42)].filter(Boolean).join(''))}</div>${end}` : emptyPageNote(1)}</main>`,
+          `<main ` +
+          `class="v1">${head + top}${some ? `<div class="two">${inf([fv, cv(380, 50, 42)].filter(Boolean).join(''))}</div>${end}` : emptyPageNote(1)}</main>`,
         () => `<main class="v2">${head + top + (sv ? sv + end : emptyPageNote(2))}</main>`,
         () => `<main class="radv">${head + top + rd()}</main>`,
         () =>

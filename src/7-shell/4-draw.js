@@ -39,7 +39,8 @@ let mendAt = 0;
 const showSorry = () => {
   shownHtml = null;
   document.getElementById('app').innerHTML =
-    '<main class="load"><div>This forecast can’t be shown right now. Your places and settings are safe.</div><button data-do="refresh">Try again</button></main>';
+    '<main class="load"><div>This forecast can’t be shown right now. Your places and settings are ' +
+    'safe.</div><button data-do="refresh">Try again</button></main>';
 };
 function draw() {
   try {
@@ -92,7 +93,8 @@ function drawPage() {
       el.contains(f) &&
       f.closest &&
       f.closest(
-        '[data-do],[data-tab],[data-edit],[data-face],[data-dark],[data-moon],[data-frame],[data-play],[data-rv],[data-wide],[data-wday],[data-wl],[data-fold],[data-info],[data-job],.wheel'
+        '[data-do],[data-tab],[data-edit],[data-face],[data-dark],[data-moon],[data-frame],[data-play],' +
+          '[data-rv],[data-wide],[data-wday],[data-wl],[data-fold],[data-info],[data-job],.wheel'
       ),
     key =
       on &&

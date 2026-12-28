@@ -44,20 +44,20 @@ function uvCard(M) {
   return foldSec(
     'uvd',
     now ? 'UV today' : 'UV tomorrow',
-    `<p class="bsay">${say}${do_}</p><svg class="bch uvs" viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="UV index ${w} by the hour, highest ${R(pk.uv)} around ${hourLabel(pk.h)}">${uvBands(
-      W,
-      Hh,
-      top,
-      Y
-    )
-      .map(
-        b =>
-          b.box +
-          (b.y1 - b.y0 < 13 ? '' : `<text class="bn" x="4" y="${(b.y1 - 3.5).toFixed(1)}">${b.n}</text>`)
-      )
-      .join(
-        ''
-      )}${now && at > 0.3 && at < n - 1.3 ? `<path class="nw" d="M${X(at).toFixed(1)} 6V${Hh}"/>` : ''}<path class="ka li" d="M${L.map((x, i) => X(i).toFixed(1) + ' ' + Y(x.uv).toFixed(1)).join('L')}"/><text class="pk" x="${px.toFixed(1)}" y="${(Y(pk.uv) - 6).toFixed(1)}">${R(pk.uv)}</text>${L.map((x, i) => (x.h % 4 == 0 && X(i) > 14 && X(i) < W - 14 ? `<text x="${X(i).toFixed(1)}" y="${Hh + 15}">${x.h == 12 ? 'Noon' : hourLabel(x.h)}</text>` : '')).join('')}</svg>`,
+    `<p class="bsay">${say}${do_}</p><svg class="bch uvs" viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
+      `aria-label="UV index ${w} by the hour, highest ${R(pk.uv)} ` +
+      `around ${hourLabel(pk.h)}">${uvBands(W, Hh, top, Y)
+        .map(
+          b =>
+            b.box +
+            (b.y1 - b.y0 < 13 ? '' : `<text class="bn" x="4" y="${(b.y1 - 3.5).toFixed(1)}">${b.n}</text>`)
+        )
+        .join(
+          ''
+        )}${now && at > 0.3 && at < n - 1.3 ? `<path class="nw" d="M${X(at).toFixed(1)} 6V${Hh}"/>` : ''}<path ` +
+      `class="ka li" d="M${L.map((x, i) => X(i).toFixed(1) + ' ' + Y(x.uv).toFixed(1)).join('L')}"/><text ` +
+      `class="pk" x="${px.toFixed(1)}" ` +
+      `y="${(Y(pk.uv) - 6).toFixed(1)}">${R(pk.uv)}</text>${L.map((x, i) => (x.h % 4 == 0 && X(i) > 14 && X(i) < W - 14 ? `<text x="${X(i).toFixed(1)}" y="${Hh + 15}">${x.h == 12 ? 'Noon' : hourLabel(x.h)}</text>` : '')).join('')}</svg>`,
     `${b[1].toLowerCase()}, up to ${R(nx.uv)}`
   );
 }
@@ -112,5 +112,12 @@ function uvCurve(M, W = 360, Hh = 84) {
       return q ? `<text class="bn" x="${f(q[0])}" y="${f(q[1])}">${b.n}</text>` : '';
     },
     B = uvBands(end, Hh, top, Y);
-  return `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="UV index, next ${HOURS_AHEAD} hours, highest ${Math.round(hi)}, ${uvBandOf(hi)[1].toLowerCase()}">${B.map(b => b.box).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>`}${hourAxis(H, W, Hh)}${B.map(name).join('')}<path class="ka li" d="M${P.map(p => p.map(f).join(' ')).join('L')}"/>${D.map(q => `<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</svg></div>`;
+  return (
+    `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
+    `aria-label="UV index, next ${HOURS_AHEAD} hours, ` +
+    `highest ${Math.round(hi)}, ${uvBandOf(hi)[1].toLowerCase()}">${B.map(b => b.box).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>`}${hourAxis(H, W, Hh)}${B.map(name).join('')}<path ` +
+    `class="ka li" ` +
+    `d="M${P.map(p => p.map(f).join(' ')).join('L')}"/>${D.map(q => `<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</svg>` +
+    `</div>`
+  );
 }

@@ -1,7 +1,8 @@
 const hourAxis = (H, W, Hh, y0 = 6) =>
   H.map((x, i) =>
     x.h % 12 == 0 && i > 3 && i < HOURS_AHEAD - 3
-      ? `<path class="gl" d="M${(i / (H.length - 1)) * W} ${y0}V${Hh}"/><text x="${(i / (H.length - 1)) * W}" y="${Hh + 14}">${x.h ? 'Noon' : shortDay(x.d)}</text>`
+      ? `<path class="gl" d="M${(i / (H.length - 1)) * W} ${y0}V${Hh}"/><text ` +
+        `x="${(i / (H.length - 1)) * W}" y="${Hh + 14}">${x.h ? 'Noon' : shortDay(x.d)}</text>`
       : ''
   ).join('');
 const airHead = H => {
@@ -63,5 +64,10 @@ function airCurve(M, W = 360, Hh = 84) {
     const s = at.find(q => free(q[0], q[0] + w, q[1]));
     return s ? `<text class="bn" x="${f(s[0])}" y="${f(s[1])}">${b.n}</text>` : '';
   };
-  return `<div class="cv"><h3>Air quality${airHead(H)}</h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="Air quality, next ${HOURS_AHEAD} hours, highest ${H[p].air}, ${airBandOf(H[p].air)[1].toLowerCase()}">${B.map(b => `<rect class="ab0" x="0" y="${f(b.y0)}" width="${f(end)}" height="${f(b.y1 - b.y0)}" fill="${b.c}"/>`).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>${W - end < 80 ? '' : `<text x="${f((end + W) / 2)}" y="${f(Hh / 2 + 8)}">Not given yet</text>`}`}${hourAxis(H, W, Hh)}${B.map(name).join('')}${runs.map(q => `<path class="ka li" d="M${q.map(z => z.map(f).join(' ')).join('L')}"/>`).join('')}<text class="pk" x="${f(px)}" y="${f(py)}">${H[p].air}</text></svg></div>`;
+  return (
+    `<div class="cv"><h3>Air quality${airHead(H)}</h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
+    `aria-label="Air quality, next ${HOURS_AHEAD} hours, ` +
+    `highest ${H[p].air}, ${airBandOf(H[p].air)[1].toLowerCase()}">${B.map(b => `<rect class="ab0" x="0" y="${f(b.y0)}" width="${f(end)}" height="${f(b.y1 - b.y0)}" fill="${b.c}"/>`).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>${W - end < 80 ? '' : `<text x="${f((end + W) / 2)}" y="${f(Hh / 2 + 8)}">Not given yet</text>`}`}${hourAxis(H, W, Hh)}${B.map(name).join('')}${runs.map(q => `<path class="ka li" d="M${q.map(z => z.map(f).join(' ')).join('L')}"/>`).join('')}<text ` +
+    `class="pk" x="${f(px)}" y="${f(py)}">${H[p].air}</text></svg></div>`
+  );
 }

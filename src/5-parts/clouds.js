@@ -3,7 +3,8 @@
 const seededRandom = s => () => (s = (s * 16807) % 2147483647) / 2147483647,
   oneDecimal = v => +v.toFixed(1);
 const cloudBall = (x, y, r) =>
-  `M${oneDecimal(x - r)} ${oneDecimal(y)}a${oneDecimal(r)} ${oneDecimal(r)} 0 1 1 ${oneDecimal(2 * r)} 0a${oneDecimal(r)} ${oneDecimal(r)} 0 1 1 ${oneDecimal(-2 * r)} 0`;
+  `M${oneDecimal(x - r)} ${oneDecimal(y)}a${oneDecimal(r)} ${oneDecimal(r)} 0 1 1 ${oneDecimal(2 * r)} ` +
+  `0a${oneDecimal(r)} ${oneDecimal(r)} 0 1 1 ${oneDecimal(-2 * r)} 0`;
 // a heap with a flat bottom: x, b: its left end and bottom; w, h: its size; n: lumps along the top
 function cloudHeap(r, id, x, b, w, h, n, tone = '', end = 0) {
   const T = [],
@@ -52,7 +53,10 @@ function cloudWisp(r, x, y, w, h) {
       y0 = y + h * (0.1 + 0.5 * t),
       x1 = x + w * 0.1 * r(),
       y1 = y0 + h * (0.25 + 0.3 * r());
-    o += `<path class="cw" style="stroke-width:${oneDecimal(0.7 + 1.5 * r())};opacity:${oneDecimal(0.35 + 0.5 * r())}" d="M${oneDecimal(x0 + w * 0.1)} ${oneDecimal(y0 - h * (0.12 + 0.1 * r()))}q${oneDecimal(-w * 0.04)} ${oneDecimal(-h * 0.14)} ${oneDecimal(-w * 0.12)} ${oneDecimal(h * 0.06)}Q${oneDecimal(x + w * 0.4)} ${oneDecimal(y0 + h * 0.04)} ${oneDecimal(x1)} ${oneDecimal(y1)}"/>`;
+    o +=
+      `<path class="cw" ` +
+      `style="stroke-width:${oneDecimal(0.7 + 1.5 * r())};opacity:${oneDecimal(0.35 + 0.5 * r())}" ` +
+      `d="M${oneDecimal(x0 + w * 0.1)} ${oneDecimal(y0 - h * (0.12 + 0.1 * r()))}q${oneDecimal(-w * 0.04)} ${oneDecimal(-h * 0.14)} ${oneDecimal(-w * 0.12)} ${oneDecimal(h * 0.06)}Q${oneDecimal(x + w * 0.4)} ${oneDecimal(y0 + h * 0.04)} ${oneDecimal(x1)} ${oneDecimal(y1)}"/>`;
   }
   return o;
 }
@@ -107,7 +111,10 @@ function cloudArt(k, x, y, w, h, c, id, sn) {
       const a = X + W * r() * 0.86,
         l = W * (0.12 + 0.2 * r()),
         q = y + h * (0.12 + 0.76 * r());
-      o += `<path class="cw" style="stroke-width:${oneDecimal(0.5 + r())};opacity:${oneDecimal((pic ? 0.3 : 0.15) + 0.3 * r())}" d="M${oneDecimal(a)} ${oneDecimal(q)}q${oneDecimal(l / 2)} ${oneDecimal(-h * 0.1)} ${oneDecimal(l)} ${oneDecimal(-h * 0.04)}"/>`;
+      o +=
+        `<path class="cw" ` +
+        `style="stroke-width:${oneDecimal(0.5 + r())};opacity:${oneDecimal((pic ? 0.3 : 0.15) + 0.3 * r())}" ` +
+        `d="M${oneDecimal(a)} ${oneDecimal(q)}q${oneDecimal(l / 2)} ${oneDecimal(-h * 0.1)} ${oneDecimal(l)} ${oneDecimal(-h * 0.04)}"/>`;
     }
     return o;
   }
@@ -135,7 +142,8 @@ function cloudArt(k, x, y, w, h, c, id, sn) {
   if (k == 'st') {
     let o = !full
       ? sheet('g', 2, h * 0.3)
-      : `<rect x="${oneDecimal(X)}" y="${oneDecimal(y)}" width="${oneDecimal(W)}" height="${oneDecimal(h * 0.86)}" rx="${oneDecimal(h * 0.1)}" fill="url(#${id}bd)"/>`;
+      : `<rect x="${oneDecimal(X)}" y="${oneDecimal(y)}" width="${oneDecimal(W)}" ` +
+        `height="${oneDecimal(h * 0.86)}" rx="${oneDecimal(h * 0.1)}" fill="url(#${id}bd)"/>`;
     const n = Math.max(4, Math.round(W / 26));
     for (let i = 0; i < n; i++)
       o += cloudSoft(id, X + (W * (i + 0.5)) / n, y + h * (0.16 + 0.1 * r()), (W / n) * 1.3, h * 0.2, 'g');
@@ -166,7 +174,9 @@ function cloudArt(k, x, y, w, h, c, id, sn) {
         : `<path class="crn" d="M${oneDecimal(a)} ${oneDecimal(q)}l${oneDecimal(-h * 0.07)} ${oneDecimal(h * (0.18 + 0.16 * r()))}"/>`;
     }
     const m = Math.max(4, Math.round(w / 30));
-    o += `<rect x="${oneDecimal(x - 12)}" y="${oneDecimal(y - (pic ? 14 : 4))}" width="${oneDecimal(w + 24)}" height="${oneDecimal(h * (pic ? 0.86 : 0.74))}" fill="url(#${id}bk)"/>`;
+    o +=
+      `<rect x="${oneDecimal(x - 12)}" y="${oneDecimal(y - (pic ? 14 : 4))}" width="${oneDecimal(w + 24)}" ` +
+      `height="${oneDecimal(h * (pic ? 0.86 : 0.74))}" fill="url(#${id}bk)"/>`;
     for (let j = 0; j < 2; j++)
       for (let i = 0; i <= m; i++)
         o += cloudSoft(
@@ -202,8 +212,13 @@ function cloudArt(k, x, y, w, h, c, id, sn) {
     let o = '';
     const n = 9;
     for (let i = 0; i < n; i++)
-      o += `<path class="crn" d="M${oneDecimal(m - u * 0.24 + (u * 0.48 * i) / (n - 1))} ${oneDecimal(b - h * 0.2)}l${oneDecimal(-h * 0.03)} ${oneDecimal(h * 0.17)}"/>`;
-    o += `<path d="M${oneDecimal(a)} ${oneDecimal(t + h * 0.03)}Q${oneDecimal(m - u * 0.2)} ${oneDecimal(t - h * 0.08)} ${oneDecimal(m)} ${oneDecimal(t - h * 0.07)}Q${oneDecimal(m + u * 0.3)} ${oneDecimal(t - h * 0.07)} ${oneDecimal(z)} ${oneDecimal(t + h * 0.05)}Q${oneDecimal(m + u * 0.3)} ${oneDecimal(t + h * 0.15)} ${oneDecimal(m + u * 0.15)} ${oneDecimal(t + h * 0.3)}H${oneDecimal(m - u * 0.15)}Q${oneDecimal(m - u * 0.22)} ${oneDecimal(t + h * 0.13)} ${oneDecimal(a)} ${oneDecimal(t + h * 0.03)}Z" fill="url(#${id}b)"/>`;
+      o +=
+        `<path class="crn" ` +
+        `d="M${oneDecimal(m - u * 0.24 + (u * 0.48 * i) / (n - 1))} ${oneDecimal(b - h * 0.2)}l${oneDecimal(-h * 0.03)} ${oneDecimal(h * 0.17)}"/>`;
+    o +=
+      `<path ` +
+      `d="M${oneDecimal(a)} ${oneDecimal(t + h * 0.03)}Q${oneDecimal(m - u * 0.2)} ${oneDecimal(t - h * 0.08)} ${oneDecimal(m)} ${oneDecimal(t - h * 0.07)}Q${oneDecimal(m + u * 0.3)} ${oneDecimal(t - h * 0.07)} ${oneDecimal(z)} ${oneDecimal(t + h * 0.05)}Q${oneDecimal(m + u * 0.3)} ${oneDecimal(t + h * 0.15)} ${oneDecimal(m + u * 0.15)} ${oneDecimal(t + h * 0.3)}H${oneDecimal(m - u * 0.15)}Q${oneDecimal(m - u * 0.22)} ${oneDecimal(t + h * 0.13)} ${oneDecimal(a)} ${oneDecimal(t + h * 0.03)}Z" ` +
+      `fill="url(#${id}b)"/>`;
     for (const [q, ww, hh] of [
       [0.46, 0.36, 0.3],
       [0.62, 0.46, 0.3],
@@ -212,7 +227,8 @@ function cloudArt(k, x, y, w, h, c, id, sn) {
       o += cloudHeap(r, id, m - (u * ww) / 2, y + h * q, u * ww, h * hh, q > 0.8 ? 7 : 5, q > 0.8 ? 'k' : '');
     return (
       o +
-      `<path class="cbt" d="M${oneDecimal(m + u * 0.05)} ${oneDecimal(b - h * 0.19)}l${oneDecimal(-h * 0.045)} ${oneDecimal(h * 0.08)}h${oneDecimal(h * 0.045)}l${oneDecimal(-h * 0.035)} ${oneDecimal(h * 0.09)}"/>`
+      (`<path class="cbt" ` +
+        `d="M${oneDecimal(m + u * 0.05)} ${oneDecimal(b - h * 0.19)}l${oneDecimal(-h * 0.045)} ${oneDecimal(h * 0.08)}h${oneDecimal(h * 0.045)}l${oneDecimal(-h * 0.035)} ${oneDecimal(h * 0.09)}"/>`)
     );
   }
   if (k == 'ac') {
@@ -290,9 +306,11 @@ function cloudArt(k, x, y, w, h, c, id, sn) {
 // the colors of one drawing. Day and night share the shapes
 const cloudInk = id => {
   const lin = (n, ...s) =>
-      `<linearGradient id="${id}${n}" x1="0" y1="0" x2="0" y2="1">${s.map(([o, c, a = 1]) => `<stop offset="${o}" class="${c}"${a < 1 ? ` stop-opacity="${a}"` : ''}/>`).join('')}</linearGradient>`,
+      `<linearGradient id="${id}${n}" x1="0" y1="0" x2="0" ` +
+      `y2="1">${s.map(([o, c, a = 1]) => `<stop offset="${o}" class="${c}"${a < 1 ? ` stop-opacity="${a}"` : ''}/>`).join('')}</linearGradient>`,
     rad = (n, x, y, ...s) =>
-      `<radialGradient id="${id}${n}" cx="${x}" cy="${y}" r=".5" fx="${x}" fy="${y}">${s.map(([o, c, a]) => `<stop offset="${o}" class="${c}" stop-opacity="${a}"/>`).join('')}</radialGradient>`;
+      `<radialGradient id="${id}${n}" cx="${x}" cy="${y}" r=".5" fx="${x}" ` +
+      `fy="${y}">${s.map(([o, c, a]) => `<stop offset="${o}" class="${c}" stop-opacity="${a}"/>`).join('')}</radialGradient>`;
   return `<defs>${lin('b', [0, 'g1'], [0.5, 'g2'], [1, 'g3'])}${lin('bd', [0, 'g3', 0], [0.22, 'g3', 0.9], [0.55, 'g3', 1], [0.8, 'g4', 0.8], [1, 'g4', 0])}${lin('bk', [0, 'g4', 0], [0.16, 'g4', 0.95], [0.6, 'g5', 1], [0.8, 'g5', 0.75], [1, 'g5', 0])}${rad('h', 0.44, 0.4, [0, 'g1', 0.95], [0.55, 'g1', 0.5], [1, 'g1', 0])}${rad('hd', 0.44, 0.38, [0, 'g1', 0.8], [0.55, 'g2', 0.45], [1, 'g2', 0])}${rad('hk', 0.44, 0.38, [0, 'g3', 0.75], [1, 'g3', 0])}${rad('u', 0.5, 0.5, [0, 'g0', 0.95], [0.35, 'g0', 0.7], [1, 'g0', 0])}${rad('s', 0.5, 0.5, [0, 'g1', 0.8], [0.6, 'g1', 0.4], [1, 'g1', 0])}${rad('v', 0.5, 0.5, [0, 'g1', 0.42], [0.6, 'g1', 0.26], [1, 'g1', 0])}${rad('g', 0.5, 0.5, [0, 'g3', 0.95], [0.6, 'g3', 0.6], [1, 'g3', 0])}${rad('d', 0.5, 0.5, [0, 'g4', 0.8], [0.6, 'g4', 0.45], [1, 'g4', 0])}${rad('k', 0.5, 0.5, [0, 'g5', 0.95], [0.6, 'g5', 0.6], [1, 'g5', 0])}</defs>`;
 };
 const cloudSet = (R, id, pic) =>
@@ -356,30 +374,33 @@ function domeClouds(R, face, id, mini) {
       .sort((a, b) => b.z - a.z);
     if (sheet) {
       const [g, h, o] = sheet;
-      return `<g opacity="${o}">${s.c >= 93 ? `<circle cx="${C}" cy="${C}" r="${Q}" class="dv${s.k}"/>` : ''}${P.map((p, i) => cloudSoft(id, p.x, p.y, (78 + 26 * r()) * p.z, (46 + 18 * r()) * p.z, g)).join('')}${P.filter(
-        (_, i) => i % 2
-      )
-        .map(p =>
-          s.k == 'cs'
-            ? `<path class="cw" style="stroke-width:1.3;opacity:.5" d="M${oneDecimal(p.x - 36 * p.z)} ${oneDecimal(p.y)}q${oneDecimal(32 * p.z)} ${oneDecimal(-13 * p.z)} ${oneDecimal(74 * p.z)} ${oneDecimal(-4 * p.z)}"/>`
-            : cloudSoft(id, p.x + (r() - 0.5) * 40, p.y, (66 + 34 * r()) * p.z, (15 + 11 * r()) * p.z, h)
+      return (
+        `<g ` +
+        `opacity="${o}">${s.c >= 93 ? `<circle cx="${C}" cy="${C}" r="${Q}" class="dv${s.k}"/>` : ''}${P.map((p, i) => cloudSoft(id, p.x, p.y, (78 + 26 * r()) * p.z, (46 + 18 * r()) * p.z, g)).join('')}${P.filter(
+          (_, i) => i % 2
         )
-        .join('')}${
-        s.k == 'cs'
-          ? ''
-          : P.filter((_, i) => i % 4 == 0)
-              .map(p =>
-                cloudSoft(
-                  id,
-                  p.x + (r() - 0.5) * 60,
-                  p.y - 16 * p.z,
-                  (58 + 30 * r()) * p.z,
-                  (9 + 7 * r()) * p.z,
-                  'v'
+          .map(p =>
+            s.k == 'cs'
+              ? `<path class="cw" style="stroke-width:1.3;opacity:.5" d="M${oneDecimal(p.x - 36 * p.z)} ${oneDecimal(p.y)}q${oneDecimal(32 * p.z)} ${oneDecimal(-13 * p.z)} ${oneDecimal(74 * p.z)} ${oneDecimal(-4 * p.z)}"/>`
+              : cloudSoft(id, p.x + (r() - 0.5) * 40, p.y, (66 + 34 * r()) * p.z, (15 + 11 * r()) * p.z, h)
+          )
+          .join('')}${
+          s.k == 'cs'
+            ? ''
+            : P.filter((_, i) => i % 4 == 0)
+                .map(p =>
+                  cloudSoft(
+                    id,
+                    p.x + (r() - 0.5) * 60,
+                    p.y - 16 * p.z,
+                    (58 + 30 * r()) * p.z,
+                    (9 + 7 * r()) * p.z,
+                    'v'
+                  )
                 )
-              )
-              .join('')
-      }</g>`;
+                .join('')
+        }</g>`
+      );
     }
     if (s.k == 'ci')
       return `<g opacity=".85">${P.map(p => cloudWisp(r, p.x - 48 * p.z, p.y - 22 * p.z, 96 * p.z, 46 * p.z)).join('')}</g>`;
@@ -437,19 +458,22 @@ const clearSky = up =>
 // (o.all) there is room for all of it at once
 const skyTabRow = (k, t, o) => {
   const open = o.all || !FOLDS_SHUT.includes(k);
-  return `<div class="fs skr${open ? '' : ' shut'}"><h3>${
-    o.all
-      ? `<span class="skh">${t}</span>`
-      : `<button data-fold="${k}" aria-expanded="${open}">${
-          open
-            ? `<span class="skh">${t}</span>`
-            : `${o.pic || '<svg viewBox="0 0 9 9" aria-hidden="true"><circle class="sk0" cx="4.500" cy="4.500" r="4.500"/></svg>'}<span class="skt"><em>${t}</em><strong>${o.name}</strong>${o.L.filter(
-                Boolean
-              )
-                .map((x, i) => `<span${i ? '' : ' class="sk1"'}>${x}</span>`)
-                .join('')}</span>`
-        }<i></i></button>`
-  }</h3>${open ? `<div class="fb">${o.body()}</div>` : ''}</div>`;
+  return (
+    `<div class="fs skr${open ? '' : ' shut'}">` +
+    `<h3>${
+      o.all
+        ? `<span class="skh">${t}</span>`
+        : `<button data-fold="${k}" aria-expanded="${open}">${
+            open
+              ? `<span class="skh">${t}</span>`
+              : `${o.pic || '<svg viewBox="0 0 9 9" aria-hidden="true"><circle class="sk0" cx="4.500" cy="4.500" r="4.500"/></svg>'}<span class="skt"><em>${t}</em><strong>${o.name}</strong>${o.L.filter(
+                  Boolean
+                )
+                  .map((x, i) => `<span${i ? '' : ' class="sk1"'}>${x}</span>`)
+                  .join('')}</span>`
+          }<i></i></button>`
+    }</h3>${open ? `<div class="fb">${o.body()}</div>` : ''}</div>`
+  );
 };
 function cloudCard(M, ahead, all) {
   // ahead: the cloud cover later on, in words
@@ -469,7 +493,10 @@ function cloudCard(M, ahead, all) {
     NM = { low: 'Low', mid: 'Middle', high: 'High', all: 'All heights' };
   const lab = (n, b, y) => {
     const x = R.S.find(q => q.b == b || q.b == 'all') || (b == 'mid' && R.S.find(q => q.k == 'ns'));
-    return `<text class="cn1" x="8" y="${y}">${n}: ${x ? `${CLOUD_KINDS[x.k][0]}${x.alt ? ' or ' + CLOUD_KINDS[x.alt][0] : ''}${x.b == 'all' ? '' : `, ${Math.round(x.c)}%`}` : 'clear'}</text>`;
+    return (
+      `<text class="cn1" x="8" ` +
+      `y="${y}">${n}: ${x ? `${CLOUD_KINDS[x.k][0]}${x.alt ? ' or ' + CLOUD_KINDS[x.alt][0] : ''}${x.b == 'all' ? '' : `, ${Math.round(x.c)}%`}` : 'clear'}</text>`
+    );
   };
   const cov = R.cov;
   return skyTabRow('kc', 'Clouds', {
@@ -484,15 +511,30 @@ function cloudCard(M, ahead, all) {
       !R.m || R.m.k == 'cb' || R.m.k == 'fg' ? '' : R.alt ? 'Can’t tell which' : CLOUD_KIND_WORDS[R.m.k],
       ahead
     ],
-    pic: `<svg class="csc${M.up ? '' : ' nt'}" viewBox="0 0 100 100" aria-hidden="true">${cloudInk('cq')}<rect class="csk" width="100" height="100"/>${R.S.length ? (M.up && R.m.k == 'cs' ? '<circle class="csu" cx="50" cy="44" r="9"/>' : '') + cloudSet(R, 'cq', 1) + (!M.up ? '' : R.m.k == 'cs' ? '<circle class="cha" cx="50" cy="44" r="27"/>' : R.m.k == 'as' && !R.S.some(s => s.b == 'low') ? cloudSoft('cq', 62, 34, 15, 15, 'u') : '') : clearSky(M.up)}<path class="cgr" d="M0 89q50 -5 100 0V100H0Z"/></svg>`,
-    body: () => `<div class="chd"><b>${R.name}</b>${R.m ? `<span class="lk${R.alt ? ' q' : ''}">${R.alt ? 'Can’t tell which' : 'Likely'}</span>` : ''}</div><p class="bsay">${!R.m ? 'Little or no cloud over you.' : R.alt == 'st' ? 'Either low, lumpy rolls or one flat gray sheet. Look up: lumps mean the first, plain gray the second.' : R.alt ? 'Either separate puffs or low, lumpy rolls. Look up: blue gaps all around each one mean the first.' : capitalize(CLOUD_KINDS[R.m.k][1]) + '.'}</p>
-  <svg class="csc${M.up ? '' : ' nt'}" viewBox="0 0 350 290" role="img" aria-label="A side view of the sky, with cloud at three heights">${cloudInk('cw')}<rect class="csk" width="350" height="290"/>${[86, 170].map(y => `<path class="cdv" d="M0 ${y}H350"/>`).join('')}${cloudSet(R, 'cw')}<text class="cft" x="344" y="82">20,000 ft</text><text class="cft" x="344" y="166">6,500 ft</text><path class="cgr" d="M0 270q90 -9 175 -2t175 -3V290H0Z"/><path class="chm" d="M168 270v-10l8 -7 8 7v10Z"/>${lab('High', 'high', 18)}${lab('Middle', 'mid', 103)}${lab('Low', 'low', 188)}</svg>
-  <ul class="why0">${R.S.slice()
-    .reverse()
-    .map(
-      x =>
-        `<li><b>${NM[x.b]}: ${CLOUD_KINDS[x.k][0]}${x.alt ? ` or ${CLOUD_KINDS[x.alt][0]}` : ''}</b>${x.w}</li>`
-    )
-    .join('')}</ul>`
+    pic:
+      `<svg class="csc${M.up ? '' : ' nt'}" viewBox="0 0 100 100" ` +
+      `aria-hidden="true">${cloudInk('cq')}<rect class="csk" width="100" ` +
+      `height="100"/>${R.S.length ? (M.up && R.m.k == 'cs' ? '<circle class="csu" cx="50" cy="44" r="9"/>' : '') + cloudSet(R, 'cq', 1) + (!M.up ? '' : R.m.k == 'cs' ? '<circle class="cha" cx="50" cy="44" r="27"/>' : R.m.k == 'as' && !R.S.some(s => s.b == 'low') ? cloudSoft('cq', 62, 34, 15, 15, 'u') : '') : clearSky(M.up)}<path ` +
+      `class="cgr" d="M0 89q50 -5 100 0V100H0Z"/></svg>`,
+    body: () =>
+      `<div class="chd">` +
+      `<b>${R.name}</b>${R.m ? `<span class="lk${R.alt ? ' q' : ''}">${R.alt ? 'Can’t tell which' : 'Likely'}</span>` : ''}</div>` +
+      `<p ` +
+      `class="bsay">${!R.m ? 'Little or no cloud over you.' : R.alt == 'st' ? 'Either low, lumpy rolls or one flat gray sheet. Look up: lumps mean the first, plain gray the second.' : R.alt ? 'Either separate puffs or low, lumpy rolls. Look up: blue gaps all around each one mean the first.' : capitalize(CLOUD_KINDS[R.m.k][1]) + '.'}</p>
+ ` +
+      ` <svg class="csc${M.up ? '' : ' nt'}" viewBox="0 0 350 290" role="img" aria-label="A side view of ` +
+      `the sky, with cloud at three heights">${cloudInk('cw')}<rect class="csk" width="350" ` +
+      `height="290"/>${[86, 170].map(y => `<path class="cdv" d="M0 ${y}H350"/>`).join('')}${cloudSet(R, 'cw')}<text ` +
+      `class="cft" x="344" y="82">20,000 ft</text><text class="cft" x="344" y="166">6,500 ft</text><path ` +
+      `class="cgr" d="M0 270q90 -9 175 -2t175 -3V290H0Z"/><path class="chm" d="M168 270v-10l8 -7 8 ` +
+      `7v10Z"/>${lab('High', 'high', 18)}${lab('Middle', 'mid', 103)}${lab('Low', 'low', 188)}</svg>
+  <ul ` +
+      `class="why0">${R.S.slice()
+        .reverse()
+        .map(
+          x =>
+            `<li><b>${NM[x.b]}: ${CLOUD_KINDS[x.k][0]}${x.alt ? ` or ${CLOUD_KINDS[x.alt][0]}` : ''}</b>${x.w}</li>`
+        )
+        .join('')}</ul>`
   });
 }

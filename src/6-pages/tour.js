@@ -80,13 +80,21 @@ function drawTour() {
     const w = sampleWeek(),
       h = TOUR_SLIDES.map(
         ([t, s, W, f]) =>
-          `<figure class="ts"><div class="shot" aria-hidden="true" inert><div class="si" style="width:${W}px">${(drawSafely(f, w) || '').replace(/<section id="\w+"/g, '<section')}</div></div><i>Sample</i><figcaption><h2>${t}</h2><p>${s}</p></figcaption></figure>`
+          `<figure class="ts"><div class="shot" aria-hidden="true" inert><div class="si" ` +
+          `style="width:${W}px">${(drawSafely(f, w) || '').replace(/<section id="\w+"/g, '<section')}</div>` +
+          `</div><i>Sample</i><figcaption><h2>${t}</h2><p>${s}</p></figcaption></figure>`
       ).join('');
     tourHtml = { c: SHOW_CELSIUS, h };
   }
   const A = (by, l, d) =>
     `<button data-tour="${by}" aria-label="${l}"${by < 0 ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`;
-  return `<div class="tour"><div class="tr" tabindex="0" role="group" aria-label="A look at each screen, ${TOUR_SLIDES.length} in all">${tourHtml.h}</div><div class="tn">${A(-1, 'Screen before', 'M15 5l-7 7 7 7')}<span role="status" aria-label="1 of ${TOUR_SLIDES.length}">${TOUR_SLIDES.map((x, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</span>${A(1, 'Next screen', 'M9 5l7 7-7 7')}</div></div>`;
+  return (
+    `<div class="tour"><div class="tr" tabindex="0" role="group" aria-label="A look at each ` +
+    `screen, ${TOUR_SLIDES.length} in all">${tourHtml.h}</div><div ` +
+    `class="tn">${A(-1, 'Screen before', 'M15 5l-7 7 7 7')}<span role="status" aria-label="1 ` +
+    `of ${TOUR_SLIDES.length}">${TOUR_SLIDES.map((x, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</span>${A(1, 'Next screen', 'M9 5l7 7-7 7')}</div>` +
+    `</div>`
+  );
 }
 function tourAt(q, i) {
   // marks which slide shows
@@ -150,8 +158,14 @@ function tourFit() {
   });
 }
 const welcome = () =>
-  `<main class="wel"><p class="who"><b>Weather</b> from weather.gov. No ads, no account.</p>${drawTour()}<div class="wf"><h3>Start with your place</h3>${ADD_PLACE_FORM}${USE_LOCATION_BUTTON}<div class="msg" role="status"></div>${installed() ? '' : '<button class="lnk" data-do="install">Install as an app</button>'}</div></main>`;
+  `<main class="wel"><p class="who"><b>Weather</b> from weather.gov. No ads, no ` +
+  `account.</p>${drawTour()}<div class="wf"><h3>Start with your ` +
+  `place</h3>${ADD_PLACE_FORM}${USE_LOCATION_BUTTON}<div class="msg" role="status">` +
+  `</div>${installed() ? '' : '<button class="lnk" data-do="install">Install as an app</button>'}</div>` +
+  `</main>`;
 const aboutRow = () =>
   PREVIEW_SNAPSHOT
     ? ''
-    : `<div class="fold"><h3>About this app</h3><button class="wide" data-do="tour">Take the tour</button>${installed() ? '' : '<button class="wide" data-do="install">Install as an app</button>'}<div class="msg" role="status"></div></div>`;
+    : `<div class="fold"><h3>About this app</h3><button class="wide" data-do="tour">Take the ` +
+      `tour</button>${installed() ? '' : '<button class="wide" data-do="install">Install as an app</button>'}<div ` +
+      `class="msg" role="status"></div></div>`;

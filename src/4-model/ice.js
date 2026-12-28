@@ -68,8 +68,13 @@ function iceAlert(M) {
     e.k == 'zr'
       ? 'Freezing rain is in the forecast. It turns to ice as it lands.'
       : e.k == 'rain'
-        ? `About ${rainAmountText(e.v) == '0' ? 'a trace' : rainAmountText(e.v) + ' inches'} of rain ${last.ms < M.now.ms ? 'has fallen' : `falls by ${at(last)}`}, and then it ${e.now ? 'has dropped' : 'drops'} to freezing${e.now ? '' : ` around ${at(a)}`}, on the way to ${degreesText(e.lo)}. Water that hasn’t dried can freeze.`
-        : `Snow ${last.ms < M.now.ms ? 'has been melting' : 'melts'} above freezing, and then it ${e.now ? 'has dropped' : 'drops'} below ${F}${e.now ? '' : ` around ${at(a)}`}, on the way to ${degreesText(e.lo)}. Meltwater can freeze again.`;
+        ? `About ${rainAmountText(e.v) == '0' ? 'a trace' : rainAmountText(e.v) + ' inches'} of ` +
+          `rain ${last.ms < M.now.ms ? 'has fallen' : `falls by ${at(last)}`}, and then ` +
+          `it ${e.now ? 'has dropped' : 'drops'} to freezing${e.now ? '' : ` around ${at(a)}`}, on the way ` +
+          `to ${degreesText(e.lo)}. Water that hasn’t dried can freeze.`
+        : `Snow ${last.ms < M.now.ms ? 'has been melting' : 'melts'} above freezing, and then ` +
+          `it ${e.now ? 'has dropped' : 'drops'} below ${F}${e.now ? '' : ` around ${at(a)}`}, on the way ` +
+          `to ${degreesText(e.lo)}. Meltwater can freeze again.`;
   return {
     event: 'Possible ice',
     ends: 0,

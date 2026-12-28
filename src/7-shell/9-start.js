@@ -321,7 +321,10 @@ function startApp() {
       const q = settingsDialog();
       SHEET_NOW = 'tour';
       q.setAttribute('aria-label', 'A look at each screen');
-      q.innerHTML = `<div class="sheet"><h2>A look at each screen<button class="ib" data-do="close" aria-label="Close">${UI_ICONS.x}</button></h2>${drawTour()}<button class="wide dn" data-do="close">Done</button></div>`;
+      q.innerHTML =
+        `<div class="sheet"><h2>A look at each screen<button class="ib" data-do="close" ` +
+        `aria-label="Close">${UI_ICONS.x}</button></h2>${drawTour()}<button class="wide dn" ` +
+        `data-do="close">Done</button></div>`;
       tourFit();
     } else if (d.do == 'install') install(b.parentElement.querySelector('.msg'));
     else if (d.do == 'locate') useMyLocation(b.parentElement.querySelector('.msg'));

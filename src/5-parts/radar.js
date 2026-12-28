@@ -37,7 +37,9 @@ const mapTiles = (W, H, cx, cy, z, s, u, cls, q = '') => {
   let o = '';
   for (let x = Math.floor(ox / T); x * T < ox + W; x++)
     for (let y = Math.floor(oy / T); y * T < oy + H; y++) {
-      const at = `data-u="${u}/${z}/${x}/${y}.png${q}" style="left:${(x * T - ox).toFixed(1)}px;top:${(y * T - oy).toFixed(1)}px;width:${T + 0.3}px;height:${T + 0.3}px"`;
+      const at =
+        `data-u="${u}/${z}/${x}/${y}.png${q}" ` +
+        `style="left:${(x * T - ox).toFixed(1)}px;top:${(y * T - oy).toFixed(1)}px;width:${T + 0.3}px;height:${T + 0.3}px"`;
       o +=
         cls == 'now'
           ? `<canvas class="rad" width="256" height="256" ${at}></canvas>`
@@ -104,18 +106,39 @@ function radarView(M, at, F, i, W = 366, H = 366, tz, o = {}) {
             ? `<svg viewBox="0 0 ${W} ${H}">${o.A.F.map(f => frontLine(f, V)).join('')}${C.s}</svg>`
             : '')
         : mapTiles(W, H, ...z6, 6, 1, ...src(g));
-  return `<section id="radar"><h2>Radar, next 6 hours</h2>${o.top || ''}<p class="cap up">${say}</p><div class="map" style="width:${W}px;height:${H}px">${V ? wmTiles(V) : ['uscounties', 'usstates'].map(b => mapTiles(W, H, ...(W > 500 ? [...z6, 6, 1] : [...z7, 7, 0.5]), 'c/tile.py/1.0.0/' + b, b == 'usstates' ? 'sta' : 'cty')).join('')}${F.map((g, k) => `<div class="fr${k == i ? ' on' : ''}${g.now ? ' real' : ''}">${pic(g)}<span class="miss"></span></div>`).join('')}
-  <svg viewBox="0 0 ${W} ${H}">${c}${V ? youDot(V, at) : `<circle class="you" cx="${W / 2}" cy="${H / 2}" r="6"/>`}</svg><b class="tag">${radarTag(f, tz)}</b></div>${o.low || ''}
-  <div class="tms" role="group" aria-label="Time">${F.map((g, k) => `<button data-frame="${k}" class="${k == i ? 'on' : ''}">${g.now ? 'Now' : ck(g.ms).replace(' ', '<small>') + '</small>'}</button>`).join('')}<button data-play="1" class="ply" aria-label="Play the six hours"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7Z"/></svg></button></div>
-  ${radarLegend(f)}${!o.wide ? '' : o.A ? frontKey(new Set(o.A.F.map(f => f.k))) + `<p class="cap">Fronts, highs and lows are on the picture of now, as they stood at ${ck(o.A.ms)}.</p>` : `<p class="cap">${o.late || ''}</p>`}</section>`;
+  return (
+    `<section id="radar"><h2>Radar, next 6 hours</h2>${o.top || ''}<p class="cap up">${say}</p><div ` +
+    `class="map" ` +
+    `style="width:${W}px;height:${H}px">${V ? wmTiles(V) : ['uscounties', 'usstates'].map(b => mapTiles(W, H, ...(W > 500 ? [...z6, 6, 1] : [...z7, 7, 0.5]), 'c/tile.py/1.0.0/' + b, b == 'usstates' ? 'sta' : 'cty')).join('')}${F.map((g, k) => `<div class="fr${k == i ? ' on' : ''}${g.now ? ' real' : ''}">${pic(g)}<span class="miss"></span></div>`).join('')}
+ ` +
+    ` <svg viewBox="0 ` +
+    `0 ${W} ${H}">${c}${V ? youDot(V, at) : `<circle class="you" cx="${W / 2}" cy="${H / 2}" r="6"/>`}</svg>` +
+    `<b class="tag">${radarTag(f, tz)}</b></div>${o.low || ''}
+  <div class="tms" role="group" ` +
+    `aria-label="Time">${F.map((g, k) => `<button data-frame="${k}" class="${k == i ? 'on' : ''}">${g.now ? 'Now' : ck(g.ms).replace(' ', '<small>') + '</small>'}</button>`).join('')}<button ` +
+    `data-play="1" class="ply" aria-label="Play the six hours"><svg viewBox="0 0 24 24"><path d="M8 5l11 ` +
+    `7-11 7Z"/></svg></button></div>
+ ` +
+    ` ${radarLegend(f)}${!o.wide ? '' : o.A ? frontKey(new Set(o.A.F.map(f => f.k))) + `<p class="cap">Fronts, highs and lows are on the picture of now, as they stood at ${ck(o.A.ms)}.</p>` : `<p class="cap">${o.late || ''}</p>`}</section>`
+  );
 }
 const radarAbout = tz => {
   const f = RADAR.F[1],
     q = f && inTimeZone(tz)(f.run);
-  return `<b>Radar:</b> the first picture is real radar, without the faintest flurries. The rest are a computer forecast${q ? ` made at ${q.m ? clockText(q.h + q.m / 60) : hourLabel(q.h)}` : ''} of what radar will show, so treat the edges as a guess.</p><p><b>Weather map:</b> H is high pressure, which usually brings settled weather. L is low pressure, which brings cloud, wind and rain or snow. Fronts are where two kinds of air meet, and the weather often changes as one passes. Forecasters at the Weather Prediction Center redraw the map every three hours, and it arrives about an hour and a half after the time on it. The thin lines and the wind come from airport readings across the country.`;
+  return (
+    `<b>Radar:</b> the first picture is real radar, without the faintest flurries. The rest are a ` +
+    `computer forecast${q ? ` made at ${q.m ? clockText(q.h + q.m / 60) : hourLabel(q.h)}` : ''} of what ` +
+    `radar will show, so treat the edges as a guess.</p><p><b>Weather map:</b> H is high pressure, which ` +
+    `usually brings settled weather. L is low pressure, which brings cloud, wind and rain or snow. ` +
+    `Fronts are where two kinds of air meet, and the weather often changes as one passes. Forecasters at ` +
+    `the Weather Prediction Center redraw the map every three hours, and it arrives about an hour and a ` +
+    `half after the time on it. The thin lines and the wind come from airport readings across the ` +
+    `country.`
+  );
 };
 const segmentButtons = (k, v, L, n) =>
-  `<div class="sg" role="group" aria-label="${n}">${L.map(([a, t]) => `<button data-${k}="${a}" class="${v == a ? 'on' : ''}" aria-pressed="${v == a}">${t}</button>`).join('')}</div>`;
+  `<div class="sg" role="group" ` +
+  `aria-label="${n}">${L.map(([a, t]) => `<button data-${k}="${a}" class="${v == a ? 'on' : ''}" aria-pressed="${v == a}">${t}</button>`).join('')}</div>`;
 function drawRadar(L, cw) {
   const p = placeNow(),
     map = state.rv == 'map',
@@ -155,7 +178,9 @@ function drawRadar(L, cw) {
   // waiting, or no answer: the same frame, so nothing jumps when the picture comes
   const A = frontsOk(),
     frame = (t, b) =>
-      `<section id="radar"><h2>${map ? 'Weather map' : 'Radar, next 6 hours'}</h2>${top}<p class="cap up"></p><div class="map mt0" style="width:${w[0]}px;height:${w[1]}px"><p>${t}</p>${b ? '<button class="wide" data-do="radar">Try again</button>' : ''}</div>${low}</section>`;
+      `<section id="radar"><h2>${map ? 'Weather map' : 'Radar, next 6 hours'}</h2>${top}<p class="cap up">` +
+      `</p><div class="map mt0" style="width:${w[0]}px;height:${w[1]}px">` +
+      `<p>${t}</p>${b ? '<button class="wide" data-do="radar">Try again</button>' : ''}</div>${low}</section>`;
   if (map) {
     const D = [
         { n: 'Now', A },

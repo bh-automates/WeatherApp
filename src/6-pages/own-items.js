@@ -1,6 +1,8 @@
 // ---- the pop-up for adding your own: the ready-made list, one form for making, copying and changing, the
 // icons, and sharing ----
-const BACK_ICON = `<svg ${'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'}><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>`;
+const BACK_ICON =
+  `<svg ${'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'}>` +
+  `<path d="M14.500 5.500 8 12l6.500 6.500"/></svg>`;
 let SHEET_STACK = [],
   AD = 1,
   FORM_STATE = null,
@@ -12,7 +14,9 @@ const iconSvg = (k, z = 26) =>
   sideName = j => (j ? 'job' : 'act'),
   ownItemsOf = j => state.own[sideName(j)];
 const sheetTopBar = (t, back = 1) =>
-  `<h2 class="bt">${back ? `<button class="ib bk" data-own="back" aria-label="Back">${BACK_ICON}</button>` : ''}<span>${t}</span><button class="ib" data-do="close" aria-label="Close">${UI_ICONS.x}</button></h2>`;
+  `<h2 ` +
+  `class="bt">${back ? `<button class="ib bk" data-own="back" aria-label="Back">${BACK_ICON}</button>` : ''}<span>${t}</span>` +
+  `<button class="ib" data-do="close" aria-label="Close">${UI_ICONS.x}</button></h2>`;
 const itemRow = (ic, n, say, main, end) =>
   `<div class="rw"><button class="rb" data-own="${main}">${iconSvg(ic)}<span><b>${n}</b><small>${say}</small></span></button>${end}</div>`;
 // the buttons under the switch in Settings: copy one you have, or add more
@@ -36,49 +40,54 @@ const OWN_PAGES = {
     const mine = new Set(ownItemsOf(AD).map(x => x.l));
     return (
       sheetTopBar('Add more') +
-      `<div class="sg" role="group" aria-label="Jobs or activities">${[
-        [1, 'House and yard jobs'],
-        [0, 'Activities']
-      ]
-        .map(
-          ([j, t]) =>
-            `<button data-own="side:${j}" class="${j == AD ? 'on' : ''}" aria-pressed="${j == AD}">${t}</button>`
-        )
-        .join('')}</div>
-  <button class="mk1" data-own="new"><i>+</i><span><b>Make your own</b><small>Name it, pick an icon, set its weather</small></span></button>
-  <p class="cap up">Or start from one of these. Tap + to add it as it is, or tap its name to change it first.</p>
-  ${(AD ? JOB_LIBRARY : ACTIVITY_LIBRARY)
-    .map(
-      ([g, L]) =>
-        `<h4>${g}</h4>${L.map(([k]) => {
-          const x = libItem(AD, k),
-            on = mine.has(k);
-          return itemRow(
-            x.ic,
-            x.n,
-            ruleSay(x, AD),
-            `lib:${k}`,
-            `<button class="plus${on ? ' on' : ''}" data-own="${on ? 'has' : 'add'}:${k}" aria-label="${on ? x.n + ' is on your list. Change it' : 'Add ' + x.n}">${on ? '✓' : '+'}</button>`
-          );
-        }).join('')}`
-    )
-    .join('')}
-  <button class="wide" data-own="code">Add from a code someone sent</button>`
+      (`<div class="sg" role="group" aria-label="Jobs or ` +
+        `activities">${[
+          [1, 'House and yard jobs'],
+          [0, 'Activities']
+        ]
+          .map(
+            ([j, t]) =>
+              `<button data-own="side:${j}" class="${j == AD ? 'on' : ''}" aria-pressed="${j == AD}">${t}</button>`
+          )
+          .join('')}</div>
+ ` +
+        ` <button class="mk1" data-own="new"><i>+</i><span><b>Make your own</b><small>Name it, pick an icon, ` +
+        `set its weather</small></span></button>
+  <p class="cap up">Or start from one of these. Tap + to ` +
+        `add it as it is, or tap its name to change it first.</p>
+ ` +
+        ` ${(AD ? JOB_LIBRARY : ACTIVITY_LIBRARY)
+          .map(
+            ([g, L]) =>
+              `<h4>${g}</h4>${L.map(([k]) => {
+                const x = libItem(AD, k),
+                  on = mine.has(k);
+                return itemRow(
+                  x.ic,
+                  x.n,
+                  ruleSay(x, AD),
+                  `lib:${k}`,
+                  `<button class="plus${on ? ' on' : ''}" data-own="${on ? 'has' : 'add'}:${k}" aria-label="${on ? x.n + ' is on your list. Change it' : 'Add ' + x.n}">${on ? '✓' : '+'}</button>`
+                );
+              }).join('')}`
+          )
+          .join('')}
+ ` +
+        ` <button class="wide" data-own="code">Add from a code someone sent</button>`)
     );
   },
   dup() {
     const L = AD ? HOUSE_JOBS : ACTIVITIES;
     return (
       sheetTopBar('Duplicate one') +
-      `<p class="cap up">Your copy starts with the same rule. The one you copy stays as it is.</p>${L.filter(
-        x => x.own
-      )
-        .concat(L.filter(x => !x.own))
-        .map(
-          x =>
-            `<div class="rw"><button class="rb" data-own="copy:${x.k}">${iconSvg(x.own ? x.ic : x.k)}<span><b>${x.n}</b><small>${AD && !x.own ? jobText(x.k, state.job) : ruleSay(AD || x.own ? x : activityRules(state.act, x.k), AD)}</small></span><em>${BACK_ICON}</em></button></div>`
-        )
-        .join('')}`
+      (`<p class="cap up">Your copy starts with the same rule. The one you copy stays as it ` +
+        `is.</p>${L.filter(x => x.own)
+          .concat(L.filter(x => !x.own))
+          .map(
+            x =>
+              `<div class="rw"><button class="rb" data-own="copy:${x.k}">${iconSvg(x.own ? x.ic : x.k)}<span><b>${x.n}</b><small>${AD && !x.own ? jobText(x.k, state.job) : ruleSay(AD || x.own ? x : activityRules(state.act, x.k), AD)}</small></span><em>${BACK_ICON}</em></button></div>`
+          )
+          .join('')}`)
     );
   },
   form() {
@@ -89,7 +98,8 @@ const OWN_PAGES = {
       sheetTopBar('Pick an icon') +
       ICON_GROUPS.map(
         ([t, L]) =>
-          `<h4>${t}</h4><div class="gd">${L.map(k => `<button data-own="ic:${k}" class="${k == FORM_STATE.x.ic ? 'on' : ''}" aria-label="${k}" aria-pressed="${k == FORM_STATE.x.ic}">${iconSvg(k, 27)}</button>`).join('')}</div>`
+          `<h4>${t}</h4><div ` +
+          `class="gd">${L.map(k => `<button data-own="ic:${k}" class="${k == FORM_STATE.x.ic ? 'on' : ''}" aria-label="${k}" aria-pressed="${k == FORM_STATE.x.ic}">${iconSvg(k, 27)}</button>`).join('')}</div>`
       ).join('')
     );
   },
@@ -99,27 +109,43 @@ const OWN_PAGES = {
       n = L.length;
     return (
       sheetTopBar('Share yours') +
-      `<p class="cap up">Send these to someone, or to your other phone or computer.</p>${A.map(([t, x]) => pickRow(`pick:${x.k}`, SR.has(x.k), x, t == 'job')).join('')}
-  ${n ? `<button class="wide dn" data-own="send">Send the link</button><button class="wide" data-own="copycode">Copy it as a code</button>` : '<p class="cap">Turn on at least one to share it.</p>'}<p class="cap">The link holds only ${n == 1 ? 'this item' : 'these items'}. Your places and other settings aren’t in it. Someone without the app gets the app along with ${n == 1 ? 'it' : 'them'}. On an iPhone with the app on its home screen, send the code instead, because links open in Safari there.</p>`
+      (`<p class="cap up">Send these to someone, or to your other phone or ` +
+        `computer.</p>${A.map(([t, x]) => pickRow(`pick:${x.k}`, SR.has(x.k), x, t == 'job')).join('')}
+ ` +
+        ` ${n ? `<button class="wide dn" data-own="send">Send the link</button><button class="wide" data-own="copycode">Copy it as a code</button>` : '<p class="cap">Turn on at least one to share it.</p>'}<p ` +
+        `class="cap">The link holds only ${n == 1 ? 'this item' : 'these items'}. Your places and other ` +
+        `settings aren’t in it. Someone without the app gets the app along with ${n == 1 ? 'it' : 'them'}. ` +
+        `On an iPhone with the app on its home screen, send the code instead, because links open in Safari ` +
+        `there.</p>`)
     );
   },
   got() {
     const n = GT.on.filter(Boolean).length;
     return (
       sheetTopBar(`Add ${GT.L.length == 1 ? 'this' : 'these ' + GT.L.length}?`, SHEET_STACK.length) +
-      `<p class="cap up">Someone shared ${GT.L.length == 1 ? 'this' : 'these'} with you. Nothing is added until you say so.</p>${GT.L.map(([t, x], i) => pickRow(`want:${i}`, GT.on[i], x, t == 'job', GT.had[i] ? 'Already on your list' : t == 'job' ? 'House and yard job' : 'Activity')).join('')}
-  <button class="wide dn" data-own="take"${n ? '' : ' disabled'}>${n == GT.L.length && n > 1 ? (n == 2 ? 'Add both' : `Add all ${n}`) : n == 1 ? 'Add it' : `Add ${n}`}</button><button class="wide" data-do="close">Not now</button>`
+      (`<p class="cap up">Someone shared ${GT.L.length == 1 ? 'this' : 'these'} with you. Nothing is added ` +
+        `until you say ` +
+        `so.</p>${GT.L.map(([t, x], i) => pickRow(`want:${i}`, GT.on[i], x, t == 'job', GT.had[i] ? 'Already on your list' : t == 'job' ? 'House and yard job' : 'Activity')).join('')}
+ ` +
+        ` <button class="wide dn" ` +
+        `data-own="take"${n ? '' : ' disabled'}>${n == GT.L.length && n > 1 ? (n == 2 ? 'Add both' : `Add all ${n}`) : n == 1 ? 'Add it' : `Add ${n}`}</button>` +
+        `<button class="wide" data-do="close">Not now</button>`)
     );
   },
   code() {
     return (
       sheetTopBar('Add from a code') +
-      '<p class="cap up">Paste the code or the whole link that someone sent you.</p><textarea id="cd" rows="5" aria-label="Code or link" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><p class="msg" role="status"></p><button class="wide dn" data-own="check">See what’s in it</button>'
+      ('<p class="cap up">Paste the code or the whole link that someone sent you.</p><textarea id="cd" ' +
+        'rows="5" aria-label="Code or link" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+        '</textarea><p class="msg" role="status"></p><button class="wide dn" data-own="check">See what’s in ' +
+        'it</button>')
     );
   }
 };
 const pickRow = (d, on, x, job, tag) =>
-  `<button class="tg pk1" role="switch" aria-checked="${!!on}" data-own="${d}">${iconSvg(x.ic)}<span><b>${x.n}</b>${tag ? `<small>${tag}</small>` : ''}<small>${ruleSay(x, job)}</small></span><i></i></button>`;
+  `<button class="tg pk1" role="switch" aria-checked="${!!on}" data-own="${d}">${iconSvg(x.ic)}<span>` +
+  `<b>${x.n}</b>${tag ? `<small>${tag}</small>` : ''}<small>${ruleSay(x, job)}</small></span><i></i>` +
+  `</button>`;
 const shareable = () => [...state.own.job.map(x => ['job', x]), ...state.own.act.map(x => ['act', x])];
 // ---- moving between the pages of the pop-up. Settings comes back with the same parts open and at the same
 // place ----
@@ -222,13 +248,17 @@ const formValue = (f, i) => {
   return isDeg(f, x) ? shownDegrees(v) : v;
 };
 const numberInput = (f, i, t, ph = 'any', dec) =>
-  `<input type="number" inputmode="${dec ? 'decimal' : 'numeric'}" step="any" value="${formValue(f, i)}" placeholder="${ph}" data-of="${f}${i == null ? '' : '.' + i}" aria-label="${t}${i == null ? '' : i ? ', most' : ', least'}">`;
+  `<input type="number" inputmode="${dec ? 'decimal' : 'numeric'}" step="any" ` +
+  `value="${formValue(f, i)}" placeholder="${ph}" data-of="${f}${i == null ? '' : '.' + i}" ` +
+  `aria-label="${t}${i == null ? '' : i ? ', most' : ', least'}">`;
 const oneNumberRow = (f, t, u, ph, dec) =>
     `<div class="lmr"><span>${t}</span>${numberInput(f, null, t, ph, dec)}<u>${u}</u></div>`,
   twoNumberRow = (f, t, u) =>
     `<div class="lmr"><span>${t}</span>${numberInput(f, 0, t)}<em>to</em>${numberInput(f, 1, t)}<u>${u}</u></div>`;
 const selectRow = (f, t, v, L) =>
-  `<div class="lmr"><span>${t}</span><select data-of="${f}" aria-label="${t}">${L.map(([k, n]) => `<option value="${k}"${k == v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`;
+  `<div class="lmr"><span>${t}</span><select data-of="${f}" ` +
+  `aria-label="${t}">${L.map(([k, n]) => `<option value="${k}"${k == v ? ' selected' : ''}>${n}</option>`).join('')}</select>` +
+  `</div>`;
 function seasonRows(x) {
   const m = x.mo,
     k = m == 'grow' ? 'grow' : m ? 'mon' : '';
@@ -272,7 +302,10 @@ function formBody() {
       (j ? oneNumberRow('soon', 'Only if rain follows within', 'days', '–') : '') +
       selectRow('lit', 'Time of day', x.lit || 'day', Object.entries(LIGHT_CHOICES)) +
       (j ? seasonRows(x) : '') +
-      `<details class="fold" data-k="xtra"><summary><h3>More limits<span>${['g', 'dew', 'sky', 'air', 'snow', 'moon'].filter(f => x[f] != null).length + (x.sea ? 1 : 0) || 'None'} set</span></h3></summary>${oneNumberRow('g', 'Gusts up to', 'mph')}${oneNumberRow('dew', 'Dew point up to', deg)}${twoNumberRow('sky', 'Cloud', '%')}${oneNumberRow('air', 'Air quality up to', '')}${x.lit == 'night' ? oneNumberRow('moon', 'Moon lit up to', '%') : ''}${j ? '' : oneNumberRow('snow', 'Snow on the ground, at least', 'in') + (x.snow ? oneNumberRow('melt', 'Snow lost to melting, up to', '%') + oneNumberRow('back', 'Look back over', 'days', '5') : '') + `<button class="tg" role="switch" aria-checked="${!!x.sea}" data-own="sea"><span>It’s on the water</span><i></i></button>`}</details>`
+      (`<details class="fold" data-k="xtra"><summary><h3>More ` +
+        `limits<span>${['g', 'dew', 'sky', 'air', 'snow', 'moon'].filter(f => x[f] != null).length + (x.sea ? 1 : 0) || 'None'} ` +
+        `set</span></h3>` +
+        `</summary>${oneNumberRow('g', 'Gusts up to', 'mph')}${oneNumberRow('dew', 'Dew point up to', deg)}${twoNumberRow('sky', 'Cloud', '%')}${oneNumberRow('air', 'Air quality up to', '')}${x.lit == 'night' ? oneNumberRow('moon', 'Moon lit up to', '%') : ''}${j ? '' : oneNumberRow('snow', 'Snow on the ground, at least', 'in') + (x.snow ? oneNumberRow('melt', 'Snow lost to melting, up to', '%') + oneNumberRow('back', 'Look back over', 'days', '5') : '') + `<button class="tg" role="switch" aria-checked="${!!x.sea}" data-own="sea"><span>It’s on the water</span><i></i></button>`}</details>`)
     : x.ty == 'ev'
       ? selectRow(
           'e',
@@ -303,38 +336,51 @@ function formBody() {
         oneNumberRow('days', 'Over the next', 'days', '3') +
         oneNumberRow('hi', 'Highs of at least', deg) +
         seasonRows(x);
-  return `${
-    FORM_STATE.pick
-      ? `<div class="sg" role="group" aria-label="What is it">${[
-          [1, 'Job to do'],
-          [0, 'Activity']
-        ]
-          .map(
-            ([k, t]) =>
-              `<button data-own="kind:${k}" class="${k == j ? 'on' : ''}" aria-pressed="${k == j}">${t}</button>`
-          )
-          .join('')}</div>`
-      : ''
-  }
-  <div class="two1"><label><small>Name</small><input class="nmi" value="${escapeHtml(x.n || '')}" maxlength="40" data-of="n" placeholder="${j ? 'Such as Wash the car' : 'Such as Golf'}" autocomplete="off"></label><div><small>Icon</small><button class="icb" data-own="icons" aria-label="Change the icon">${iconSvg(x.ic, 26)}${BACK_ICON}</button></div></div>
-  ${
-    j
-      ? `<h4>When should it show?</h4><div class="sg" role="group" aria-label="When should it show">${[
-          ['good', 'Good weather'],
-          ['ev', 'Bad weather'],
-          ['dry', 'Dry spell']
-        ]
-          .map(
-            ([k, t]) =>
-              `<button data-own="ty:${k}" class="${k == x.ty ? 'on' : ''}" aria-pressed="${k == x.ty}">${t}</button>`
-          )
-          .join(
-            ''
-          )}</div><p class="cap">${{ good: 'On days that suit it, like washing the car.', ev: 'Before, during or after rain, snow, wind, cold, heat or storms.', dry: 'When little rain is coming, like watering.' }[x.ty]}</p>`
-      : '<h4>What counts as good</h4>'
-  }
-  <div class="fr">${F}${j ? oneNumberRow('rest', 'Once ticked off, keep it away for', 'days', '0') : ''}</div>${good ? '<p class="cap">Leave a box empty if it doesn’t matter. Dry means no rain or snow, and a chance of 30% or less.</p>' : ''}${FORM_STATE.note ? `<p class="cap">${FORM_STATE.note}</p>` : ''}
-  <div class="ft"><p class="pv" id="wk" role="status"></p><p class="msg err" role="alert"></p><button class="wide dn" data-own="save">${FORM_STATE.k ? 'Save' : j ? 'Add to my jobs' : 'Add to my activities'}</button></div>${FORM_STATE.k ? '<button class="wide" data-own="drop">Remove it</button>' : ''}`;
+  return (
+    `${
+      FORM_STATE.pick
+        ? `<div class="sg" role="group" aria-label="What is it">${[
+            [1, 'Job to do'],
+            [0, 'Activity']
+          ]
+            .map(
+              ([k, t]) =>
+                `<button data-own="kind:${k}" class="${k == j ? 'on' : ''}" aria-pressed="${k == j}">${t}</button>`
+            )
+            .join('')}</div>`
+        : ''
+    }
+ ` +
+    ` <div class="two1"><label><small>Name</small><input class="nmi" value="${escapeHtml(x.n || '')}" ` +
+    `maxlength="40" data-of="n" placeholder="${j ? 'Such as Wash the car' : 'Such as Golf'}" ` +
+    `autocomplete="off"></label><div><small>Icon</small><button class="icb" data-own="icons" ` +
+    `aria-label="Change the icon">${iconSvg(x.ic, 26)}${BACK_ICON}</button></div></div>
+ ` +
+    ` ${
+      j
+        ? `<h4>When should it show?</h4><div class="sg" role="group" aria-label="When should it show">${[
+            ['good', 'Good weather'],
+            ['ev', 'Bad weather'],
+            ['dry', 'Dry spell']
+          ]
+            .map(
+              ([k, t]) =>
+                `<button data-own="ty:${k}" class="${k == x.ty ? 'on' : ''}" aria-pressed="${k == x.ty}">${t}</button>`
+            )
+            .join(
+              ''
+            )}</div><p class="cap">${{ good: 'On days that suit it, like washing the car.', ev: 'Before, during or after rain, snow, wind, cold, heat or storms.', dry: 'When little rain is coming, like watering.' }[x.ty]}</p>`
+        : '<h4>What counts as good</h4>'
+    }
+ ` +
+    ` <div ` +
+    `class="fr">${F}${j ? oneNumberRow('rest', 'Once ticked off, keep it away for', 'days', '0') : ''}</div>${good ? '<p class="cap">Leave a box empty if it doesn’t matter. Dry means no rain or snow, and a chance of 30% or less.</p>' : ''}${FORM_STATE.note ? `<p class="cap">${FORM_STATE.note}</p>` : ''}
+ ` +
+    ` <div class="ft"><p class="pv" id="wk" role="status"></p><p class="msg err" role="alert"></p>` +
+    `<button class="wide dn" ` +
+    `data-own="save">${FORM_STATE.k ? 'Save' : j ? 'Add to my jobs' : 'Add to my activities'}</button>` +
+    `</div>${FORM_STATE.k ? '<button class="wide" data-own="drop">Remove it</button>' : ''}`
+  );
 }
 const formItem = () => cleanItem({ ...FORM_STATE.x, n: cleanName(FORM_STATE.x.n) || 'It' }, FORM_STATE.job);
 function week() {

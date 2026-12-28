@@ -12,7 +12,10 @@ const noAmountNote = (D, ks) => {
   if (!L.length) return '';
   let n = 0;
   while (n < D.length && L.every(k => D[n][k] && !D[n][k].part)) n++;
-  return `<p class="nosnow">${AMOUNT_KINDS[L[L.length - 1]].ic(14)}0 inches of ${L.join(' or ')} expected ${n == 1 ? 'today' : 'through ' + shortDay(D[n - 1].d)}</p>`;
+  return (
+    `<p class="nosnow">${AMOUNT_KINDS[L[L.length - 1]].ic(14)}0 inches of ${L.join(' or ')} ` +
+    `expected ${n == 1 ? 'today' : 'through ' + shortDay(D[n - 1].d)}</p>`
+  );
 };
 // a day as a hill inside its bar, midnight to midnight, on the bars' own scale: its top is the bar's top (the
 // high) and its foot the day's low. up(t): how many pixels tall a temperature is
@@ -39,7 +42,11 @@ function drawHill(M, x, up, h, fill) {
     z = P[P.length - 1];
   if (P[0][0] > 0) P.unshift([0, P[0][1]]);
   if (z[0] < 100) P.push([100, z[1]]);
-  return `<svg class="hil" viewBox="0 0 100 ${h}" preserveAspectRatio="none" aria-hidden="true"><path fill="${fill}" d="M0 ${h}L${P.map(q => q.map(n => n.toFixed(1)).join(' ')).join('L')}L100 ${h}Z"/></svg>`;
+  return (
+    `<svg class="hil" viewBox="0 0 100 ${h}" preserveAspectRatio="none" aria-hidden="true"><path ` +
+    `fill="${fill}" d="M0 ${h}L${P.map(q => q.map(n => n.toFixed(1)).join(' ')).join('L')}L100 ${h}Z"/>` +
+    `</svg>`
+  );
 }
 // the sky of a day and of its night, as two icons under Day and Night: the average cloud cover of the same
 // hours as the chance of rain above them
@@ -57,12 +64,15 @@ function drawFiveDays(M, under = '') {
     lo = lowest(D.map(x => x.lo)),
     sp = Math.max(hi - lo, 1),
     sun = D.some(x => x.uv != null);
-  return `<section id="five"><h2>5 days</h2><div class="cols">${D.map((x, i) => {
-    const b = tempBandOf(x.hi),
-      up = t => 69 + ((t - lo) / sp) * 62,
-      h = Math.round(up(x.hi));
-    return `<div class="c"><b>${i ? shortDay(x.d) : 'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOnColor(b[2])}">${drawHill(M, x, up, h, deeperShade(b[2]))}<strong>${degreesText(x.hi)}</strong>${foot(x, b[2])}</div></div>${sun ? (x.uv == null ? '<span class="uvt no">–</span>' : uvTag(x.uv)) : ''}
+  return (
+    `<section id="five"><h2>5 days</h2><div ` +
+    `class="cols">${D.map((x, i) => {
+      const b = tempBandOf(x.hi),
+        up = t => 69 + ((t - lo) / sp) * 62,
+        h = Math.round(up(x.hi));
+      return `<div class="c"><b>${i ? shortDay(x.d) : 'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOnColor(b[2])}">${drawHill(M, x, up, h, deeperShade(b[2]))}<strong>${degreesText(x.hi)}</strong>${foot(x, b[2])}</div></div>${sun ? (x.uv == null ? '<span class="uvt no">–</span>' : uvTag(x.uv)) : ''}
    <div class="rn"><i class="r${rainChanceLevel(x.popD || 0)}"><em>Day</em>${x.popD == null ? '–' : x.popD + '%'}</i><i class="r${rainChanceLevel(x.popN || 0)}"><em>Night</em>${x.popN == null ? '–' : x.popN + '%'}</i></div>${K.map(k => amountRow(k, x[k])).join('')}${skyPair(x)}
    <small>${arrowIcon(x.dir, x.wind, 14)}${valueText(x.wind)}${x.gust >= x.wind + 10 && x.gust >= 20 ? `<u> to ${x.gust}</u>` : ''}</small></div>`;
-  }).join('')}</div>${under}${ns}</section>`;
+    }).join('')}</div>${under}${ns}</section>`
+  );
 }

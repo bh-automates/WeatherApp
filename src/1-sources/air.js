@@ -6,7 +6,8 @@ const roundToTenth = v => +(+v).toFixed(1);
 async function fetchAir(p) {
   const h = (
       await getJson(
-        `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${roundToTenth(p.lat)}&longitude=${roundToTenth(p.lon)}&hourly=us_aqi,uv_index&forecast_days=7&timezone=GMT`
+        `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${roundToTenth(p.lat)}&longitude=${roundToTenth(p.lon)}&hourly=us_aqi,uv_index` +
+          `&forecast_days=7&timezone=GMT`
       )
     ).hourly,
     t = Date.parse(h.time[0] + 'Z');

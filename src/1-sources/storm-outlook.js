@@ -11,7 +11,8 @@ const NOAA_OUTLOOK_URL = 'https://mapservices.weather.noaa.gov/vector/rest/servi
 async function fetchStormOutlook(p) {
   const L = (
     await getJson(
-      `${NOAA_OUTLOOK_URL}SPC_wx_outlks/MapServer/1/query?geometry=${roundToTenth(p.lon)},${roundToTenth(p.lat)}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=dn,label,expire&returnGeometry=false&f=json`
+      `${NOAA_OUTLOOK_URL}SPC_wx_outlks/MapServer/1/query?geometry=${roundToTenth(p.lon)},${roundToTenth(p.lat)}&geometryType=esriGeometryPoint` +
+        `&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=dn,label,expire&returnGeometry=false&f=json`
     )
   ).features;
   if (!L) throw new Error('no outlook');

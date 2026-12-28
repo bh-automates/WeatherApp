@@ -114,5 +114,11 @@ const satellitePictureUrl = V => {
     y1 = V.c[1] + V.H / 2 / V.s,
     b = [m(x0), -m(y1), m(x1), -m(y0)].map(v => v.toFixed(0)).join(),
     k = V.W > 500 ? 1.5 : 2;
-  return `<img class="satp" alt="" data-u="https://nowcoast.noaa.gov/geoserver/satellite/wms?service=WMS&amp;version=1.1.1&amp;request=GetMap&amp;layers=goes_longwave_imagery&amp;styles=&amp;srs=EPSG:3857&amp;bbox=${b}&amp;width=${Math.round(V.W * k)}&amp;height=${Math.round(V.H * k)}&amp;transparent=true&amp;format=image/png&amp;t=${Math.floor(nowMs() / 6e5)}" style="left:0;top:0;width:${V.W}px;height:${V.H}px">`;
+  return (
+    `<img class="satp" alt="" data-u="https://nowcoast.noaa.gov/geoserver/satellite/wms?service=WMS` +
+    `&amp;version=1.1.1&amp;request=GetMap&amp;layers=goes_longwave_imagery&amp;styles=&amp;srs=EPSG:3857` +
+    `&amp;bbox=${b}&amp;width=${Math.round(V.W * k)}&amp;height=${Math.round(V.H * k)}&amp;transparent=true` +
+    `&amp;format=image/png&amp;t=${Math.floor(nowMs() / 6e5)}" ` +
+    `style="left:0;top:0;width:${V.W}px;height:${V.H}px">`
+  );
 };

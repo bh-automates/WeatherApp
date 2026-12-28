@@ -132,7 +132,8 @@ const eventText = x => {
   );
 };
 const dryText = x =>
-  `Under ${inchesWords(x.v)} of rain in the next ${x.days == 1 ? 'day' : x.days + ' days'}${x.hi != null ? `, and highs of ${degreesText(x.hi)} or more` : ''}${x.mo ? ', ' + monthsText(x.mo) : ''}`;
+  `Under ${inchesWords(x.v)} of rain in the ` +
+  `next ${x.days == 1 ? 'day' : x.days + ' days'}${x.hi != null ? `, and highs of ${degreesText(x.hi)} or more` : ''}${x.mo ? ', ' + monthsText(x.mo) : ''}`;
 const ruleSay = (x, job) =>
   capitalize(!job || x.ty == 'good' ? goodSay(x) : x.ty == 'ev' ? eventText(x) : dryText(x));
 // the seven that came with the app, said the same way with their limits as they are now
@@ -215,11 +216,13 @@ function ownJob(M, x) {
     const say = r =>
       ({
         rain: () =>
-          `About ${rainAmountText(r.v)} ${rainAmountText(r.v) == '1' ? 'inch' : 'inches'} of rain ${r.a <= i0 ? (r.e > i0 ? 'now' : 'has fallen') : onDay(M, H[r.a].d)}.`,
+          `About ${rainAmountText(r.v)} ${rainAmountText(r.v) == '1' ? 'inch' : 'inches'} of ` +
+          `rain ${r.a <= i0 ? (r.e > i0 ? 'now' : 'has fallen') : onDay(M, H[r.a].d)}.`,
         snow: () =>
           r.ice && r.v < 0.1
             ? `Ice ${r.a <= i0 ? 'now' : onDay(M, H[r.a].d)}.`
-            : `About ${snowAmountText(r.v)} ${snowAmountText(r.v) == '1' ? 'inch' : 'inches'} of snow${r.ice ? ' and ice' : ''}${r.e <= i0 ? ', which has ended' : r.e < H.length ? `, ending around ${at(hh(r.e))}` : ''}.`,
+            : `About ${snowAmountText(r.v)} ${snowAmountText(r.v) == '1' ? 'inch' : 'inches'} of ` +
+              `snow${r.ice ? ' and ice' : ''}${r.e <= i0 ? ', which has ended' : r.e < H.length ? `, ending around ${at(hh(r.e))}` : ''}.`,
         wind: () => `Gusts up to ${r.v} mph.`,
         storm: () =>
           `Thunderstorms, ${r.v}% around ${at(H.slice(r.a, r.e).reduce((a, y) => (y.pop > a.pop ? y : a)))}.`,
@@ -301,7 +304,9 @@ function ownJob(M, x) {
     const to = N[N.length - 1].d;
     return {
       by: 'Today',
-      y: `${v < 0.01 ? 'No' : 'Only ' + rainAmountText(v) + ' inches of'} rain through ${W(to) == 'today' ? 'tonight' : W(to)}, with highs up to ${degreesText(hi)}.`,
+      y:
+        `${v < 0.01 ? 'No' : 'Only ' + rainAmountText(v) + ' inches of'} rain ` +
+        `through ${W(to) == 'today' ? 'tonight' : W(to)}, with highs up to ${degreesText(hi)}.`,
       from: now,
       to: now,
       due: now + 12 * H1,

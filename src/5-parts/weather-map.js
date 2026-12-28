@@ -39,19 +39,32 @@ function weatherMap(M, at, W, H, o) {
       : fc
         ? 'Forecasters redraw this once or twice a day. It has no pressure numbers.'
         : 'Each thin line joins places with the same pressure. Where they crowd together, it’s windy.';
-  return `<section id="radar"><h2>Weather map</h2>${o.top}<p class="cap up">${wind && n.wind != null ? `Here now: ${n.dir ? n.dir + ' ' : ''}${n.wind} mph${n.gust > n.wind + 4 ? `, gusts to ${n.gust}` : ''}.` : T.f}</p><div class="map${sat ? ' satm' : ''}" style="width:${W}px;height:${H}px">${sat ? `<div class="fr on">${satellitePictureUrl(V)}<span class="miss"></span></div>` : ''}${wmTiles(V)}<svg viewBox="0 0 ${W} ${H}">${body}</svg><b class="tag">${tag}</b></div>${o.low}
-  <div class="tms dys" role="group" aria-label="Day">${D.map((d, k) => `<button data-wday="${k}" class="${k == i ? 'on' : ''}">${d.n}</button>`).join('')}</div>
-  <div class="sg lay" role="group" aria-label="Show">${[
-    ['fronts', 'Fronts'],
-    ['clouds', 'Clouds'],
-    ['wind', 'Wind']
-  ]
-    .map(
-      ([k, n]) =>
-        `<button data-wl="${k}" class="${lay == k ? 'on' : ''}" aria-pressed="${lay == k}"${fc && k != 'fronts' ? ' disabled' : ''}>${n}</button>`
-    )
-    .join('')}</div>
-  <p class="arn">${T.c}</p>${wind ? `<div class="fk0">${WIND_ARROW_BANDS.map(c => `<span><i class="${c[1]}"></i>${c[2]}</span>`).join('')}</div>` : frontKey(new Set(A.F.map(f => f.k)))}<p class="cap">${wait || more}${fc ? ' Clouds and wind are for now only.' : ''}</p></section>`;
+  return (
+    `<section id="radar"><h2>Weather map</h2>${o.top}<p class="cap ` +
+    `up">${wind && n.wind != null ? `Here now: ${n.dir ? n.dir + ' ' : ''}${n.wind} mph${n.gust > n.wind + 4 ? `, gusts to ${n.gust}` : ''}.` : T.f}</p>` +
+    `<div class="map${sat ? ' satm' : ''}" ` +
+    `style="width:${W}px;height:${H}px">${sat ? `<div class="fr on">${satellitePictureUrl(V)}<span class="miss"></span></div>` : ''}${wmTiles(V)}<svg ` +
+    `viewBox="0 0 ${W} ${H}">${body}</svg><b class="tag">${tag}</b></div>${o.low}
+  <div class="tms dys" ` +
+    `role="group" ` +
+    `aria-label="Day">${D.map((d, k) => `<button data-wday="${k}" class="${k == i ? 'on' : ''}">${d.n}</button>`).join('')}</div>
+ ` +
+    ` <div class="sg lay" role="group" ` +
+    `aria-label="Show">${[
+      ['fronts', 'Fronts'],
+      ['clouds', 'Clouds'],
+      ['wind', 'Wind']
+    ]
+      .map(
+        ([k, n]) =>
+          `<button data-wl="${k}" class="${lay == k ? 'on' : ''}" aria-pressed="${lay == k}"${fc && k != 'fronts' ? ' disabled' : ''}>${n}</button>`
+      )
+      .join('')}</div>
+ ` +
+    ` <p ` +
+    `class="arn">${T.c}</p>${wind ? `<div class="fk0">${WIND_ARROW_BANDS.map(c => `<span><i class="${c[1]}"></i>${c[2]}</span>`).join('')}</div>` : frontKey(new Set(A.F.map(f => f.k)))}<p ` +
+    `class="cap">${wait || more}${fc ? ' Clouds and wind are for now only.' : ''}</p></section>`
+  );
 }
 // ---- drawing ----
 const mapProjection = (W, H, at, near) => {
@@ -168,7 +181,8 @@ function centers(A, V, at) {
         continue;
       used.push([x, y]);
       o.push(
-        `<g class="hl0 ${c == 'H' ? 'hh' : 'll'}"><text x="${x.toFixed(1)}" y="${(y + 7).toFixed(1)}" font-size="${22 * k}">${c}</text>${h.p ? `<text x="${x.toFixed(1)}" y="${(y + 7 + 12.5 * k).toFixed(1)}" font-size="${11.5 * Math.min(k, 1.2)}">${pressureNumber(h.p)}</text>` : ''}</g>`
+        `<g class="hl0 ${c == 'H' ? 'hh' : 'll'}"><text x="${x.toFixed(1)}" y="${(y + 7).toFixed(1)}" ` +
+          `font-size="${22 * k}">${c}</text>${h.p ? `<text x="${x.toFixed(1)}" y="${(y + 7 + 12.5 * k).toFixed(1)}" font-size="${11.5 * Math.min(k, 1.2)}">${pressureNumber(h.p)}</text>` : ''}</g>`
       );
     }
   if (me) used.push(me);
@@ -386,7 +400,8 @@ const cityDots = (V, skip, big) =>
     )
     .map(
       c =>
-        `<circle class="cd" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2"/><text class="ct" x="${c.x.toFixed(1)}" y="${(c.y - 5).toFixed(1)}">${c.n}</text>`
+        `<circle class="cd" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2"/><text class="ct" ` +
+        `x="${c.x.toFixed(1)}" y="${(c.y - 5).toFixed(1)}">${c.n}</text>`
     )
     .join('');
 const wmTiles = V => mapTiles(V.W, V.H, V.c[0], V.c[1], V.z, V.s, 'c/tile.py/1.0.0/usstates', 'sta'),

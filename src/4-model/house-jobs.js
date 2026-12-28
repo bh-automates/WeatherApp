@@ -337,7 +337,8 @@ function saverJobs(M, L, off) {
       'fresh',
       'Open the windows',
       by,
-      `${capitalize(range)} and dry${clean(r) ? '' : ', with clean air'}.${cool ? ` Close them by ${hourLabel(z.h)}, before it heats up to ${degreesText(hot)}, and the AC can rest.` : ' Fresh air, and no heat or AC needed.'}${clean(r)}`,
+      `${capitalize(range)} and ` +
+        `dry${clean(r) ? '' : ', with clean air'}.${cool ? ` Close them by ${hourLabel(z.h)}, before it heats up to ${degreesText(hot)}, and the AC can rest.` : ' Fresh air, and no heat or AC needed.'}${clean(r)}`,
       H[r.a].ms,
       end(r.e),
       H[r.a].ms,
@@ -355,7 +356,9 @@ function saverJobs(M, L, off) {
         'fresh',
         'Air the house out for 10 minutes',
         b.i == 0 ? 'Now' : `${capitalize(W(d))} around ${hourLabel(b.x.h)}`,
-        `The mildest dry hour, ${degreesText(b.x.t)}${b.x.air == null ? '' : ' with clean air'}. A short, wide-open airing freshens the rooms and loses little heat.${b.x.air == null ? ' Air quality isn’t known right now.' : ''}`,
+        `The mildest dry hour, ${degreesText(b.x.t)}${b.x.air == null ? '' : ' with clean air'}. A short, ` +
+          `wide-open airing freshens the rooms and loses little ` +
+          `heat.${b.x.air == null ? ' Air quality isn’t known right now.' : ''}`,
         b.x.ms,
         b.x.ms + 3 * H1,
         b.x.ms,
