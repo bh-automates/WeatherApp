@@ -34,14 +34,14 @@ function openFirstTab() {
 function startTimers() {
   const tick = () => {
     if (!placeNow()) return;
-    const k = placeKey(placeNow()),
-      d = state.data[k];
+    const key = placeKey(placeNow()),
+      d = state.data[key];
     if (
       (!d || nowMs() - d.at > 20 * 6e4) &&
-      !(forecastFailure.k == k && isBackingOff(forecastFailure.n, forecastFailure.at, [1, 2, 5, 10]))
+      !(forecastFailure.k == key && isBackingOff(forecastFailure.n, forecastFailure.at, [1, 2, 5, 10]))
     )
       return refresh();
-    const a = state.al[k];
+    const a = state.al[key];
     if (!a || (a.err ? !isBackingOff(a.ef || 1, a.et || 0, [1, 2, 4.5]) : nowMs() - a.at > 4.5 * 6e4))
       fetchAlerts();
     checkSides();

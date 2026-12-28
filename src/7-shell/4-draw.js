@@ -47,8 +47,8 @@ function draw() {
     return drawPage();
   } catch (e) {
     console.warn('draw:', e && e.message);
-    const p = placeNow(),
-      k = p && placeKey(p);
+    const place = placeNow(),
+      k = place && placeKey(place);
     if (!k || PREVIEW_SNAPSHOT || nowMs() - mendAt < 10 * 6e4) return showSorry();
     mendAt = nowMs();
     for (const o of [

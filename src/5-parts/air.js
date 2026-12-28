@@ -14,30 +14,30 @@ const airHead = H => {
 const peakAirHour = H => H.reduce((a, x, i) => (x.air != null && (a < 0 || x.air > H[a].air) ? i : a), -1);
 // a line over the index's own bands; hours without a number are marked as not given, and no answer at all is
 // said out loud
-function airCurve(M, W = 360, Hh = 84) {
-  const H = M.H.slice(0, HOURS_AHEAD),
-    p = peakAirHour(H);
+function airCurve(model, W = 360, Hh = 84) {
+  const hours = model.H.slice(0, HOURS_AHEAD),
+    p = peakAirHour(hours);
   if (p < 0)
-    return M.airErr ? '<div class="cv"><h3>Air quality<span>no answer right now</span></h3></div>' : '';
-  const n = H.length,
-    top = Math.max(122, H[p].air * 1.18),
+    return model.airErr ? '<div class="cv"><h3>Air quality<span>no answer right now</span></h3></div>' : '';
+  const n = hours.length,
+    top = Math.max(122, hours[p].air * 1.18),
     X = i => (i / Math.max(n - 1, 1)) * W,
     Y = v => Hh - (v / top) * (Hh - 6),
     f = v => v.toFixed(1),
     runs = [];
   let r = null;
-  H.forEach((x, i) => {
+  hours.forEach((x, i) => {
     if (x.air == null) r = null;
     else {
       if (!r) runs.push((r = []));
       r.push([X(i), Y(x.air)]);
     }
   });
-  const last = H.reduce((a, x, i) => (x.air == null ? a : i), 0),
+  const last = hours.reduce((a, x, i) => (x.air == null ? a : i), 0),
     end = last < n - 1 ? X(last) : W,
     px = Math.max(Math.min(X(p), end - 14), 14),
-    up = Y(H[p].air) - 6,
-    py = up < 15 ? Y(H[p].air) + 16 : up,
+    up = Y(hours[p].air) - 6,
+    py = up < 15 ? Y(hours[p].air) + 16 : up,
     P = runs.flat();
   const B = AIR_BANDS.map((b, i) => ({
     n: b[1],
@@ -65,9 +65,9 @@ function airCurve(M, W = 360, Hh = 84) {
     return s ? `<text class="bn" x="${f(s[0])}" y="${f(s[1])}">${b.n}</text>` : '';
   };
   return (
-    `<div class="cv"><h3>Air quality${airHead(H)}</h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
+    `<div class="cv"><h3>Air quality${airHead(hours)}</h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
     `aria-label="Air quality, next ${HOURS_AHEAD} hours, ` +
-    `highest ${H[p].air}, ${airBandOf(H[p].air)[1].toLowerCase()}">${B.map(b => `<rect class="ab0" x="0" y="${f(b.y0)}" width="${f(end)}" height="${f(b.y1 - b.y0)}" fill="${b.c}"/>`).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>${W - end < 80 ? '' : `<text x="${f((end + W) / 2)}" y="${f(Hh / 2 + 8)}">Not given yet</text>`}`}${hourAxis(H, W, Hh)}${B.map(name).join('')}${runs.map(q => `<path class="ka li" d="M${q.map(z => z.map(f).join(' ')).join('L')}"/>`).join('')}<text ` +
-    `class="pk" x="${f(px)}" y="${f(py)}">${H[p].air}</text></svg></div>`
+    `highest ${hours[p].air}, ${airBandOf(hours[p].air)[1].toLowerCase()}">${B.map(b => `<rect class="ab0" x="0" y="${f(b.y0)}" width="${f(end)}" height="${f(b.y1 - b.y0)}" fill="${b.c}"/>`).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>${W - end < 80 ? '' : `<text x="${f((end + W) / 2)}" y="${f(Hh / 2 + 8)}">Not given yet</text>`}`}${hourAxis(hours, W, Hh)}${B.map(name).join('')}${runs.map(q => `<path class="ka li" d="M${q.map(z => z.map(f).join(' ')).join('L')}"/>`).join('')}<text ` +
+    `class="pk" x="${f(px)}" y="${f(py)}">${hours[p].air}</text></svg></div>`
   );
 }

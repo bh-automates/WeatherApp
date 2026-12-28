@@ -1,7 +1,7 @@
 // ---- UV: one day's curve on 24 hours. Today while there is sun to come, then tomorrow ----
-function uvCard(M) {
-  if (!M.H.some(x => x.uv != null))
-    return M.airErr
+function uvCard(model) {
+  if (!model.H.some(x => x.uv != null))
+    return model.airErr
       ? foldSec(
           'uvd',
           'UV today',
@@ -11,13 +11,13 @@ function uvCard(M) {
   const of = d =>
       [
         ...new Map(
-          [...M.src.hours.map(x => ({ ...x, uv: uvAtHour(M, x) })), ...M.H].map(x => [x.ms, x])
+          [...model.src.hours.map(x => ({ ...x, uv: uvAtHour(model, x) })), ...model.H].map(x => [x.ms, x])
         ).values()
-      ].filter(x => x.d == d && x.uv != null && x.h + 1 > M.sun[0] && x.h <= M.sun[1]),
-    left = of(M.nd).filter(x => x.ms + 36e5 > M.now.ms),
-    now = left.length > 0 && (M.nh < 12 || highest(left.map(x => x.uv)) >= 0.5),
-    tm = nextDate(M.nd),
-    L = of(now ? M.nd : tm);
+      ].filter(x => x.d == d && x.uv != null && x.h + 1 > model.sun[0] && x.h <= model.sun[1]),
+    left = of(model.nd).filter(x => x.ms + 36e5 > model.now.ms),
+    now = left.length > 0 && (model.nh < 12 || highest(left.map(x => x.uv)) >= 0.5),
+    tm = nextDate(model.nd),
+    L = of(now ? model.nd : tm);
   if (L.length < 6) return '';
   const top0 = A => A.reduce((a, b) => (b.uv > a.uv ? b : a)),
     pk = top0(L),
@@ -34,12 +34,12 @@ function uvCard(M) {
     X = i => (i / (n - 1)) * W,
     Y = v => Hh - (v / top) * (Hh - 6),
     px = Math.min(Math.max(X(L.indexOf(pk)), 12), W - 12),
-    at = (M.now.ms - L[0].ms) / 36e5 + M.nh - M.now.h;
+    at = (model.now.ms - L[0].ms) / 36e5 + model.nh - model.now.h;
   const say = gone
       ? `<b>${b[1]} for the rest of today, up to ${R(nx.uv)}.</b> The highest was ${R(pk.uv)}, around ${hourLabel(pk.h)}.`
       : `<b>${b[1]} ${w}, up to ${R(nx.uv)} around ${hourLabel(nx.h)}.</b>`,
     do_ = hot.length
-      ? ` ${b[2]}. UV is 3 or more ${now && hot[0] === M.now ? 'now, until' : `from ${hourLabel(hot[0].h)} to`} ${hourLabel(hot[hot.length - 1].h + 1)}.`
+      ? ` ${b[2]}. UV is 3 or more ${now && hot[0] === model.now ? 'now, until' : `from ${hourLabel(hot[0].h)} to`} ${hourLabel(hot[hot.length - 1].h + 1)}.`
       : ` ${b[2]}.`;
   return foldSec(
     'uvd',
@@ -61,7 +61,8 @@ function uvCard(M) {
     `${b[1].toLowerCase()}, up to ${R(nx.uv)}`
   );
 }
-const uvAtHour = (M, x) => (M.uv ? (M.uv.v[Math.round((x.ms - M.uv.t) / 36e5)] ?? null) : null);
+const uvAtHour = (model, x) =>
+  model.uv ? (model.uv.v[Math.round((x.ms - model.uv.t) / 36e5)] ?? null) : null;
 const uvBands = (W, Hh, top, Y) =>
   UV_BANDS.filter(b => b[0] - 0.5 < top).map((b, i) => {
     const y0 = Math.max(Y(UV_BANDS[i + 1] ? UV_BANDS[i + 1][0] - 0.5 : 99), 6),
@@ -74,12 +75,12 @@ const uvBands = (W, Hh, top, Y) =>
     };
   });
 // the same over the next 96 hours, on 5 days, with each day's highest
-function uvCurve(M, W = 360, Hh = 84) {
-  const H = M.H.slice(0, HOURS_AHEAD),
-    n = H.length,
-    V = H.map(x => x.uv);
+function uvCurve(model, W = 360, Hh = 84) {
+  const hours = model.H.slice(0, HOURS_AHEAD),
+    n = hours.length,
+    V = hours.map(x => x.uv);
   if (!V.some(v => v != null))
-    return M.airErr ? '<div class="cv"><h3>UV index<span>no answer right now</span></h3></div>' : '';
+    return model.airErr ? '<div class="cv"><h3>UV index<span>no answer right now</span></h3></div>' : '';
   const f = v => v.toFixed(1),
     hi = highest(V),
     top = Math.max(hi * (Hh < 60 ? 1.6 : 1.32), 4),
@@ -88,17 +89,17 @@ function uvCurve(M, W = 360, Hh = 84) {
     last = V.reduce((a, v, i) => (v == null ? a : i), 0),
     end = last < n - 1 ? X(last) : W,
     P = V.map((v, i) => (v == null ? null : [X(i), Y(v)])).filter(Boolean);
-  const D = [...new Set(H.map(x => x.d))]
-      .map(d => H.map((x, i) => ({ x, i })).filter(a => a.x.d == d && a.x.uv != null))
+  const D = [...new Set(hours.map(x => x.d))]
+      .map(d => hours.map((x, i) => ({ x, i })).filter(a => a.x.d == d && a.x.uv != null))
       .map(L => (L.length ? L.reduce((a, b) => (b.x.uv > a.x.uv ? b : a)) : null))
       .filter((a, k) => a && a.x.uv >= 0.5 && (k ? a.i < n - 1 || a.x.h >= 12 : 1))
       .map(a => [Math.min(Math.max(X(a.i), 12), end - 12), Y(a.x.uv) - 5, Math.round(a.x.uv)]),
-    d0 = M.days[0] && M.days[0].uv,
+    d0 = model.days[0] && model.days[0].uv,
     today =
       d0 >= 0.5
         ? `up to ${Math.round(d0)} today, ${uvBandOf(d0)[1].toLowerCase()}`
-        : M.days[1] && M.days[1].uv != null
-          ? `up to ${Math.round(M.days[1].uv)} tomorrow, ${uvBandOf(M.days[1].uv)[1].toLowerCase()}`
+        : model.days[1] && model.days[1].uv != null
+          ? `up to ${Math.round(model.days[1].uv)} tomorrow, ${uvBandOf(model.days[1].uv)[1].toLowerCase()}`
           : '';
   const free = (x0, x1, y) =>
       !P.some(q => q[0] > x0 - 3 && q[0] < x1 + 3 && q[1] > y - 13 && q[1] < y + 5) &&
@@ -115,7 +116,7 @@ function uvCurve(M, W = 360, Hh = 84) {
   return (
     `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
     `aria-label="UV index, next ${HOURS_AHEAD} hours, ` +
-    `highest ${Math.round(hi)}, ${uvBandOf(hi)[1].toLowerCase()}">${B.map(b => b.box).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>`}${hourAxis(H, W, Hh)}${B.map(name).join('')}<path ` +
+    `highest ${Math.round(hi)}, ${uvBandOf(hi)[1].toLowerCase()}">${B.map(b => b.box).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>`}${hourAxis(hours, W, Hh)}${B.map(name).join('')}<path ` +
     `class="ka li" ` +
     `d="M${P.map(p => p.map(f).join(' ')).join('L')}"/>${D.map(q => `<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</svg>` +
     `</div>`

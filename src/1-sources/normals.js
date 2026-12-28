@@ -1,15 +1,15 @@
-async function fetchNormals(p) {
-  const k = placeKey(p),
-    D = state.data[k],
+async function fetchNormals(place) {
+  const key = placeKey(place),
+    D = state.data[key],
     d = inTimeZone(D.tz)(nowMs()).d,
     md = d.slice(5),
     ask = (u, o) =>
       getJson(`https://data.rcc-acis.org/${u}?params=${encodeURIComponent(JSON.stringify(o))}`, 3e4, 2),
     el = D.el == null ? null : D.el * 3.28084;
-  let L = (state.norm[k] || {}).st;
+  let L = (state.norm[key] || {}).st;
   if (!L) {
-    const la = roundToTenth(p.lat),
-      lo = roundToTenth(p.lon),
+    const la = roundToTenth(place.lat),
+      lo = roundToTenth(place.lon),
       w = 0.9 / Math.cos((la * Math.PI) / 180);
     L = cleanNormalStations(
       await ask('StnMeta', {
@@ -17,7 +17,7 @@ async function fetchNormals(p) {
         elems: [{ name: 'maxt' }],
         meta: ['name', 'll', 'elev', 'sids', 'valid_daterange']
       }),
-      p,
+      place,
       d,
       el
     );

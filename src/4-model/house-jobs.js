@@ -1,30 +1,33 @@
-const dayWord = (M, d) => (d == M.nd ? 'today' : d == nextDate(M.nd) ? 'tomorrow' : dayNameOf(d)),
-  onDay = (M, d) => (d == M.nd || d == nextDate(M.nd) ? dayWord(M, d) : 'on ' + dayNameOf(d));
-const outRuns = (M, o) =>
-    goodWindows(M, activityRules({ ...o, lim: o.lim || {} }, 'walk'), o.air, M.H.length),
+const dayWord = (model, d) => (d == model.nd ? 'today' : d == nextDate(model.nd) ? 'tomorrow' : dayNameOf(d)),
+  onDay = (model, d) => (d == model.nd || d == nextDate(model.nd) ? dayWord(model, d) : 'on ' + dayNameOf(d));
+const outRuns = (model, o) =>
+    goodWindows(model, activityRules({ ...o, lim: o.lim || {} }, 'walk'), o.air, model.H.length),
   longest = q => q.slice().sort((x, y) => y.e - y.a - (x.e - x.a))[0],
   runOn = (R, d) => longest(R.filter(r => r.d == d));
-const degs = (M, r) => {
-    const T = M.H.slice(r.a, r.e).map(x => x.t),
+const degs = (model, r) => {
+    const T = model.H.slice(r.a, r.e).map(x => x.t),
       l = lowest(T),
       h = highest(T);
     return h - l < 4 ? degreesText(h) : shownDegrees(l) + '–' + degreesText(h);
   },
   spanN = r => (r.a == 0 ? 'now ' : '') + windowText(r);
 // the forecast for a day counts as known once it reaches late afternoon
-const reaches = (M, d) => M.H.some(x => x.d == d && x.h >= 16 && x.wind != null && x.pop != null);
+const reaches = (model, d) => model.H.some(x => x.d == d && x.h >= 16 && x.wind != null && x.pop != null);
 // why a day has no good stretch: what rules out the most of its daylight
-function whyNot(M, o, d) {
+function whyNot(model, o, d) {
   const r = activityRules({ ...o, lim: o.lim || {} }, 'walk'),
-    H = M.H.filter(x => x.d == d && sunHeightsIn(M, x)[1] > -0.83);
-  if (!H.length) return '';
-  if (!H.some(x => x.wind != null && x.pop != null)) return 'No forecast that far yet';
+    hours = model.H.filter(x => x.d == d && sunHeightsIn(model, x)[1] > -0.83);
+  if (!hours.length) return '';
+  if (!hours.some(x => x.wind != null && x.pop != null)) return 'No forecast that far yet';
   const f = x => x.fx ?? x.t,
-    P = H.reduce((a, x) => ((x.pop ?? -1) > (a.pop ?? -1) ? x : a)),
+    P = hours.reduce((a, x) => ((x.pop ?? -1) > (a.pop ?? -1) ? x : a)),
     k = P.kind || (P.t <= 33 ? 'snow' : 'rain'),
-    fm = highest(H.map(f));
+    fm = highest(hours.map(f));
   const C = [
-    [x => M.stop && M.stop.some(s => !s.wet && x.ms + 36e5 > s.from && x.ms < s.to), () => 'Storm warning'],
+    [
+      x => model.stop && model.stop.some(s => !s.wet && x.ms + 36e5 > s.from && x.ms < s.to),
+      () => 'Storm warning'
+    ],
     [
       x => x.pop > r.p || x.kind == 'storms',
       () => `${capitalize(k)} ${P.pop >= 60 ? 'likely' : 'possible'}, ${P.pop}% around ${hourLabel(P.h)}`
@@ -34,10 +37,10 @@ function whyNot(M, o, d) {
       () => (fm < r.f[0] ? `Too cold, feels like ${degreesText(fm)} at best` : 'Too cold for long')
     ],
     [x => f(x) > r.f[1], () => `Too hot, feels like up to ${degreesText(fm)}`],
-    [x => x.wind > r.w[1], () => `Too windy, up to ${highest(H.map(x => x.wind))} mph`],
+    [x => x.wind > r.w[1], () => `Too windy, up to ${highest(hours.map(x => x.wind))} mph`],
     [x => x.air > o.air, () => 'Unhealthy air']
   ]
-    .map(([t, s]) => [H.filter(t).length, s])
+    .map(([t, s]) => [hours.filter(t).length, s])
     .reduce((a, b) => (b[0] > a[0] ? b : a));
   return C[0] ? C[1]() : 'No good stretch';
 }
@@ -54,35 +57,35 @@ function spells(H, k, least) {
   });
   return R.map(r => ({ ...r, more: r.e < H.length ? H[r.e][k] == null : true }));
 }
-const mild = M => average(M.days.filter(Boolean).map(x => x.hi)) >= 55,
-  growing = M => mild(M) && lowest(M.days.filter(Boolean).map(x => x.lo)) > 32;
-function jobsFor(M, o) {
+const mild = model => average(model.days.filter(Boolean).map(x => x.hi)) >= 55,
+  growing = model => mild(model) && lowest(model.days.filter(Boolean).map(x => x.lo)) > 32;
+function jobsFor(model, o) {
   // each job: when, why, and the stretch of time it is about
-  const H = M.src.hours,
-    i0 = H.length - M.H.length,
+  const hours = model.src.hours,
+    i0 = hours.length - model.H.length,
     J = [],
     H1 = 36e5,
-    tm = nextDate(M.nd),
-    W = d => dayWord(M, d),
+    tm = nextDate(model.nd),
+    W = d => dayWord(model, d),
     at = x => `${hourLabel(x.h)} ${W(x.d)}`,
     add = (k, t, by, y, from, to, due, rest) => {
       if (!o.off.includes(k)) J.push({ k, t, by, y, from, to, due, rest });
     };
-  const lowOver = (a, b) => lowest(H.slice(a, b).map(x => x.t)),
+  const lowOver = (a, b) => lowest(hours.slice(a, b).map(x => x.t)),
     L = f => jobLimit(o, f),
     inches = (s, say) => {
       const n = say == snowAmountText && s.v >= 3 ? String(Math.round(s.v)) : say(s.v);
       return `About ${n}${s.more ? ' or more' : ''} ${n == '1' && !s.more ? 'inch' : 'inches'}`;
     },
-    end = i => (i < H.length ? H[i].ms : H[H.length - 1].ms + H1),
-    hh = i => H[Math.min(i, H.length - 1)];
+    end = i => (i < hours.length ? hours[i].ms : hours[hours.length - 1].ms + H1),
+    hh = i => hours[Math.min(i, hours.length - 1)];
   // snow, and freezing rain, which wants salt too
-  const S = spells(H, 'snow', 0.02).filter(s => s.v >= L('snow')),
+  const S = spells(hours, 'snow', 0.02).filter(s => s.v >= L('snow')),
     s1 = S.find(s => s.a > i0 && s.a < i0 + 72),
-    ice = H.findIndex((x, i) => i > i0 && i < i0 + 72 && x.kind == 'freezing rain' && x.pop >= 50),
+    ice = hours.findIndex((x, i) => i > i0 && i < i0 + 72 && x.kind == 'freezing rain' && x.pop >= 50),
     sa = s1 && !(ice >= 0 && ice < s1.a) ? s1.a : ice;
   if (sa >= 0) {
-    const x = H[sa],
+    const x = hours[sa],
       deep = lowOver(sa, sa + 12) < 15;
     add(
       'salt',
@@ -101,12 +104,12 @@ function jobsFor(M, o) {
   }
   // rain or meltwater that freezes later on
   else {
-    const z = iceAhead(M);
+    const z = iceAhead(model);
     if (z)
       add(
         'salt',
         'Put salt on the wet spots',
-        z.now ? 'Now' : 'Before ' + at(H[z.a]),
+        z.now ? 'Now' : 'Before ' + at(hours[z.a]),
         z.k == 'melt'
           ? 'Melted snow can freeze again on steps and walks.'
           : 'Rain can freeze on steps and walks.',
@@ -120,7 +123,7 @@ function jobsFor(M, o) {
       const x = hh(s.e);
       return x.h < 8 ? x.d : nextDate(x.d);
     },
-    s2 = S.find(s => s.a < i0 + 96 && (morn(s) > M.nd || (morn(s) == M.nd && M.nh < 12)));
+    s2 = S.find(s => s.a < i0 + 96 && (morn(s) > model.nd || (morn(s) == model.nd && model.nh < 12)));
   if (s2) {
     const d = morn(s2),
       x = hh(s2.e),
@@ -129,32 +132,32 @@ function jobsFor(M, o) {
     add(
       'shovel',
       'Clear the drive',
-      d == M.nd ? 'This morning' : `By ${d == tm ? 'tomorrow' : dayNameOf(d)} morning`,
-      `${inches(s2, snowAmountText)}, ${done ? 'which has ended' : `ending around ${at(x)}`}.${c <= 20 && s2.e < H.length ? ` It hardens as it falls to ${degreesText(c)}.` : ''}`,
-      H[s2.a].ms,
+      d == model.nd ? 'This morning' : `By ${d == tm ? 'tomorrow' : dayNameOf(d)} morning`,
+      `${inches(s2, snowAmountText)}, ${done ? 'which has ended' : `ending around ${at(x)}`}.${c <= 20 && s2.e < hours.length ? ` It hardens as it falls to ${degreesText(c)}.` : ''}`,
+      hours[s2.a].ms,
       end(s2.e),
       Date.parse(d + 'T14:00Z'),
       12
     );
   }
   // deep cold
-  const c = H.findIndex((x, i) => i >= i0 && i < i0 + 120 && x.t <= L('cold'));
+  const c = hours.findIndex((x, i) => i >= i0 && i < i0 + 120 && x.t <= L('cold'));
   if (c >= 0) {
-    const x = H[c],
+    const x = hours[c],
       q = nightOfDay(x),
       lo = lowOver(c, c + 30),
       nite = x.h >= 17 || x.h < 10;
     let e = c;
-    while (e < H.length && H[e].t <= L('cold') + 5) e++;
+    while (e < hours.length && hours[e].t <= L('cold') + 5) e++;
     add(
       'tap',
       'Let a faucet drip',
       c == i0
         ? 'Now'
         : nite
-          ? q == M.nd
+          ? q == model.nd
             ? 'Tonight'
-            : q < M.nd
+            : q < model.nd
               ? 'This morning'
               : dayNameOf(q) + ' night'
           : capitalize(W(x.d)),
@@ -166,10 +169,10 @@ function jobsFor(M, o) {
     );
   }
   // the growing season: mild days and no frost
-  const dd = M.days.filter(Boolean),
-    warm = mild(M),
-    grow = growing(M),
-    RN = spells(H, 'rain', 0.008),
+  const dd = model.days.filter(Boolean),
+    warm = mild(model),
+    grow = growing(model),
+    RN = spells(hours, 'rain', 0.008),
     r1 = RN.find(r => r.e > i0 && r.v >= 0.1 && r.a < i0 + 96),
     r2 = RN.find(r => r.e > i0 && r.v >= L('rain') && r.a < i0 + 84);
   if (grow && r1 && r1.a > i0) {
@@ -182,9 +185,9 @@ function jobsFor(M, o) {
         x.t >= 45 &&
         x.t <= 95 &&
         x.wind <= 25 &&
-        !H.slice(Math.max(0, i - 8), i).some(y => y.rain >= 0.008 || y.pop > 50),
+        !hours.slice(Math.max(0, i - 8), i).some(y => y.rain >= 0.008 || y.pop > 50),
       R = [];
-    H.forEach((x, i) => {
+    hours.forEach((x, i) => {
       if (!ok(x, i)) return;
       const l = R[R.length - 1];
       if (l && l.e == i && l.d == x.d) l.e++;
@@ -198,98 +201,98 @@ function jobsFor(M, o) {
         'mow',
         'Mow the lawn',
         `${capitalize(W(b.d))} ${spanN({ ...b, a: b.a - i0, e: b.e - i0 })}`,
-        `${b.a == i0 ? 'The grass is dry now' : 'The dew is gone by then'}, and rain ${onDay(M, H[r1.a].d)} leaves it wet.`,
-        H[i0].ms,
-        H[r1.a].ms,
-        H[b.a].ms,
+        `${b.a == i0 ? 'The grass is dry now' : 'The dew is gone by then'}, and rain ${onDay(model, hours[r1.a].d)} leaves it wet.`,
+        hours[i0].ms,
+        hours[r1.a].ms,
+        hours[b.a].ms,
         96
       );
   }
   if (grow && r2) {
-    const u = H[Math.min(r2.e + 47, H.length - 1)];
+    const u = hours[Math.min(r2.e + 47, hours.length - 1)];
     add(
       'water',
       'Skip the sprinklers',
       'Until ' + W(u.d),
-      `${inches(r2, rainAmountText)} of rain ${r2.a <= i0 ? 'now' : onDay(M, H[r2.a].d)}.`,
-      H[r2.a].ms,
+      `${inches(r2, rainAmountText)} of rain ${r2.a <= i0 ? 'now' : onDay(model, hours[r2.a].d)}.`,
+      hours[r2.a].ms,
       end(r2.e + 48),
-      H[i0].ms,
+      hours[i0].ms,
       0
     );
   }
   // strong wind
-  const g = H.findIndex((x, i) => i >= i0 && i < i0 + 96 && x.gust >= L('gust'));
+  const g = hours.findIndex((x, i) => i >= i0 && i < i0 + 96 && x.gust >= L('gust'));
   if (g >= 0) {
     let e = g;
-    H.slice(g, g + 24).forEach((x, i) => {
+    hours.slice(g, g + 24).forEach((x, i) => {
       if (x.gust >= L('gust')) e = g + i + 1;
     });
     add(
       'wind',
       warm ? 'Bring in cushions and umbrellas' : 'Tie down loose things outside',
-      g == i0 ? 'Now' : 'Before ' + at(H[g]),
-      `Gusts up to ${highest(H.slice(g, e).map(x => x.gust))} mph.`,
-      H[g].ms,
+      g == i0 ? 'Now' : 'Before ' + at(hours[g]),
+      `Gusts up to ${highest(hours.slice(g, e).map(x => x.gust))} mph.`,
+      hours[g].ms,
       end(e),
-      H[g].ms,
+      hours[g].ms,
       12
     );
   }
   // paint needs two dry days before it, one after, and mild air all along
   if (grow) {
     const p = dd.find(x => {
-      const a = H.findIndex(y => y.d == x.d && y.h == 9);
+      const a = hours.findIndex(y => y.d == x.d && y.h == 9);
       if (a < 48 || a < i0) return false;
-      const all = H.slice(a - 48, a + 34),
-        day = H.slice(a, a + 9);
+      const all = hours.slice(a - 48, a + 34),
+        day = hours.slice(a, a + 9);
       return (
         all.length == 82 &&
         all.every(y => y.pop != null && y.pop <= 25 && !(y.rain >= 0.008)) &&
         day.every(y => y.t >= 50 && y.t <= 90 && y.wind <= 15) &&
-        H.slice(a, a + 34).every(y => y.t >= 40)
+        hours.slice(a, a + 34).every(y => y.t >= 40)
       );
     });
     if (p) {
-      const a = H.findIndex(y => y.d == p.d && y.h == 9);
+      const a = hours.findIndex(y => y.d == p.d && y.h == 9);
       add(
         'paint',
         'Paint or stain outside',
         capitalize(W(p.d)),
         'Two dry days before it, one after, and mild air.',
-        H[a].ms,
-        H[a].ms + 24 * H1,
-        H[a].ms,
+        hours[a].ms,
+        hours[a].ms + 24 * H1,
+        hours[a].ms,
         13 * 24
       );
     }
   }
-  J.push(...saverJobs(M, L, o.off));
+  J.push(...saverJobs(model, L, o.off));
   // and the ones this person added, which all run on the rules in own.js
   for (const j of HOUSE_JOBS)
     if (j.own && !o.off.includes(j.k)) {
-      const r = ownJob(M, j);
+      const r = ownJob(model, j);
       if (r) J.push({ k: j.k, t: j.n, ...r });
     }
   const late = j => (['fresh', 'shut', 'sunin', 'leak'].includes(j.k) ? 1 : 0);
   return J.sort((a, b) => late(a) - late(b) || a.due - b.due);
 }
 // ticked off: gone until this spell of weather is over. 'done' holds when each one may come back
-const jobsLeft = (M, o, done = {}) => jobsFor(M, o).filter(j => !(done[j.k] > j.from));
+const jobsLeft = (model, o, done = {}) => jobsFor(model, o).filter(j => !(done[j.k] > j.from));
 const jobUntil = (j, ms) => Math.max(j.to, ms) + j.rest * 36e5;
 // ---- fresh air, and small ways to save on heating and cooling. On until you switch them off ----
-function saverJobs(M, L, off) {
-  const H = M.H.slice(0, 48),
+function saverJobs(model, L, off) {
+  const hours = model.H.slice(0, 48),
     J = [],
     H1 = 36e5,
-    W = d => dayWord(M, d),
-    tm = nextDate(M.nd),
+    W = d => dayWord(model, d),
+    tm = nextDate(model.nd),
     add = (k, t, by, y, from, to, due, rest) => {
       if (!off.includes(k)) J.push({ k, t, by, y, from, to, due, rest });
     },
-    of = d => M.H.filter(x => x.d == d),
+    of = d => model.H.filter(x => x.d == d),
     hiOf = d => highest(of(d).map(x => x.t)),
-    end = i => H[Math.min(i, H.length - 1)].ms + (i < H.length ? 0 : H1);
+    end = i => hours[Math.min(i, hours.length - 1)].ms + (i < hours.length ? 0 : H1);
   const calm = (x, air) =>
       x.wind != null &&
       x.wind <= 15 &&
@@ -298,10 +301,10 @@ function saverJobs(M, L, off) {
       !(x.rain >= 0.01) &&
       x.kind != 'storms' &&
       !(x.air > air) &&
-      !M.smoke,
+      !model.smoke,
     runs = (f, least) => {
       const R = [];
-      H.forEach((x, i) => {
+      hours.forEach((x, i) => {
         if (!f(x)) return;
         const l = R[R.length - 1];
         if (l && l.e == i) l.e++;
@@ -309,25 +312,26 @@ function saverJobs(M, L, off) {
       });
       return R.filter(r => r.e - r.a >= least);
     },
-    clean = r => (H.slice(r.a, r.e).every(x => x.air == null) ? ' Air quality isn’t known right now.' : '');
+    clean = r =>
+      hours.slice(r.a, r.e).every(x => x.air == null) ? ' Air quality isn’t known right now.' : '';
   // windows: mild, dry, clean air. On a hot day that is the night before or after it, and then the point is
   // to close them again
   const lo = L('wlo'),
     hi = L('whi'),
     R = runs(x => x.t >= lo && x.t <= hi && !(x.dew > 60) && calm(x, 60), 3),
-    r = R.find(r => r.d == M.nd || r.a < 18) || R[0];
+    r = R.find(r => r.d == model.nd || r.a < 18) || R[0];
   if (r) {
-    const T = H.slice(r.a, r.e).map(x => x.t),
-      next = H.slice(r.e, r.e + 12),
+    const T = hours.slice(r.a, r.e).map(x => x.t),
+      next = hours.slice(r.e, r.e + 12),
       hot = next.length ? highest(next.map(x => x.t)) : 0,
       nite = r.h >= 17 || r.h < 5,
       cool = hot > hi + 3,
-      z = H[Math.min(r.e, H.length - 1)],
+      z = hours[Math.min(r.e, hours.length - 1)],
       by =
         r.a == 0
-          ? `Now${r.e < H.length ? `, until ${hourLabel(z.h)}${z.d == M.nd ? '' : ' ' + W(z.d)}` : ''}`
+          ? `Now${r.e < hours.length ? `, until ${hourLabel(z.h)}${z.d == model.nd ? '' : ' ' + W(z.d)}` : ''}`
           : nite && r.e - r.a < 16
-            ? `${r.d == M.nd ? 'Tonight' : capitalize(W(r.d)) + ' night'} ${windowText(r)}`
+            ? `${r.d == model.nd ? 'Tonight' : capitalize(W(r.d)) + ' night'} ${windowText(r)}`
             : `${capitalize(W(r.d))} ${r.e - r.a >= 16 ? 'from ' + hourLabel(r.h) : windowText(r)}`,
       range =
         lowest(T) == highest(T)
@@ -339,14 +343,15 @@ function saverJobs(M, L, off) {
       by,
       `${capitalize(range)} and ` +
         `dry${clean(r) ? '' : ', with clean air'}.${cool ? ` Close them by ${hourLabel(z.h)}, before it heats up to ${degreesText(hot)}, and the AC can rest.` : ' Fresh air, and no heat or AC needed.'}${clean(r)}`,
-      H[r.a].ms,
+      hours[r.a].ms,
       end(r.e),
-      H[r.a].ms,
+      hours[r.a].ms,
       8
     );
   } else {
     // too cool to leave them open: a short airing at the warmest, driest hour of the day
-    const C = H.slice(0, 36)
+    const C = hours
+        .slice(0, 36)
         .map((x, i) => ({ x, i }))
         .filter(({ x }) => x.h >= 10 && x.h < 18 && x.t >= 35 && x.t < lo && x.wind <= 12 && calm(x, 50)),
       d = C.length && C[0].x.d,
@@ -366,10 +371,10 @@ function saverJobs(M, L, off) {
       );
   }
   for (const [d, late] of [
-    [M.nd, 15],
+    [model.nd, 15],
     [tm, 24]
   ]) {
-    if (d == M.nd && M.nh >= late) continue;
+    if (d == model.nd && model.nh >= late) continue;
     const D = of(d).filter(x => x.h >= 9 && x.h < 18),
       h = hiOf(d);
     if (!D.length) continue;
@@ -382,7 +387,7 @@ function saverJobs(M, L, off) {
       add(
         'shut',
         'Close the blinds on the sunny side',
-        d == M.nd && M.nh >= 9 ? 'Now, until evening' : `${capitalize(W(d))} by ${hourLabel(a.h)}`,
+        d == model.nd && model.nh >= 9 ? 'Now, until evening' : `${capitalize(W(d))} by ${hourLabel(a.h)}`,
         `Sun through the glass adds heat on a ${degreesText(h)} day. Save the oven and dryer for the evening.`,
         a.ms,
         D[D.length - 1].ms + H1,
@@ -395,8 +400,8 @@ function saverJobs(M, L, off) {
       add(
         'sunin',
         'Open the curtains on the sunny side',
-        `${capitalize(W(d))} ${windowText({ a: d == M.nd && S[0] === M.H[0] ? 0 : 1, e: (d == M.nd && S[0] === M.H[0] ? 0 : 1) + S[S.length - 1].h - S[0].h + 1, h: S[0].h })}`,
-        `Free heat from the sun on a ${degreesText(h)} day. Close them by ${clockText(M.sun[1])} to keep it in.`,
+        `${capitalize(W(d))} ${windowText({ a: d == model.nd && S[0] === model.H[0] ? 0 : 1, e: (d == model.nd && S[0] === model.H[0] ? 0 : 1) + S[S.length - 1].h - S[0].h + 1, h: S[0].h })}`,
+        `Free heat from the sun on a ${degreesText(h)} day. Close them by ${clockText(model.sun[1])} to keep it in.`,
         S[0].ms,
         S[S.length - 1].ms + H1,
         S[0].ms,
@@ -409,10 +414,10 @@ function saverJobs(M, L, off) {
       'leak',
       'Look for drafts',
       V.a == 0 ? `Now, until ${hourLabel((V.h + V.e - V.a) % 24)}` : `${capitalize(W(V.d))} ${windowText(V)}`,
-      `Cold wind up to ${highest(H.slice(V.a, V.e).map(x => x.wind))} mph shows the leaks. Feel around windows, doors and outlets, and seal what you find.`,
-      H[V.a].ms,
+      `Cold wind up to ${highest(hours.slice(V.a, V.e).map(x => x.wind))} mph shows the leaks. Feel around windows, doors and outlets, and seal what you find.`,
+      hours[V.a].ms,
       end(V.e),
-      H[V.a].ms,
+      hours[V.a].ms,
       30 * 24
     );
   return J;

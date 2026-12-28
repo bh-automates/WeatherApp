@@ -1,8 +1,8 @@
 // ---- how today compares ----
-function normCard(M) {
-  const N = M.norm;
-  if (!N || N.none || N.d != M.nd) return '';
-  const hi = Math.max(M.days[0] ? M.days[0].hi : M.cur.t, M.cur.t),
+function normCard(model) {
+  const N = model.norm;
+  if (!N || N.none || N.d != model.nd) return '';
+  const hi = Math.max(model.days[0] ? model.days[0].hi : model.cur.t, model.cur.t),
     d = hi - N.nh,
     T = v => degreesText(v),
     x0 = Math.min(N.rl[0], N.nl) - 4,
@@ -19,10 +19,10 @@ function normCard(M) {
       Math.abs(d) < 3 ? 'About normal' : `${Math.abs(dd)}° ${d > 0 ? 'warmer' : 'colder'} than normal`,
     mo =
       'January February March April May June July August September October November December'.split(' ')[
-        +M.nd.slice(5, 7) - 1
+        +model.nd.slice(5, 7) - 1
       ] +
       ' ' +
-      +M.nd.slice(8);
+      +model.nd.slice(8);
   // the three labels under the bar keep clear of each other
   let a = Math.max(30, X(N.rl[0])),
     b = X((N.nl + N.nh) / 2),

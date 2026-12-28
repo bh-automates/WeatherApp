@@ -20,21 +20,21 @@ function modelValueAt(m, ms, f = 'p') {
 }
 // ---- pressure: the line as measured, the forecast from here on (moved up or down to meet the measurement),
 // and which way it is going ----
-function pressOf(M) {
-  if (M.pz !== undefined) return M.pz;
-  const ms = M.ms,
-    P = M.stn ? M.stn.p : [],
+function pressOf(model) {
+  if (model.pz !== undefined) return model.pz;
+  const ms = model.ms,
+    P = model.stn ? model.stn.p : [],
     has = P.length > 1 && ms - P[P.length - 1][0] < 9e6,
-    now = has ? P[P.length - 1] : [ms, modelValueAt(M.met, ms)];
-  if (now[1] == null) return (M.pz = null);
-  const f0 = modelValueAt(M.met, now[0]),
+    now = has ? P[P.length - 1] : [ms, modelValueAt(model.met, ms)];
+  if (now[1] == null) return (model.pz = null);
+  const f0 = modelValueAt(model.met, now[0]),
     off = has && f0 != null && Math.abs(now[1] - f0) <= 8 ? now[1] - f0 : 0,
     at = t => {
-      const v = modelValueAt(M.met, t);
+      const v = modelValueAt(model.met, t);
       return v == null ? null : v + off;
     },
     F = [];
-  if (M.met)
+  if (model.met)
     for (let t = Math.ceil((now[0] + 6e5) / 36e5) * 36e5; t <= now[0] + HOURS_AHEAD * 36e5; t += 36e5) {
       const v = at(t);
       if (v == null) break;
@@ -53,7 +53,7 @@ function pressOf(M) {
       : Math.abs(d3) < 0.7
         ? 'Steady'
         : (d3 > 0 ? 'Rising ' : 'Falling ') + (Math.abs(d3) >= 2 ? 'quickly' : 'slowly');
-  return (M.pz = { P, F, now, has, d3, end, at, word });
+  return (model.pz = { P, F, now, has, d3, end, at, word });
 }
 const baroSay = z => {
   const up = 'Rising pressure usually means drier, calmer weather is on the way.',

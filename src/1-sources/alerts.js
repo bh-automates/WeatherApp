@@ -1,7 +1,7 @@
 async function fetchAlerts() {
-  const p = placeNow(),
-    k = p && placeKey(p);
-  if (!p || PREVIEW_SNAPSHOT || asking == k) return;
+  const place = placeNow(),
+    k = place && placeKey(place);
+  if (!place || PREVIEW_SNAPSHOT || asking == k) return;
   asking = k;
   const o = state.al[k] || { L: [], at: 0 },
     slow = setTimeout(() => {
@@ -12,7 +12,7 @@ async function fetchAlerts() {
     state.al[k] = {
       L: alertList(
         await getJson(
-          `https://api.weather.gov/alerts/active?point=${+(+p.lat).toFixed(4)},${+(+p.lon).toFixed(4)}`
+          `https://api.weather.gov/alerts/active?point=${+(+place.lat).toFixed(4)},${+(+place.lon).toFixed(4)}`
         )
       ),
       at: Date.now()

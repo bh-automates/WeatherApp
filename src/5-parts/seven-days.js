@@ -43,11 +43,11 @@ function sevenDayCell(p, lo, sp, id) {
     `</div></td>`
   );
 }
-function drawSevenDays(M, G) {
+function drawSevenDays(model, G) {
   // G: what is good to do each day, a last column when it is given
   // one scale for the whole week: the warmest hour of all the days stands highest and the coldest lowest, so
   // the days can be compared, and no shape reaches the edge of its row
-  const S = M.days
+  const S = model.days
       .filter(Boolean)
       .map(tempSwing)
       .filter(x => x[1] != null),
@@ -56,9 +56,9 @@ function drawSevenDays(M, G) {
   return (
     `<section id="seven"><h2>7 days by time of day</h2><table class="grid${G ? ' gA' : ''}"><thead><tr>` +
     `<th><span class="vh">Day</span>` +
-    `</th>${M.parts.map((p, i) => `<th scope="col" class="${i == M.curP ? 'cur' : ''}">${p[0]}<small><b>${capitalizeFirst(p[4])}</b> ${p[1]}</small></th>`).join('')}${G ? '<th scope="col" class="gh">Good<small>to do</small></th>' : ''}</tr>` +
+    `</th>${model.parts.map((p, i) => `<th scope="col" class="${i == model.curP ? 'cur' : ''}">${p[0]}<small><b>${capitalizeFirst(p[4])}</b> ${p[1]}</small></th>`).join('')}${G ? '<th scope="col" class="gh">Good<small>to do</small></th>' : ''}</tr>` +
     `</thead>` +
-    `<tbody>${M.days.map((d, i) => (d ? `<tr><th scope="row">${i ? shortDay(d.d).replace(' ', ' <br>') : 'Today'}${d.uv == null ? '' : `<span class="dUV">${uvTag(d.uv)}</span>`}</th>${d.per.map((p, j) => sevenDayCell(p, wl - wd * 0.14, wd * 1.24, `gw${i}${j}`)).join('')}${G ? G[i] : ''}</tr>` : '')).join('')}</tbody>` +
+    `<tbody>${model.days.map((d, i) => (d ? `<tr><th scope="row">${i ? shortDay(d.d).replace(' ', ' <br>') : 'Today'}${d.uv == null ? '' : `<span class="dUV">${uvTag(d.uv)}</span>`}</th>${d.per.map((p, j) => sevenDayCell(p, wl - wd * 0.14, wd * 1.24, `gw${i}${j}`)).join('')}${G ? G[i] : ''}</tr>` : '')).join('')}</tbody>` +
     `</table></section>`
   );
 }

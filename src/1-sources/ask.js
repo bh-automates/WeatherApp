@@ -26,10 +26,10 @@ const forecastFailure = { k: '', n: 0, at: 0 },
   isBackingOff = (n, at, W) => n > 0 && nowMs() - at < W[Math.min(n, W.length) - 1] * 6e4 - 5e3;
 // the weather stations near a place: asked for once, and shared by the parts that need them
 const stationLookups = {},
-  stationsNear = p =>
-    stationLookups[placeKey(p)] ||
-    (stationLookups[placeKey(p)] = getJson(
-      `https://api.weather.gov/points/${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}/stations`
+  stationsNear = place =>
+    stationLookups[placeKey(place)] ||
+    (stationLookups[placeKey(place)] = getJson(
+      `https://api.weather.gov/points/${(+place.lat).toFixed(4)},${(+place.lon).toFixed(4)}/stations`
     )
       .then(j =>
         j.features.map(f => ({
@@ -39,6 +39,6 @@ const stationLookups = {},
         }))
       )
       .catch(e => {
-        delete stationLookups[placeKey(p)];
+        delete stationLookups[placeKey(place)];
         throw e;
       }));

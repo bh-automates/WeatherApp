@@ -4,12 +4,13 @@ const activitiesShown = o =>
   o.show === false ? [] : ACTIVITIES.filter(a => !o.off.includes(a.k)).map(a => activityRules(o, a.k));
 // how high the sun is 10, 30 and 50 minutes into an hour, and how much moonlight there is. Worked out once
 // for each hour
-const sunHeightsIn = (M, x) => x.alt || (x.alt = [6e5, 18e5, 3e6].map(m => sunAltAz(x.ms + m, M.src))),
-  moonUpIn = (M, x) =>
+const sunHeightsIn = (model, x) =>
+    x.alt || (x.alt = [6e5, 18e5, 3e6].map(m => sunAltAz(x.ms + m, model.src))),
+  moonUpIn = (model, x) =>
     x.lit ??
-    (x.lit = moonAltAz(x.ms + 18e5, M.src).alt > 0 ? Math.round(moonPhase(x.ms + 18e5).lit * 100) : 0);
-const lightOk = (M, a, x) => {
-  const s = sunHeightsIn(M, x);
+    (x.lit = moonAltAz(x.ms + 18e5, model.src).alt > 0 ? Math.round(moonPhase(x.ms + 18e5).lit * 100) : 0);
+const lightOk = (model, a, x) => {
+  const s = sunHeightsIn(model, x);
   return (
     a.lit == 'any' ||
     (a.lit == 'gold'
@@ -25,23 +26,23 @@ const stoppingAlerts = (L, ms) =>
     to: a.ends || Math.max(a.off || 0, ms + 864e5),
     wet: !STORM_ALERT_WORDS.test(a.event)
   }));
-function dryMap(M) {
-  if (M.dm) return M.dm;
-  const H = M.src.hours,
-    now = M.H[0].ms,
-    n = H.length,
+function dryMap(model) {
+  if (model.dm) return model.dm;
+  const hours = model.src.hours,
+    now = model.H[0].ms,
+    n = hours.length,
     bad = x => x.rain >= 0.01 || x.snow >= 0.02 || (x.ms >= now && (x.pop == null || x.pop > 30)),
-    next = i => H[i + 1].ms - H[i].ms < 54e5,
+    next = i => hours[i + 1].ms - hours[i].ms < 54e5,
     S = Array(n).fill(0),
     U = Array(n).fill(0),
     R = [];
-  for (let i = 1; i < n; i++) S[i] = next(i - 1) && !bad(H[i - 1]) ? S[i - 1] + 1 : 0;
-  for (let i = n - 2; i >= 0; i--) U[i] = next(i) && !bad(H[i + 1]) ? U[i + 1] + 1 : 0;
+  for (let i = 1; i < n; i++) S[i] = next(i - 1) && !bad(hours[i - 1]) ? S[i - 1] + 1 : 0;
+  for (let i = n - 2; i >= 0; i--) U[i] = next(i) && !bad(hours[i + 1]) ? U[i + 1] + 1 : 0;
   // when each spell of real rain starts. Past the hours that have amounts, a 60% chance counts
   let last = -9,
     sum = 0,
     at = 0;
-  H.forEach((x, i) => {
+  hours.forEach((x, i) => {
     const w = x.rain >= 0.008,
       g = x.rain == null && x.t > 33 && x.pop >= 60;
     if (!w && !g) return;
@@ -54,11 +55,11 @@ function dryMap(M) {
     sum += g ? RAINY : x.rain;
     if (was < RAINY && sum >= RAINY) R.push(at);
   });
-  const ix = new Map(H.map((x, i) => [x.ms, i]));
-  return (M.dm = { S, U, R, ix });
+  const ix = new Map(hours.map((x, i) => [x.ms, i]));
+  return (model.dm = { S, U, R, ix });
 }
-function dryEnough(M, a, x) {
-  const D = dryMap(M),
+function dryEnough(model, a, x) {
+  const D = dryMap(model),
     i = D.ix.get(x.ms);
   return (
     i != null &&
@@ -67,8 +68,11 @@ function dryEnough(M, a, x) {
     (!a.soon || D.R.some(t => t > x.ms && t <= x.ms + a.soon * 864e5))
   );
 }
-function hourFits(M, a, x, air = 100) {
-  if (M.stop && M.stop.some(s => x.ms + 36e5 > s.from && x.ms < s.to && (!s.wet || a.no == WATER_CAVEAT)))
+function hourFits(model, a, x, air = 100) {
+  if (
+    model.stop &&
+    model.stop.some(s => x.ms + 36e5 > s.from && x.ms < s.to && (!s.wet || a.no == WATER_CAVEAT))
+  )
     return false;
   const f = x.fx ?? x.t,
     snowing = a.snow != null && (x.kind == 'snow' || (!x.kind && x.t <= 33));
@@ -83,35 +87,37 @@ function hourFits(M, a, x, air = 100) {
     (a.dew != null && x.dew > a.dew) ||
     (a.sky && (x.sky == null || x.sky < a.sky[0] || x.sky > a.sky[1])) ||
     x.air > Math.min(air, a.air ?? 500) ||
-    !lightOk(M, a, x) ||
-    ((a.db || a.da || a.soon) && !dryEnough(M, a, x))
+    !lightOk(model, a, x) ||
+    ((a.db || a.da || a.soon) && !dryEnough(model, a, x))
   )
     return false;
-  if (a.moon != null && moonUpIn(M, x) > a.moon) return false;
+  if (a.moon != null && moonUpIn(model, x) > a.moon) return false;
   if (a.snow != null) {
-    const g = M.gnd && groundAt(M.gnd, x.ms, a.back);
+    const g = model.gnd && groundAt(model.gnd, x.ms, a.back);
     if (!g || g.now < a.snow || g.now < g.top * (1 - a.melt / 100)) return false;
   }
   return true;
 }
 // what an activity needs to know that the forecasts don't reach at some hour, though they do earlier on
-const missingFor = (M, a, x) =>
-  M.has.air && x.air == null
+const missingFor = (model, a, x) =>
+  model.has.air && x.air == null
     ? 'air quality'
-    : a.g != null && M.has.gust && x.gust == null
+    : a.g != null && model.has.gust && x.gust == null
       ? 'gusts'
       : a.snow != null &&
-          M.gnd &&
-          (M.gnd.v ? M.gnd.v[Math.round((x.ms - M.gnd.t) / 36e5)] == null : x.ms > M.now.ms + 864e5)
+          model.gnd &&
+          (model.gnd.v
+            ? model.gnd.v[Math.round((x.ms - model.gnd.t) / 36e5)] == null
+            : x.ms > model.now.ms + 864e5)
         ? 'snow'
         : '';
 // the stretches of good hours. A night belongs to the day it starts on
 const nightOfDay = x =>
   x.h < 12 ? new Date(+new Date(x.d + 'T12:00Z') - 864e5).toISOString().slice(0, 10) : x.d;
-function goodWindows(M, a, air, n = HOURS_AHEAD, sure) {
+function goodWindows(model, a, air, n = HOURS_AHEAD, sure) {
   const R = [];
-  M.H.slice(0, n).forEach((x, i) => {
-    if (!hourFits(M, a, x, air) || (sure && missingFor(M, a, x))) return;
+  model.H.slice(0, n).forEach((x, i) => {
+    if (!hourFits(model, a, x, air) || (sure && missingFor(model, a, x))) return;
     const d = a.lit == 'night' ? nightOfDay(x) : x.d,
       l = R[R.length - 1];
     if (l && l.e == i && l.d == d) l.e = i + 1;
@@ -130,14 +136,14 @@ const longSpan = r => {
   const b = hourLabel((r.h + r.e - r.a) % 24);
   return r.a == 0 ? 'now to ' + b : hourLabel(r.h) + ' to ' + b;
 };
-function dayActs(M, o) {
+function dayActs(model, o) {
   const A = activitiesShown(o),
-    n = M.H.length,
+    n = model.H.length,
     top = q => q.sort((x, y) => (y.a == 0) - (x.a == 0) || y.e - y.a - (x.e - x.a))[0];
-  M.has = { air: M.H.some(x => x.air != null), gust: M.H.some(x => x.gust != null) };
-  const W = A.map(a => [a, goodWindows(M, a, o.air, n, 1), goodWindows(M, a, o.air, n)]),
-    mine = (q, d) => q.filter(r => r.d == d || (r.a == 0 && d == M.nd));
-  return M.days.map(x =>
+  model.has = { air: model.H.some(x => x.air != null), gust: model.H.some(x => x.gust != null) };
+  const W = A.map(a => [a, goodWindows(model, a, o.air, n, 1), goodWindows(model, a, o.air, n)]),
+    mine = (q, d) => q.filter(r => r.d == d || (r.a == 0 && d == model.nd));
+  return model.days.map(x =>
     !x
       ? []
       : W.map(([a, s, l]) => {
@@ -150,8 +156,8 @@ function dayActs(M, o) {
               m,
               [
                 ...new Set(
-                  M.H.slice(m.a, m.e)
-                    .map(h => missingFor(M, a, h))
+                  model.H.slice(m.a, m.e)
+                    .map(h => missingFor(model, a, h))
                     .filter(Boolean)
                 )
               ].join(' and ')

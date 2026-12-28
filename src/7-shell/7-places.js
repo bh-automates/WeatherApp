@@ -1,8 +1,8 @@
-function addPlace(p) {
-  const i = state.places.findIndex(x => placeKey(x) == placeKey(p));
+function addPlace(place) {
+  const i = state.places.findIndex(x => placeKey(x) == placeKey(place));
   if (i >= 0) state.at = i;
   else {
-    state.places = state.places.concat({ zip: p.zip, name: p.name, lat: p.lat, lon: p.lon });
+    state.places = state.places.concat({ zip: place.zip, name: place.name, lat: place.lat, lon: place.lon });
     state.at = state.places.length - 1;
   }
   state.sel = null;
@@ -22,12 +22,12 @@ const whereAmI = () =>
         )
       : no({ code: 2 })
   );
-async function followLocation(p) {
+async function followLocation(place) {
   // on later visits it moves with you, but only if the browser won't have to ask again
   try {
     if ((await navigator.permissions.query({ name: 'geolocation' })).state != 'granted') return;
     const q = await whereAmI();
-    if (q.lat != p.lat || q.lon != p.lon) Object.assign(p, q, { name: '' });
+    if (q.lat != place.lat || q.lon != place.lon) Object.assign(place, q, { name: '' });
   } catch {}
 }
 async function useMyLocation(m) {

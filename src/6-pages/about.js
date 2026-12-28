@@ -14,7 +14,7 @@ function withInfo(h, p, last) {
     : `<div class="ti"><i></i>${infoButton(p)}</div>` + h;
 }
 // what the number of each part of the day is, and when the evening starts
-const partsText = (M, t) =>
+const partsText = (model, t) =>
   `Morning and afternoon show their high, evening and overnight their ` +
   `low${t ? ', with the hour it comes' : ''}. The shape behind each one is how its hours warm up or ` +
   `cool down, and its color blends as they cross from one temperature band into the ` +
@@ -22,11 +22,11 @@ const partsText = (M, t) =>
   `under way counts only the hours left, so its number is the high or low still to come. Its shape is ` +
   `the whole part. The evening starts at 6 PM from September to February, 7 PM from March to May and 8 ` +
   `PM from June to August.`;
-function aboutOf(M, k, o) {
+function aboutOf(model, k, o) {
   const short = o.icons
       ? [
           ...new Set(
-            dayActs(M, o.act)
+            dayActs(model, o.act)
               .flat()
               .map(x => x[2])
               .filter(Boolean)
@@ -39,9 +39,9 @@ function aboutOf(M, k, o) {
       (short.length
         ? ` A dashed edge means it looks good, but the ${short.join(' or ')} forecast stops before then.`
         : ''),
-    dash = M.days.some(d => !d || d.per.some(x => !x)),
-    D = M.days.slice(0, 5).filter(Boolean),
-    K = AMOUNT_KEYS.filter(k => M.amt[k] && D.some(x => x[k] && x[k].v >= AMOUNT_KINDS[k].min));
+    dash = model.days.some(d => !d || d.per.some(x => !x)),
+    D = model.days.slice(0, 5).filter(Boolean),
+    K = AMOUNT_KEYS.filter(k => model.amt[k] && D.some(x => x[k] && x[k].v >= AMOUNT_KINDS[k].min));
   const T = {
     doing: () => [
       'Best times outside',
@@ -55,13 +55,13 @@ function aboutOf(M, k, o) {
         'next time. Pick the jobs and their limits in Settings, under House and yard jobs. Opening the ' +
         'windows weighs temperature, humidity, rain, wind and air quality, but not pollen.'
     ],
-    wheel: () => ['24-hour clock', nowLine() + '</p><p>' + wheelKey(M)],
-    adj: () => ['Corrected by the readings', adjText(M)],
+    wheel: () => ['24-hour clock', nowLine() + '</p><p>' + wheelKey(model)],
+    adj: () => ['Corrected by the readings', adjText(model)],
     today: () => [
       'Today',
-      partsText(M, 1) +
+      partsText(model, 1) +
         ' Wind is the strongest, and rain or snow the highest chance, in each part. Inches are for that part alone.' +
-        (M.uv ? ' The UV tag is the highest in that part, and it’s left out when it would be 0.' : '')
+        (model.uv ? ' The UV tag is the highest in that part, and it’s left out when it would be 0.' : '')
     ],
     uvd: () => [
       'UV today',
@@ -85,8 +85,8 @@ function aboutOf(M, k, o) {
         `hill in a second shade is that day’s temperature from midnight to midnight, on one scale for all ` +
         `five days, so you can see when it warms up and cools down. Blue boxes are the highest chance of ` +
         `rain or ` +
-        `snow.${K.length ? ` ${K.map((k, i) => `${i ? 'the ' : 'The '}${k == 'rain' ? 'drop' : 'purple snowflake'} is inches of ${k}`).join(', ')}, midnight to midnight${D.some(x => K.some(k => !x[k] || x[k].part)) ? '. A dash or a plus means weather.gov hasn’t given the whole day yet' : ''}.` : ''} ${M.uv ? 'UV is the day’s highest. ' : ''}Wind ` +
-        `is in mph, with gusts after “to”. Today’s ${M.uv ? 'UV, ' : ''}rain, wind and dew point count only ` +
+        `snow.${K.length ? ` ${K.map((k, i) => `${i ? 'the ' : 'The '}${k == 'rain' ? 'drop' : 'purple snowflake'} is inches of ${k}`).join(', ')}, midnight to midnight${D.some(x => K.some(k => !x[k] || x[k].part)) ? '. A dash or a plus means weather.gov hasn’t given the whole day yet' : ''}.` : ''} ${model.uv ? 'UV is the day’s highest. ' : ''}Wind ` +
+        `is in mph, with gusts after “to”. Today’s ${model.uv ? 'UV, ' : ''}rain, wind and dew point count only ` +
         `the hours left.</p><p><b>Next 96 hours:</b> tap a heading to open or close its graphs. A closed one ` +
         `says what’s coming, in bold green when it stands ` +
         `out.${o.icons ? '</p><p><b>Good to do:</b> ' + icon : ''}`
@@ -117,15 +117,15 @@ function aboutOf(M, k, o) {
     ],
     norm: () => [
       'How today compares',
-      M.norm && !M.norm.none
+      model.norm && !model.norm.none
         ? `Normal is the average for this date from 1991 to 2020. Normals and records are ` +
-          `from ${escapeHtml(M.norm.n)}, ${M.norm.mi < 1 ? 'right by you' : M.norm.mi + ' miles away'}, with ` +
-          `readings back to ${M.norm.y}.`
+          `from ${escapeHtml(model.norm.n)}, ${model.norm.mi < 1 ? 'right by you' : model.norm.mi + ' miles away'}, with ` +
+          `readings back to ${model.norm.y}.`
         : 'It shows once a station nearby with 50 years of readings has answered.'
     ],
     nums: () => [
       'More numbers',
-      `Measured at the nearest airport station${M.stn ? `, ${distanceText(M.stn.mi)} away` : ''}, apart ` +
+      `Measured at the nearest airport station${model.stn ? `, ${distanceText(model.stn.mi)} away` : ''}, apart ` +
         `from gusts and severe storms, which are forecasts. Dew point says how humid it feels better than ` +
         `humidity does: under ${degreesText(50)} is dry, and over ${degreesText(65)} is sticky.`
     ],
@@ -138,8 +138,8 @@ function aboutOf(M, k, o) {
     ],
     seven: () => [
       '7 days by time of day',
-      `${partsText(M)} Wind is the strongest, and rain or snow the highest chance, in each ` +
-        `part.${M.uv ? ' UV by the day’s name is that day’s highest. The forecast for it reaches about five days, so the last days have none.' : ''} ` +
+      `${partsText(model)} Wind is the strongest, and rain or snow the highest chance, in each ` +
+        `part.${model.uv ? ' UV by the day’s name is that day’s highest. The forecast for it reaches about five days, so the last days have none.' : ''} ` +
         `Two arrows mean wind over ${WIND_STARTS[0]} ` +
         `mph.${dash ? ' A dash fills in at weather.gov’s next update.' : ''}${o.icons && o.act7 ? '</p><p><b>Good to do:</b> everything that fits at some point that day. ' + icon.replace('an icon for its name', 'a day’s icons for their names') : ''}`
     ],
@@ -152,7 +152,7 @@ function aboutOf(M, k, o) {
         'When rain or snow is under 10% all week, or the wind under 5 mph, those boxes stay pale. A dashed ' +
         'box has no forecast yet, or that part of today is already over.'
     ],
-    radar: () => ['Radar', radarAbout(M.src.tz)],
+    radar: () => ['Radar', radarAbout(model.src.tz)],
     orbit: () => [
       'Why the Moon looks that way',
       'Seen from above, not to scale. The thick line marks the side of the Moon we see.'
@@ -175,10 +175,10 @@ const serviceLink = k => `<a href="${SERVICES[k][1]}" target="_blank" rel="noope
   listAnd = L => (L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1]);
 // K: the parts on show; o: the activity and warning choices. Gives [heading, [[what, where from], …]],
 // leaving out what is empty
-function sourcesOf(M, K, o) {
+function sourcesOf(model, K, o) {
   const on = (...p) => p.some(k => K.includes(k)),
     act = on('doing') || (o.icons && (on('five') || (on('seven') && o.act7))),
-    ski = act && M.gnd && activitiesShown(o.act).some(a => a.snow != null),
+    ski = act && model.gnd && activitiesShown(o.act).some(a => a.snow != null),
     A = serviceLink,
     row = (L, from) => {
       const w = listAnd(L.filter(x => x[0]).map(x => x[1]));
@@ -206,7 +206,7 @@ function sourcesOf(M, K, o) {
         ),
         row([[on('norm'), 'normals and records']], `The nearest long-running station, from the ${A('rcc')}.`),
         row(
-          [[ski && M.gnd.s, 'snow on the ground']],
+          [[ski && model.gnd.s, 'snow on the ground']],
           `Stations and volunteers near you, from the ${A('rcc')}.`
         ),
         row([[on('radar'), 'the radar picture of now']], `U.S. weather radars, through ${A('iem')}.`),
@@ -226,7 +226,7 @@ function sourcesOf(M, K, o) {
             [on('five', 'temp'), 'dew point'],
             [act || on(...all, 'pop', 'radar', 'jobs'), 'chance of rain or snow'],
             [
-              ((M.amt.rain || M.amt.snow) && on('today', 'five', 'amt')) || on('jobs'),
+              ((model.amt.rain || model.amt.snow) && on('today', 'five', 'amt')) || on('jobs'),
               'rain and snow amounts'
             ],
             [act || on('wheel', 'today', 'pop', 'seven', 'heat', 'clouds', 'sky'), 'cloud cover'],
@@ -252,7 +252,7 @@ function sourcesOf(M, K, o) {
         ),
         row([[on('nums'), 'severe storm risk']], `NOAA’s ${A('spc')}.`),
         row(
-          [[ski && M.gnd.v, 'snow on the ground in the days ahead']],
+          [[ski && model.gnd.v, 'snow on the ground in the days ahead']],
           `The European model (ECMWF), through ${A('om')} (${A('by')}).`
         ),
         row(
@@ -306,20 +306,20 @@ function sourcesOf(M, K, o) {
     .map(([h, L]) => [h, L.filter(Boolean)])
     .filter(g => g[1].length);
 }
-const sourcesHtml = (M, K, o) => {
-  const G = sourcesOf(M, K, o);
+const sourcesHtml = (model, K, o) => {
+  const G = sourcesOf(model, K, o);
   return G.length
     ? `<div class="fold ab" id="srcs" tabindex="-1">` +
         `<h3>Sources</h3>${G.map(([h, L]) => `<h4>${h}</h4>${L.map(([a, b]) => `<p><b>${a}:</b> ${b}</p>`).join('')}`).join('')}</div>`
     : '';
 };
-const aboutSheet = (M, L, o) => {
-  const src = drawSafely(sourcesHtml, M, L, o);
+const aboutSheet = (model, L, o) => {
+  const src = drawSafely(sourcesHtml, model, L, o);
   return (
     `<div class="sheet"><h2>About this ` +
     `page${src ? '<button class="toS" data-do="srcs">Sources</button>' : ''}<button class="ib" ` +
     `data-do="close" aria-label="Close">${UI_ICONS.x}</button>` +
-    `</h2>${L.map(k => drawSafely(aboutOf, M, k, o))
+    `</h2>${L.map(k => drawSafely(aboutOf, model, k, o))
       .map(a => (Array.isArray(a) ? `<div class="fold ab"><h3>${a[0]}</h3><p>${a[1]}</p></div>` : ''))
       .join('')}${src}<button ` +
     `class="wide dn" data-do="close">Done</button></div>`

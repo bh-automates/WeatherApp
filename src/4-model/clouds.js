@@ -82,8 +82,8 @@ function cloudsOf(c) {
 }
 // the clouds a forecast gives for a later time. Their height and type come from the same forecast as the
 // Clouds row, the cover in all from weather.gov, as in the words above the sky
-function cloudsAt(M, ms, sky, t) {
-  const m = M.met,
+function cloudsAt(model, ms, sky, t) {
+  const m = model.met,
     g = f => modelValueAt(m, ms, f);
   if (sky == null && !m) return null;
   const R = cloudsOf({
@@ -92,7 +92,7 @@ function cloudsAt(M, ms, sky, t) {
       md: g('md'),
       hi: g('hi'),
       r: g('r') ?? 0,
-      t: t ?? M.cur.t,
+      t: t ?? model.cur.t,
       raw: '',
       vis: null,
       mi: null,
@@ -106,24 +106,24 @@ function cloudsAt(M, ms, sky, t) {
 }
 // what is up there now, and how much of the sky it covers in all. Null while neither the station nor the
 // forecast has answered
-function cloudNow(M) {
-  const s = M.stn,
-    m = M.met;
+function cloudNow(model) {
+  const s = model.stn,
+    m = model.met;
   if (!m && !(s && s.cl)) return null;
-  if (M.cln) return M.cln;
+  if (model.cln) return model.cln;
   const R = cloudsOf({
     L: s ? s.cl : null,
-    lo: modelValueAt(m, M.ms, 'lo'),
-    md: modelValueAt(m, M.ms, 'md'),
-    hi: modelValueAt(m, M.ms, 'hi'),
-    r: modelValueAt(m, M.ms, 'r') ?? 0,
-    t: M.cur.t,
+    lo: modelValueAt(m, model.ms, 'lo'),
+    md: modelValueAt(m, model.ms, 'md'),
+    hi: modelValueAt(m, model.ms, 'hi'),
+    r: modelValueAt(m, model.ms, 'r') ?? 0,
+    t: model.cur.t,
     raw: s ? s.raw : '',
     vis: s && s.vis != null ? s.vis / 1609.34 : null,
     mi: s ? s.mi : null,
-    up: M.up
+    up: model.up
   });
-  R.sn = /SN/.test(s ? s.raw || '' : '') || M.cur.t <= 33;
+  R.sn = /SN/.test(s ? s.raw || '' : '') || model.cur.t <= 33;
   R.cov = R.S.length ? Math.round(highest(R.S.map(x => x.c))) : 0;
-  return (M.cln = R);
+  return (model.cln = R);
 }

@@ -4483,19 +4483,19 @@ section:has(+ .hms) {
 const roundToTenth = v => +(+v).toFixed(1);
 // the U.S. air quality index by the hour, about four days ahead, for a square about 28 miles wide. Asked for
 // to a tenth of a degree
-async function fetchAir(p) {
+async function fetchAir(place) {
   return cleanAir(
     await getJson(
-      `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${roundToTenth(p.lat)}&longitude=${roundToTenth(p.lon)}&hourly=us_aqi,uv_index` +
+      `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${roundToTenth(place.lat)}&longitude=${roundToTenth(place.lon)}&hourly=us_aqi,uv_index` +
         `&forecast_days=7&timezone=GMT`
     )
   );
 }
 
 async function fetchAlerts() {
-  const p = placeNow(),
-    k = p && placeKey(p);
-  if (!p || PREVIEW_SNAPSHOT || asking == k) return;
+  const place = placeNow(),
+    k = place && placeKey(place);
+  if (!place || PREVIEW_SNAPSHOT || asking == k) return;
   asking = k;
   const o = state.al[k] || { L: [], at: 0 },
     slow = setTimeout(() => {
@@ -4506,7 +4506,7 @@ async function fetchAlerts() {
     state.al[k] = {
       L: alertList(
         await getJson(
-          `https://api.weather.gov/alerts/active?point=${+(+p.lat).toFixed(4)},${+(+p.lon).toFixed(4)}`
+          `https://api.weather.gov/alerts/active?point=${+(+place.lat).toFixed(4)},${+(+place.lon).toFixed(4)}`
         )
       ),
       at: Date.now()
@@ -4550,10 +4550,10 @@ const forecastFailure = { k: '', n: 0, at: 0 },
   isBackingOff = (n, at, W) => n > 0 && nowMs() - at < W[Math.min(n, W.length) - 1] * 6e4 - 5e3;
 // the weather stations near a place: asked for once, and shared by the parts that need them
 const stationLookups = {},
-  stationsNear = p =>
-    stationLookups[placeKey(p)] ||
-    (stationLookups[placeKey(p)] = getJson(
-      `https://api.weather.gov/points/${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}/stations`
+  stationsNear = place =>
+    stationLookups[placeKey(place)] ||
+    (stationLookups[placeKey(place)] = getJson(
+      `https://api.weather.gov/points/${(+place.lat).toFixed(4)},${(+place.lon).toFixed(4)}/stations`
     )
       .then(j =>
         j.features.map(f => ({
@@ -4563,7 +4563,7 @@ const stationLookups = {},
         }))
       )
       .catch(e => {
-        delete stationLookups[placeKey(p)];
+        delete stationLookups[placeKey(place)];
         throw e;
       }));
 
@@ -4571,21 +4571,23 @@ const stationLookups = {},
 // week, which halves the requests for a forecast.
 // It is asked for again when weather.gov no longer knows it, can't be read, or has failed three times in a
 // row
-async function fetchForecast(p) {
-  const k = placeKey(p),
+async function fetchForecast(place) {
+  const key = placeKey(place),
     ask = async () => {
       const pt = (
-          await getJson(`https://api.weather.gov/points/${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}`)
+          await getJson(
+            `https://api.weather.gov/points/${(+place.lat).toFixed(4)},${(+place.lon).toFixed(4)}`
+          )
         ).properties,
         c = pt.relativeLocation && pt.relativeLocation.properties;
-      return (state.grid[k] = {
+      return (state.grid[key] = {
         u: pt.forecastGridData,
         tz: pt.timeZone,
         city: c ? `${c.city}, ${c.state}` : '',
         at: Date.now()
       });
     };
-  let g = state.grid[k],
+  let g = state.grid[key],
     grid,
     fresh;
   const kept =
@@ -4600,27 +4602,27 @@ async function fetchForecast(p) {
   } catch (e) {
     if (!kept) throw e;
     if (!e.stop) {
-      if (forecastFailure.k == k && forecastFailure.n > 1) delete state.grid[k];
+      if (forecastFailure.k == key && forecastFailure.n > 1) delete state.grid[key];
       throw e;
     }
-    delete state.grid[k];
+    delete state.grid[key];
     g = await ask();
     grid = await getJson(g.u);
   }
   try {
     fresh = hoursFrom(grid, g.tz);
   } catch (e) {
-    delete state.grid[k];
+    delete state.grid[key];
     throw e;
   }
   const tz = g.tz;
   if (!fresh.length) {
-    delete state.grid[k];
+    delete state.grid[key];
     throw new Error('empty');
   }
   // keep the last two days that weather.gov has already dropped, from the last copy on this device: today’s
   // earlier hours, and snow that has just ended
-  const old = state.data[placeKey(p)],
+  const old = state.data[placeKey(place)],
     first = fresh[0].ms,
     keep = old ? old.hours.filter(x => x.ms < first && x.ms > Date.now() - 48 * 36e5) : [];
   return {
@@ -4628,25 +4630,25 @@ async function fetchForecast(p) {
     f0: first,
     el: ((grid.properties || {}).elevation || {}).value ?? null,
     tz,
-    lat: +p.lat,
-    lon: +p.lon,
+    lat: +place.lat,
+    lon: +place.lon,
     at: Date.now(),
     city: g.city || ''
   };
 }
 
-async function fetchNormals(p) {
-  const k = placeKey(p),
-    D = state.data[k],
+async function fetchNormals(place) {
+  const key = placeKey(place),
+    D = state.data[key],
     d = inTimeZone(D.tz)(nowMs()).d,
     md = d.slice(5),
     ask = (u, o) =>
       getJson(`https://data.rcc-acis.org/${u}?params=${encodeURIComponent(JSON.stringify(o))}`, 3e4, 2),
     el = D.el == null ? null : D.el * 3.28084;
-  let L = (state.norm[k] || {}).st;
+  let L = (state.norm[key] || {}).st;
   if (!L) {
-    const la = roundToTenth(p.lat),
-      lo = roundToTenth(p.lon),
+    const la = roundToTenth(place.lat),
+      lo = roundToTenth(place.lon),
       w = 0.9 / Math.cos((la * Math.PI) / 180);
     L = cleanNormalStations(
       await ask('StnMeta', {
@@ -4654,7 +4656,7 @@ async function fetchNormals(p) {
         elems: [{ name: 'maxt' }],
         meta: ['name', 'll', 'elev', 'sids', 'valid_daterange']
       }),
-      p,
+      place,
       d,
       el
     );
@@ -4691,13 +4693,13 @@ async function fetchNormals(p) {
 // minutes: shown as measured, and still of use. Miles: near enough to show as it is, and near enough to help
 const stationId = s => (/^K.{3}$/.test(s) ? s.slice(1) : s);
 // Iowa State leaves off the K of the lower 48
-async function fetchReadingsNow(p) {
-  const k = placeKey(p),
-    o = state.obs[k] || {},
-    el = (state.data[k] || {}).el,
+async function fetchReadingsNow(place) {
+  const key = placeKey(place),
+    o = state.obs[key] || {},
+    el = (state.data[key] || {}).el,
     near =
       o.near ||
-      (await stationsNear(p))
+      (await stationsNear(place))
         .filter(s => s.mi <= STATION_REACH_MILES)
         .sort((a, b) => a.mi - b.mi)
         .slice(0, 8);
@@ -4757,10 +4759,10 @@ async function fetchReadingsNow(p) {
   return { near, L };
 }
 // what the closest station has measured so far today, for the hours that are over
-async function fetchReadingsEarlier(p) {
-  const k = placeKey(p),
-    D = state.data[k],
-    s = ((state.obs[k] || {}).L || [])
+async function fetchReadingsEarlier(place) {
+  const key = placeKey(place),
+    D = state.data[key],
+    s = ((state.obs[key] || {}).L || [])
       .filter(x => x.net && x.mi <= NEAR_STATION_MILES)
       .sort((a, b) => a.mi - b.mi)[0],
     d = inTimeZone(D.tz)(nowMs()).d;
@@ -4776,11 +4778,11 @@ async function fetchReadingsEarlier(p) {
     )
   };
 }
-async function fetchStationReport(p, ms) {
-  const k = placeKey(p),
+async function fetchStationReport(place, ms) {
+  const key = placeKey(place),
     st =
-      (state.stn[k] || {}).st ||
-      (await stationsNear(p))
+      (state.stn[key] || {}).st ||
+      (await stationsNear(place))
         .map(s => ({ id: s.id, mi: s.mi }))
         .filter(s => s.mi <= 45 && /^[KP]/.test(s.id))
         .slice(0, 4);
@@ -4830,10 +4832,10 @@ async function findPlaces(q) {
 // three heights, and the rain or snow of the hour that follows.
 // By the hour for a week, from the hour it is now. Asked for to a tenth of a degree. (Until December 2026
 // this came from MET Norway, which asks apps not to call it straight from a browser) ----
-async function fetchPressureAndCloud(p, ms) {
+async function fetchPressureAndCloud(place, ms) {
   return cleanPressureAndCloud(
     await getJson(
-      `https://api.open-meteo.com/v1/forecast?latitude=${roundToTenth(p.lat)}&longitude=${roundToTenth(p.lon)}&hourly=pressure_msl,cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation` +
+      `https://api.open-meteo.com/v1/forecast?latitude=${roundToTenth(place.lat)}&longitude=${roundToTenth(place.lon)}&hourly=pressure_msl,cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation` +
         `&models=gfs_seamless&forecast_days=8&timezone=GMT`
     ),
     ms
@@ -4859,9 +4861,9 @@ const fetchRadarPictureTime = async () => {
   }
 };
 
-async function fetchSnow(p, ms) {
-  const la = +(+p.lat).toFixed(2),
-    lo = +(+p.lon).toFixed(2),
+async function fetchSnow(place, ms) {
+  const la = +(+place.lat).toFixed(2),
+    lo = +(+place.lon).toFixed(2),
     D = k => new Date(ms + k * 864e5).toISOString().slice(0, 10),
     w = 0.2 / Math.cos((la * Math.PI) / 180),
     q = {
@@ -4881,7 +4883,7 @@ async function fetchSnow(p, ms) {
       1
     ).catch(() => null)
   ]);
-  return cleanSnow(m, s, p, D(-6));
+  return cleanSnow(m, s, place, D(-6));
 }
 
 // ---- the Storm Prediction Center's outlook for severe storms, for the lower 48 ----
@@ -4894,10 +4896,10 @@ const STORM_RISK_WORDS = {
   HIGH: ['Very high risk', 'Level 5 of 5']
 };
 const NOAA_OUTLOOK_URL = 'https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/';
-async function fetchStormOutlook(p) {
+async function fetchStormOutlook(place) {
   return cleanStormOutlook(
     await getJson(
-      `${NOAA_OUTLOOK_URL}SPC_wx_outlks/MapServer/1/query?geometry=${roundToTenth(p.lon)},${roundToTenth(p.lat)}&geometryType=esriGeometryPoint` +
+      `${NOAA_OUTLOOK_URL}SPC_wx_outlks/MapServer/1/query?geometry=${roundToTenth(place.lon)},${roundToTenth(place.lat)}&geometryType=esriGeometryPoint` +
         `&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=dn,label,expire&returnGeometry=false&f=json`
     )
   );
@@ -5151,10 +5153,10 @@ function cleanData(o) {
     try {
       if (!d || !Array.isArray(d.hours) || !(d.at > 0) || typeof d.tz != 'string') continue;
       inTimeZone(d.tz)(0);
-      const H = d.hours.filter(
+      const hours = d.hours.filter(
         x => x && x.ms > 0 && typeof x.t == 'number' && typeof x.d == 'string' && x.h >= 0
       );
-      if (H.length) r[k] = { ...d, hours: H };
+      if (hours.length) r[k] = { ...d, hours: hours };
     } catch {}
   }
   return r;
@@ -5162,7 +5164,7 @@ function cleanData(o) {
 
 // the stations near a place with at least 50 years of temperatures, still reporting, and at about its height:
 // the five nearest within 60 miles
-function cleanNormalStations(answer, p, d, el) {
+function cleanNormalStations(answer, place, d, el) {
   return (answer.meta || [])
     .filter(
       m =>
@@ -5176,7 +5178,7 @@ function cleanNormalStations(answer, p, d, el) {
     .map(m => ({
       s: m.sids[0],
       n: stnName(m.name),
-      mi: Math.round(milesBetween(p.lat, p.lon, m.ll[1], m.ll[0])),
+      mi: Math.round(milesBetween(place.lat, place.lon, m.ll[1], m.ll[0])),
       y: +m.valid_daterange[0][0].slice(0, 4)
     }))
     .filter(m => m.mi <= 60)
@@ -5354,13 +5356,17 @@ function cleanRadarPixels(p) {
 // snow on the ground: what stations and volunteers nearby measured each morning, and a computer forecast of
 // how it changes from there
 const inchesFromReport = v => (/^T/.test(v) ? 0 : /^\d/.test(v) ? parseFloat(v) : null);
-function stationsFrom(j, p) {
+function stationsFrom(j, place) {
   // the middle one of the five nearest that have measured in the last three days; a missed day keeps the
   // reading before it
   const C = (j.data || [])
     .filter(s => s.meta && s.meta.ll)
     .map(s => ({
-      mi: Math.hypot((s.meta.ll[0] - p.lon) * Math.cos((p.lat * Math.PI) / 180), s.meta.ll[1] - p.lat) * 69,
+      mi:
+        Math.hypot(
+          (s.meta.ll[0] - place.lon) * Math.cos((place.lat * Math.PI) / 180),
+          s.meta.ll[1] - place.lat
+        ) * 69,
       v: s.data.map(d => inchesFromReport(String(Array.isArray(d) ? d[0] : d)))
     }))
     .filter(s => s.mi <= 16 && s.v.slice(-3).some(x => x != null))
@@ -7655,12 +7661,13 @@ const activitiesShown = o =>
   o.show === false ? [] : ACTIVITIES.filter(a => !o.off.includes(a.k)).map(a => activityRules(o, a.k));
 // how high the sun is 10, 30 and 50 minutes into an hour, and how much moonlight there is. Worked out once
 // for each hour
-const sunHeightsIn = (M, x) => x.alt || (x.alt = [6e5, 18e5, 3e6].map(m => sunAltAz(x.ms + m, M.src))),
-  moonUpIn = (M, x) =>
+const sunHeightsIn = (model, x) =>
+    x.alt || (x.alt = [6e5, 18e5, 3e6].map(m => sunAltAz(x.ms + m, model.src))),
+  moonUpIn = (model, x) =>
     x.lit ??
-    (x.lit = moonAltAz(x.ms + 18e5, M.src).alt > 0 ? Math.round(moonPhase(x.ms + 18e5).lit * 100) : 0);
-const lightOk = (M, a, x) => {
-  const s = sunHeightsIn(M, x);
+    (x.lit = moonAltAz(x.ms + 18e5, model.src).alt > 0 ? Math.round(moonPhase(x.ms + 18e5).lit * 100) : 0);
+const lightOk = (model, a, x) => {
+  const s = sunHeightsIn(model, x);
   return (
     a.lit == 'any' ||
     (a.lit == 'gold'
@@ -7676,23 +7683,23 @@ const stoppingAlerts = (L, ms) =>
     to: a.ends || Math.max(a.off || 0, ms + 864e5),
     wet: !STORM_ALERT_WORDS.test(a.event)
   }));
-function dryMap(M) {
-  if (M.dm) return M.dm;
-  const H = M.src.hours,
-    now = M.H[0].ms,
-    n = H.length,
+function dryMap(model) {
+  if (model.dm) return model.dm;
+  const hours = model.src.hours,
+    now = model.H[0].ms,
+    n = hours.length,
     bad = x => x.rain >= 0.01 || x.snow >= 0.02 || (x.ms >= now && (x.pop == null || x.pop > 30)),
-    next = i => H[i + 1].ms - H[i].ms < 54e5,
+    next = i => hours[i + 1].ms - hours[i].ms < 54e5,
     S = Array(n).fill(0),
     U = Array(n).fill(0),
     R = [];
-  for (let i = 1; i < n; i++) S[i] = next(i - 1) && !bad(H[i - 1]) ? S[i - 1] + 1 : 0;
-  for (let i = n - 2; i >= 0; i--) U[i] = next(i) && !bad(H[i + 1]) ? U[i + 1] + 1 : 0;
+  for (let i = 1; i < n; i++) S[i] = next(i - 1) && !bad(hours[i - 1]) ? S[i - 1] + 1 : 0;
+  for (let i = n - 2; i >= 0; i--) U[i] = next(i) && !bad(hours[i + 1]) ? U[i + 1] + 1 : 0;
   // when each spell of real rain starts. Past the hours that have amounts, a 60% chance counts
   let last = -9,
     sum = 0,
     at = 0;
-  H.forEach((x, i) => {
+  hours.forEach((x, i) => {
     const w = x.rain >= 0.008,
       g = x.rain == null && x.t > 33 && x.pop >= 60;
     if (!w && !g) return;
@@ -7705,11 +7712,11 @@ function dryMap(M) {
     sum += g ? RAINY : x.rain;
     if (was < RAINY && sum >= RAINY) R.push(at);
   });
-  const ix = new Map(H.map((x, i) => [x.ms, i]));
-  return (M.dm = { S, U, R, ix });
+  const ix = new Map(hours.map((x, i) => [x.ms, i]));
+  return (model.dm = { S, U, R, ix });
 }
-function dryEnough(M, a, x) {
-  const D = dryMap(M),
+function dryEnough(model, a, x) {
+  const D = dryMap(model),
     i = D.ix.get(x.ms);
   return (
     i != null &&
@@ -7718,8 +7725,11 @@ function dryEnough(M, a, x) {
     (!a.soon || D.R.some(t => t > x.ms && t <= x.ms + a.soon * 864e5))
   );
 }
-function hourFits(M, a, x, air = 100) {
-  if (M.stop && M.stop.some(s => x.ms + 36e5 > s.from && x.ms < s.to && (!s.wet || a.no == WATER_CAVEAT)))
+function hourFits(model, a, x, air = 100) {
+  if (
+    model.stop &&
+    model.stop.some(s => x.ms + 36e5 > s.from && x.ms < s.to && (!s.wet || a.no == WATER_CAVEAT))
+  )
     return false;
   const f = x.fx ?? x.t,
     snowing = a.snow != null && (x.kind == 'snow' || (!x.kind && x.t <= 33));
@@ -7734,35 +7744,37 @@ function hourFits(M, a, x, air = 100) {
     (a.dew != null && x.dew > a.dew) ||
     (a.sky && (x.sky == null || x.sky < a.sky[0] || x.sky > a.sky[1])) ||
     x.air > Math.min(air, a.air ?? 500) ||
-    !lightOk(M, a, x) ||
-    ((a.db || a.da || a.soon) && !dryEnough(M, a, x))
+    !lightOk(model, a, x) ||
+    ((a.db || a.da || a.soon) && !dryEnough(model, a, x))
   )
     return false;
-  if (a.moon != null && moonUpIn(M, x) > a.moon) return false;
+  if (a.moon != null && moonUpIn(model, x) > a.moon) return false;
   if (a.snow != null) {
-    const g = M.gnd && groundAt(M.gnd, x.ms, a.back);
+    const g = model.gnd && groundAt(model.gnd, x.ms, a.back);
     if (!g || g.now < a.snow || g.now < g.top * (1 - a.melt / 100)) return false;
   }
   return true;
 }
 // what an activity needs to know that the forecasts don't reach at some hour, though they do earlier on
-const missingFor = (M, a, x) =>
-  M.has.air && x.air == null
+const missingFor = (model, a, x) =>
+  model.has.air && x.air == null
     ? 'air quality'
-    : a.g != null && M.has.gust && x.gust == null
+    : a.g != null && model.has.gust && x.gust == null
       ? 'gusts'
       : a.snow != null &&
-          M.gnd &&
-          (M.gnd.v ? M.gnd.v[Math.round((x.ms - M.gnd.t) / 36e5)] == null : x.ms > M.now.ms + 864e5)
+          model.gnd &&
+          (model.gnd.v
+            ? model.gnd.v[Math.round((x.ms - model.gnd.t) / 36e5)] == null
+            : x.ms > model.now.ms + 864e5)
         ? 'snow'
         : '';
 // the stretches of good hours. A night belongs to the day it starts on
 const nightOfDay = x =>
   x.h < 12 ? new Date(+new Date(x.d + 'T12:00Z') - 864e5).toISOString().slice(0, 10) : x.d;
-function goodWindows(M, a, air, n = HOURS_AHEAD, sure) {
+function goodWindows(model, a, air, n = HOURS_AHEAD, sure) {
   const R = [];
-  M.H.slice(0, n).forEach((x, i) => {
-    if (!hourFits(M, a, x, air) || (sure && missingFor(M, a, x))) return;
+  model.H.slice(0, n).forEach((x, i) => {
+    if (!hourFits(model, a, x, air) || (sure && missingFor(model, a, x))) return;
     const d = a.lit == 'night' ? nightOfDay(x) : x.d,
       l = R[R.length - 1];
     if (l && l.e == i && l.d == d) l.e = i + 1;
@@ -7781,14 +7793,14 @@ const longSpan = r => {
   const b = hourLabel((r.h + r.e - r.a) % 24);
   return r.a == 0 ? 'now to ' + b : hourLabel(r.h) + ' to ' + b;
 };
-function dayActs(M, o) {
+function dayActs(model, o) {
   const A = activitiesShown(o),
-    n = M.H.length,
+    n = model.H.length,
     top = q => q.sort((x, y) => (y.a == 0) - (x.a == 0) || y.e - y.a - (x.e - x.a))[0];
-  M.has = { air: M.H.some(x => x.air != null), gust: M.H.some(x => x.gust != null) };
-  const W = A.map(a => [a, goodWindows(M, a, o.air, n, 1), goodWindows(M, a, o.air, n)]),
-    mine = (q, d) => q.filter(r => r.d == d || (r.a == 0 && d == M.nd));
-  return M.days.map(x =>
+  model.has = { air: model.H.some(x => x.air != null), gust: model.H.some(x => x.gust != null) };
+  const W = A.map(a => [a, goodWindows(model, a, o.air, n, 1), goodWindows(model, a, o.air, n)]),
+    mine = (q, d) => q.filter(r => r.d == d || (r.a == 0 && d == model.nd));
+  return model.days.map(x =>
     !x
       ? []
       : W.map(([a, s, l]) => {
@@ -7801,8 +7813,8 @@ function dayActs(M, o) {
               m,
               [
                 ...new Set(
-                  M.H.slice(m.a, m.e)
-                    .map(h => missingFor(M, a, h))
+                  model.H.slice(m.a, m.e)
+                    .map(h => missingFor(model, a, h))
                     .filter(Boolean)
                 )
               ].join(' and ')
@@ -7814,19 +7826,19 @@ function dayActs(M, o) {
 
 // the app's own heads-up, for the first stretch over 100 as far as the charts reach. A state's own air alert
 // takes its place
-function airAlert(M) {
-  const H = M.H.slice(0, HOURS_AHEAD),
-    i = H.findIndex(x => x.air > 100);
+function airAlert(model) {
+  const hours = model.H.slice(0, HOURS_AHEAD),
+    i = hours.findIndex(x => x.air > 100);
   if (i < 0) return null;
   let e = i;
-  while (e < H.length && H[e].air > 100) e++;
-  const p = H.slice(i, e).reduce((a, x) => (x.air > a.air ? x : a)),
+  while (e < hours.length && hours[e].air > 100) e++;
+  const p = hours.slice(i, e).reduce((a, x) => (x.air > a.air ? x : a)),
     b = airBandOf(p.air),
-    at = `${hourLabel(p.h)}${p.d == M.nd ? ' today' : ' ' + shortDay(p.d).slice(0, 3)}`,
-    z = e < H.length ? `${hourLabel(H[e].h)} ${shortDay(H[e].d)}` : '',
+    at = `${hourLabel(p.h)}${p.d == model.nd ? ' today' : ' ' + shortDay(p.d).slice(0, 3)}`,
+    z = e < hours.length ? `${hourLabel(hours[e].h)} ${shortDay(hours[e].d)}` : '',
     sm = i
       ? `May reach ${p.air} around ${at}`
-      : `${H[0].air} now${p.air > H[0].air ? `, up to ${p.air} around ${at}` : ''}`;
+      : `${hours[0].air} now${p.air > hours[0].air ? `, up to ${p.air} around ${at}` : ''}`;
   return {
     event: i ? 'Unhealthy air ahead' : 'Unhealthy air now',
     ends: 0,
@@ -7837,7 +7849,7 @@ function airAlert(M) {
     parts: [
       [
         'When',
-        `${i ? `From ${hourLabel(H[i].h)} ${shortDay(H[i].d)}` : 'Now'}${z ? ` until about ${z}` : `, through the next ${HOURS_AHEAD} hours`}. ` +
+        `${i ? `From ${hourLabel(hours[i].h)} ${shortDay(hours[i].d)}` : 'Now'}${z ? ` until about ${z}` : `, through the next ${HOURS_AHEAD} hours`}. ` +
           `Highest around ${at}, at ${p.air} (${b[1].toLowerCase()}).`
       ],
       [
@@ -8207,8 +8219,8 @@ function cloudsOf(c) {
 }
 // the clouds a forecast gives for a later time. Their height and type come from the same forecast as the
 // Clouds row, the cover in all from weather.gov, as in the words above the sky
-function cloudsAt(M, ms, sky, t) {
-  const m = M.met,
+function cloudsAt(model, ms, sky, t) {
+  const m = model.met,
     g = f => modelValueAt(m, ms, f);
   if (sky == null && !m) return null;
   const R = cloudsOf({
@@ -8217,7 +8229,7 @@ function cloudsAt(M, ms, sky, t) {
       md: g('md'),
       hi: g('hi'),
       r: g('r') ?? 0,
-      t: t ?? M.cur.t,
+      t: t ?? model.cur.t,
       raw: '',
       vis: null,
       mi: null,
@@ -8231,26 +8243,26 @@ function cloudsAt(M, ms, sky, t) {
 }
 // what is up there now, and how much of the sky it covers in all. Null while neither the station nor the
 // forecast has answered
-function cloudNow(M) {
-  const s = M.stn,
-    m = M.met;
+function cloudNow(model) {
+  const s = model.stn,
+    m = model.met;
   if (!m && !(s && s.cl)) return null;
-  if (M.cln) return M.cln;
+  if (model.cln) return model.cln;
   const R = cloudsOf({
     L: s ? s.cl : null,
-    lo: modelValueAt(m, M.ms, 'lo'),
-    md: modelValueAt(m, M.ms, 'md'),
-    hi: modelValueAt(m, M.ms, 'hi'),
-    r: modelValueAt(m, M.ms, 'r') ?? 0,
-    t: M.cur.t,
+    lo: modelValueAt(m, model.ms, 'lo'),
+    md: modelValueAt(m, model.ms, 'md'),
+    hi: modelValueAt(m, model.ms, 'hi'),
+    r: modelValueAt(m, model.ms, 'r') ?? 0,
+    t: model.cur.t,
     raw: s ? s.raw : '',
     vis: s && s.vis != null ? s.vis / 1609.34 : null,
     mi: s ? s.mi : null,
-    up: M.up
+    up: model.up
   });
-  R.sn = /SN/.test(s ? s.raw || '' : '') || M.cur.t <= 33;
+  R.sn = /SN/.test(s ? s.raw || '' : '') || model.cur.t <= 33;
   R.cov = R.S.length ? Math.round(highest(R.S.map(x => x.c))) : 0;
-  return (M.cln = R);
+  return (model.cln = R);
 }
 
 const partsFor = d => {
@@ -8558,33 +8570,36 @@ const nearCity = ([a, o]) => {
   return c[1] < 220 ? c[0] : '';
 };
 
-const dayWord = (M, d) => (d == M.nd ? 'today' : d == nextDate(M.nd) ? 'tomorrow' : dayNameOf(d)),
-  onDay = (M, d) => (d == M.nd || d == nextDate(M.nd) ? dayWord(M, d) : 'on ' + dayNameOf(d));
-const outRuns = (M, o) =>
-    goodWindows(M, activityRules({ ...o, lim: o.lim || {} }, 'walk'), o.air, M.H.length),
+const dayWord = (model, d) => (d == model.nd ? 'today' : d == nextDate(model.nd) ? 'tomorrow' : dayNameOf(d)),
+  onDay = (model, d) => (d == model.nd || d == nextDate(model.nd) ? dayWord(model, d) : 'on ' + dayNameOf(d));
+const outRuns = (model, o) =>
+    goodWindows(model, activityRules({ ...o, lim: o.lim || {} }, 'walk'), o.air, model.H.length),
   longest = q => q.slice().sort((x, y) => y.e - y.a - (x.e - x.a))[0],
   runOn = (R, d) => longest(R.filter(r => r.d == d));
-const degs = (M, r) => {
-    const T = M.H.slice(r.a, r.e).map(x => x.t),
+const degs = (model, r) => {
+    const T = model.H.slice(r.a, r.e).map(x => x.t),
       l = lowest(T),
       h = highest(T);
     return h - l < 4 ? degreesText(h) : shownDegrees(l) + '–' + degreesText(h);
   },
   spanN = r => (r.a == 0 ? 'now ' : '') + windowText(r);
 // the forecast for a day counts as known once it reaches late afternoon
-const reaches = (M, d) => M.H.some(x => x.d == d && x.h >= 16 && x.wind != null && x.pop != null);
+const reaches = (model, d) => model.H.some(x => x.d == d && x.h >= 16 && x.wind != null && x.pop != null);
 // why a day has no good stretch: what rules out the most of its daylight
-function whyNot(M, o, d) {
+function whyNot(model, o, d) {
   const r = activityRules({ ...o, lim: o.lim || {} }, 'walk'),
-    H = M.H.filter(x => x.d == d && sunHeightsIn(M, x)[1] > -0.83);
-  if (!H.length) return '';
-  if (!H.some(x => x.wind != null && x.pop != null)) return 'No forecast that far yet';
+    hours = model.H.filter(x => x.d == d && sunHeightsIn(model, x)[1] > -0.83);
+  if (!hours.length) return '';
+  if (!hours.some(x => x.wind != null && x.pop != null)) return 'No forecast that far yet';
   const f = x => x.fx ?? x.t,
-    P = H.reduce((a, x) => ((x.pop ?? -1) > (a.pop ?? -1) ? x : a)),
+    P = hours.reduce((a, x) => ((x.pop ?? -1) > (a.pop ?? -1) ? x : a)),
     k = P.kind || (P.t <= 33 ? 'snow' : 'rain'),
-    fm = highest(H.map(f));
+    fm = highest(hours.map(f));
   const C = [
-    [x => M.stop && M.stop.some(s => !s.wet && x.ms + 36e5 > s.from && x.ms < s.to), () => 'Storm warning'],
+    [
+      x => model.stop && model.stop.some(s => !s.wet && x.ms + 36e5 > s.from && x.ms < s.to),
+      () => 'Storm warning'
+    ],
     [
       x => x.pop > r.p || x.kind == 'storms',
       () => `${capitalize(k)} ${P.pop >= 60 ? 'likely' : 'possible'}, ${P.pop}% around ${hourLabel(P.h)}`
@@ -8594,10 +8609,10 @@ function whyNot(M, o, d) {
       () => (fm < r.f[0] ? `Too cold, feels like ${degreesText(fm)} at best` : 'Too cold for long')
     ],
     [x => f(x) > r.f[1], () => `Too hot, feels like up to ${degreesText(fm)}`],
-    [x => x.wind > r.w[1], () => `Too windy, up to ${highest(H.map(x => x.wind))} mph`],
+    [x => x.wind > r.w[1], () => `Too windy, up to ${highest(hours.map(x => x.wind))} mph`],
     [x => x.air > o.air, () => 'Unhealthy air']
   ]
-    .map(([t, s]) => [H.filter(t).length, s])
+    .map(([t, s]) => [hours.filter(t).length, s])
     .reduce((a, b) => (b[0] > a[0] ? b : a));
   return C[0] ? C[1]() : 'No good stretch';
 }
@@ -8614,35 +8629,35 @@ function spells(H, k, least) {
   });
   return R.map(r => ({ ...r, more: r.e < H.length ? H[r.e][k] == null : true }));
 }
-const mild = M => average(M.days.filter(Boolean).map(x => x.hi)) >= 55,
-  growing = M => mild(M) && lowest(M.days.filter(Boolean).map(x => x.lo)) > 32;
-function jobsFor(M, o) {
+const mild = model => average(model.days.filter(Boolean).map(x => x.hi)) >= 55,
+  growing = model => mild(model) && lowest(model.days.filter(Boolean).map(x => x.lo)) > 32;
+function jobsFor(model, o) {
   // each job: when, why, and the stretch of time it is about
-  const H = M.src.hours,
-    i0 = H.length - M.H.length,
+  const hours = model.src.hours,
+    i0 = hours.length - model.H.length,
     J = [],
     H1 = 36e5,
-    tm = nextDate(M.nd),
-    W = d => dayWord(M, d),
+    tm = nextDate(model.nd),
+    W = d => dayWord(model, d),
     at = x => `${hourLabel(x.h)} ${W(x.d)}`,
     add = (k, t, by, y, from, to, due, rest) => {
       if (!o.off.includes(k)) J.push({ k, t, by, y, from, to, due, rest });
     };
-  const lowOver = (a, b) => lowest(H.slice(a, b).map(x => x.t)),
+  const lowOver = (a, b) => lowest(hours.slice(a, b).map(x => x.t)),
     L = f => jobLimit(o, f),
     inches = (s, say) => {
       const n = say == snowAmountText && s.v >= 3 ? String(Math.round(s.v)) : say(s.v);
       return `About ${n}${s.more ? ' or more' : ''} ${n == '1' && !s.more ? 'inch' : 'inches'}`;
     },
-    end = i => (i < H.length ? H[i].ms : H[H.length - 1].ms + H1),
-    hh = i => H[Math.min(i, H.length - 1)];
+    end = i => (i < hours.length ? hours[i].ms : hours[hours.length - 1].ms + H1),
+    hh = i => hours[Math.min(i, hours.length - 1)];
   // snow, and freezing rain, which wants salt too
-  const S = spells(H, 'snow', 0.02).filter(s => s.v >= L('snow')),
+  const S = spells(hours, 'snow', 0.02).filter(s => s.v >= L('snow')),
     s1 = S.find(s => s.a > i0 && s.a < i0 + 72),
-    ice = H.findIndex((x, i) => i > i0 && i < i0 + 72 && x.kind == 'freezing rain' && x.pop >= 50),
+    ice = hours.findIndex((x, i) => i > i0 && i < i0 + 72 && x.kind == 'freezing rain' && x.pop >= 50),
     sa = s1 && !(ice >= 0 && ice < s1.a) ? s1.a : ice;
   if (sa >= 0) {
-    const x = H[sa],
+    const x = hours[sa],
       deep = lowOver(sa, sa + 12) < 15;
     add(
       'salt',
@@ -8661,12 +8676,12 @@ function jobsFor(M, o) {
   }
   // rain or meltwater that freezes later on
   else {
-    const z = iceAhead(M);
+    const z = iceAhead(model);
     if (z)
       add(
         'salt',
         'Put salt on the wet spots',
-        z.now ? 'Now' : 'Before ' + at(H[z.a]),
+        z.now ? 'Now' : 'Before ' + at(hours[z.a]),
         z.k == 'melt'
           ? 'Melted snow can freeze again on steps and walks.'
           : 'Rain can freeze on steps and walks.',
@@ -8680,7 +8695,7 @@ function jobsFor(M, o) {
       const x = hh(s.e);
       return x.h < 8 ? x.d : nextDate(x.d);
     },
-    s2 = S.find(s => s.a < i0 + 96 && (morn(s) > M.nd || (morn(s) == M.nd && M.nh < 12)));
+    s2 = S.find(s => s.a < i0 + 96 && (morn(s) > model.nd || (morn(s) == model.nd && model.nh < 12)));
   if (s2) {
     const d = morn(s2),
       x = hh(s2.e),
@@ -8689,32 +8704,32 @@ function jobsFor(M, o) {
     add(
       'shovel',
       'Clear the drive',
-      d == M.nd ? 'This morning' : `By ${d == tm ? 'tomorrow' : dayNameOf(d)} morning`,
-      `${inches(s2, snowAmountText)}, ${done ? 'which has ended' : `ending around ${at(x)}`}.${c <= 20 && s2.e < H.length ? ` It hardens as it falls to ${degreesText(c)}.` : ''}`,
-      H[s2.a].ms,
+      d == model.nd ? 'This morning' : `By ${d == tm ? 'tomorrow' : dayNameOf(d)} morning`,
+      `${inches(s2, snowAmountText)}, ${done ? 'which has ended' : `ending around ${at(x)}`}.${c <= 20 && s2.e < hours.length ? ` It hardens as it falls to ${degreesText(c)}.` : ''}`,
+      hours[s2.a].ms,
       end(s2.e),
       Date.parse(d + 'T14:00Z'),
       12
     );
   }
   // deep cold
-  const c = H.findIndex((x, i) => i >= i0 && i < i0 + 120 && x.t <= L('cold'));
+  const c = hours.findIndex((x, i) => i >= i0 && i < i0 + 120 && x.t <= L('cold'));
   if (c >= 0) {
-    const x = H[c],
+    const x = hours[c],
       q = nightOfDay(x),
       lo = lowOver(c, c + 30),
       nite = x.h >= 17 || x.h < 10;
     let e = c;
-    while (e < H.length && H[e].t <= L('cold') + 5) e++;
+    while (e < hours.length && hours[e].t <= L('cold') + 5) e++;
     add(
       'tap',
       'Let a faucet drip',
       c == i0
         ? 'Now'
         : nite
-          ? q == M.nd
+          ? q == model.nd
             ? 'Tonight'
-            : q < M.nd
+            : q < model.nd
               ? 'This morning'
               : dayNameOf(q) + ' night'
           : capitalize(W(x.d)),
@@ -8726,10 +8741,10 @@ function jobsFor(M, o) {
     );
   }
   // the growing season: mild days and no frost
-  const dd = M.days.filter(Boolean),
-    warm = mild(M),
-    grow = growing(M),
-    RN = spells(H, 'rain', 0.008),
+  const dd = model.days.filter(Boolean),
+    warm = mild(model),
+    grow = growing(model),
+    RN = spells(hours, 'rain', 0.008),
     r1 = RN.find(r => r.e > i0 && r.v >= 0.1 && r.a < i0 + 96),
     r2 = RN.find(r => r.e > i0 && r.v >= L('rain') && r.a < i0 + 84);
   if (grow && r1 && r1.a > i0) {
@@ -8742,9 +8757,9 @@ function jobsFor(M, o) {
         x.t >= 45 &&
         x.t <= 95 &&
         x.wind <= 25 &&
-        !H.slice(Math.max(0, i - 8), i).some(y => y.rain >= 0.008 || y.pop > 50),
+        !hours.slice(Math.max(0, i - 8), i).some(y => y.rain >= 0.008 || y.pop > 50),
       R = [];
-    H.forEach((x, i) => {
+    hours.forEach((x, i) => {
       if (!ok(x, i)) return;
       const l = R[R.length - 1];
       if (l && l.e == i && l.d == x.d) l.e++;
@@ -8758,98 +8773,98 @@ function jobsFor(M, o) {
         'mow',
         'Mow the lawn',
         `${capitalize(W(b.d))} ${spanN({ ...b, a: b.a - i0, e: b.e - i0 })}`,
-        `${b.a == i0 ? 'The grass is dry now' : 'The dew is gone by then'}, and rain ${onDay(M, H[r1.a].d)} leaves it wet.`,
-        H[i0].ms,
-        H[r1.a].ms,
-        H[b.a].ms,
+        `${b.a == i0 ? 'The grass is dry now' : 'The dew is gone by then'}, and rain ${onDay(model, hours[r1.a].d)} leaves it wet.`,
+        hours[i0].ms,
+        hours[r1.a].ms,
+        hours[b.a].ms,
         96
       );
   }
   if (grow && r2) {
-    const u = H[Math.min(r2.e + 47, H.length - 1)];
+    const u = hours[Math.min(r2.e + 47, hours.length - 1)];
     add(
       'water',
       'Skip the sprinklers',
       'Until ' + W(u.d),
-      `${inches(r2, rainAmountText)} of rain ${r2.a <= i0 ? 'now' : onDay(M, H[r2.a].d)}.`,
-      H[r2.a].ms,
+      `${inches(r2, rainAmountText)} of rain ${r2.a <= i0 ? 'now' : onDay(model, hours[r2.a].d)}.`,
+      hours[r2.a].ms,
       end(r2.e + 48),
-      H[i0].ms,
+      hours[i0].ms,
       0
     );
   }
   // strong wind
-  const g = H.findIndex((x, i) => i >= i0 && i < i0 + 96 && x.gust >= L('gust'));
+  const g = hours.findIndex((x, i) => i >= i0 && i < i0 + 96 && x.gust >= L('gust'));
   if (g >= 0) {
     let e = g;
-    H.slice(g, g + 24).forEach((x, i) => {
+    hours.slice(g, g + 24).forEach((x, i) => {
       if (x.gust >= L('gust')) e = g + i + 1;
     });
     add(
       'wind',
       warm ? 'Bring in cushions and umbrellas' : 'Tie down loose things outside',
-      g == i0 ? 'Now' : 'Before ' + at(H[g]),
-      `Gusts up to ${highest(H.slice(g, e).map(x => x.gust))} mph.`,
-      H[g].ms,
+      g == i0 ? 'Now' : 'Before ' + at(hours[g]),
+      `Gusts up to ${highest(hours.slice(g, e).map(x => x.gust))} mph.`,
+      hours[g].ms,
       end(e),
-      H[g].ms,
+      hours[g].ms,
       12
     );
   }
   // paint needs two dry days before it, one after, and mild air all along
   if (grow) {
     const p = dd.find(x => {
-      const a = H.findIndex(y => y.d == x.d && y.h == 9);
+      const a = hours.findIndex(y => y.d == x.d && y.h == 9);
       if (a < 48 || a < i0) return false;
-      const all = H.slice(a - 48, a + 34),
-        day = H.slice(a, a + 9);
+      const all = hours.slice(a - 48, a + 34),
+        day = hours.slice(a, a + 9);
       return (
         all.length == 82 &&
         all.every(y => y.pop != null && y.pop <= 25 && !(y.rain >= 0.008)) &&
         day.every(y => y.t >= 50 && y.t <= 90 && y.wind <= 15) &&
-        H.slice(a, a + 34).every(y => y.t >= 40)
+        hours.slice(a, a + 34).every(y => y.t >= 40)
       );
     });
     if (p) {
-      const a = H.findIndex(y => y.d == p.d && y.h == 9);
+      const a = hours.findIndex(y => y.d == p.d && y.h == 9);
       add(
         'paint',
         'Paint or stain outside',
         capitalize(W(p.d)),
         'Two dry days before it, one after, and mild air.',
-        H[a].ms,
-        H[a].ms + 24 * H1,
-        H[a].ms,
+        hours[a].ms,
+        hours[a].ms + 24 * H1,
+        hours[a].ms,
         13 * 24
       );
     }
   }
-  J.push(...saverJobs(M, L, o.off));
+  J.push(...saverJobs(model, L, o.off));
   // and the ones this person added, which all run on the rules in own.js
   for (const j of HOUSE_JOBS)
     if (j.own && !o.off.includes(j.k)) {
-      const r = ownJob(M, j);
+      const r = ownJob(model, j);
       if (r) J.push({ k: j.k, t: j.n, ...r });
     }
   const late = j => (['fresh', 'shut', 'sunin', 'leak'].includes(j.k) ? 1 : 0);
   return J.sort((a, b) => late(a) - late(b) || a.due - b.due);
 }
 // ticked off: gone until this spell of weather is over. 'done' holds when each one may come back
-const jobsLeft = (M, o, done = {}) => jobsFor(M, o).filter(j => !(done[j.k] > j.from));
+const jobsLeft = (model, o, done = {}) => jobsFor(model, o).filter(j => !(done[j.k] > j.from));
 const jobUntil = (j, ms) => Math.max(j.to, ms) + j.rest * 36e5;
 // ---- fresh air, and small ways to save on heating and cooling. On until you switch them off ----
-function saverJobs(M, L, off) {
-  const H = M.H.slice(0, 48),
+function saverJobs(model, L, off) {
+  const hours = model.H.slice(0, 48),
     J = [],
     H1 = 36e5,
-    W = d => dayWord(M, d),
-    tm = nextDate(M.nd),
+    W = d => dayWord(model, d),
+    tm = nextDate(model.nd),
     add = (k, t, by, y, from, to, due, rest) => {
       if (!off.includes(k)) J.push({ k, t, by, y, from, to, due, rest });
     },
-    of = d => M.H.filter(x => x.d == d),
+    of = d => model.H.filter(x => x.d == d),
     hiOf = d => highest(of(d).map(x => x.t)),
-    end = i => H[Math.min(i, H.length - 1)].ms + (i < H.length ? 0 : H1);
+    end = i => hours[Math.min(i, hours.length - 1)].ms + (i < hours.length ? 0 : H1);
   const calm = (x, air) =>
       x.wind != null &&
       x.wind <= 15 &&
@@ -8858,10 +8873,10 @@ function saverJobs(M, L, off) {
       !(x.rain >= 0.01) &&
       x.kind != 'storms' &&
       !(x.air > air) &&
-      !M.smoke,
+      !model.smoke,
     runs = (f, least) => {
       const R = [];
-      H.forEach((x, i) => {
+      hours.forEach((x, i) => {
         if (!f(x)) return;
         const l = R[R.length - 1];
         if (l && l.e == i) l.e++;
@@ -8869,25 +8884,26 @@ function saverJobs(M, L, off) {
       });
       return R.filter(r => r.e - r.a >= least);
     },
-    clean = r => (H.slice(r.a, r.e).every(x => x.air == null) ? ' Air quality isn’t known right now.' : '');
+    clean = r =>
+      hours.slice(r.a, r.e).every(x => x.air == null) ? ' Air quality isn’t known right now.' : '';
   // windows: mild, dry, clean air. On a hot day that is the night before or after it, and then the point is
   // to close them again
   const lo = L('wlo'),
     hi = L('whi'),
     R = runs(x => x.t >= lo && x.t <= hi && !(x.dew > 60) && calm(x, 60), 3),
-    r = R.find(r => r.d == M.nd || r.a < 18) || R[0];
+    r = R.find(r => r.d == model.nd || r.a < 18) || R[0];
   if (r) {
-    const T = H.slice(r.a, r.e).map(x => x.t),
-      next = H.slice(r.e, r.e + 12),
+    const T = hours.slice(r.a, r.e).map(x => x.t),
+      next = hours.slice(r.e, r.e + 12),
       hot = next.length ? highest(next.map(x => x.t)) : 0,
       nite = r.h >= 17 || r.h < 5,
       cool = hot > hi + 3,
-      z = H[Math.min(r.e, H.length - 1)],
+      z = hours[Math.min(r.e, hours.length - 1)],
       by =
         r.a == 0
-          ? `Now${r.e < H.length ? `, until ${hourLabel(z.h)}${z.d == M.nd ? '' : ' ' + W(z.d)}` : ''}`
+          ? `Now${r.e < hours.length ? `, until ${hourLabel(z.h)}${z.d == model.nd ? '' : ' ' + W(z.d)}` : ''}`
           : nite && r.e - r.a < 16
-            ? `${r.d == M.nd ? 'Tonight' : capitalize(W(r.d)) + ' night'} ${windowText(r)}`
+            ? `${r.d == model.nd ? 'Tonight' : capitalize(W(r.d)) + ' night'} ${windowText(r)}`
             : `${capitalize(W(r.d))} ${r.e - r.a >= 16 ? 'from ' + hourLabel(r.h) : windowText(r)}`,
       range =
         lowest(T) == highest(T)
@@ -8899,14 +8915,15 @@ function saverJobs(M, L, off) {
       by,
       `${capitalize(range)} and ` +
         `dry${clean(r) ? '' : ', with clean air'}.${cool ? ` Close them by ${hourLabel(z.h)}, before it heats up to ${degreesText(hot)}, and the AC can rest.` : ' Fresh air, and no heat or AC needed.'}${clean(r)}`,
-      H[r.a].ms,
+      hours[r.a].ms,
       end(r.e),
-      H[r.a].ms,
+      hours[r.a].ms,
       8
     );
   } else {
     // too cool to leave them open: a short airing at the warmest, driest hour of the day
-    const C = H.slice(0, 36)
+    const C = hours
+        .slice(0, 36)
         .map((x, i) => ({ x, i }))
         .filter(({ x }) => x.h >= 10 && x.h < 18 && x.t >= 35 && x.t < lo && x.wind <= 12 && calm(x, 50)),
       d = C.length && C[0].x.d,
@@ -8926,10 +8943,10 @@ function saverJobs(M, L, off) {
       );
   }
   for (const [d, late] of [
-    [M.nd, 15],
+    [model.nd, 15],
     [tm, 24]
   ]) {
-    if (d == M.nd && M.nh >= late) continue;
+    if (d == model.nd && model.nh >= late) continue;
     const D = of(d).filter(x => x.h >= 9 && x.h < 18),
       h = hiOf(d);
     if (!D.length) continue;
@@ -8942,7 +8959,7 @@ function saverJobs(M, L, off) {
       add(
         'shut',
         'Close the blinds on the sunny side',
-        d == M.nd && M.nh >= 9 ? 'Now, until evening' : `${capitalize(W(d))} by ${hourLabel(a.h)}`,
+        d == model.nd && model.nh >= 9 ? 'Now, until evening' : `${capitalize(W(d))} by ${hourLabel(a.h)}`,
         `Sun through the glass adds heat on a ${degreesText(h)} day. Save the oven and dryer for the evening.`,
         a.ms,
         D[D.length - 1].ms + H1,
@@ -8955,8 +8972,8 @@ function saverJobs(M, L, off) {
       add(
         'sunin',
         'Open the curtains on the sunny side',
-        `${capitalize(W(d))} ${windowText({ a: d == M.nd && S[0] === M.H[0] ? 0 : 1, e: (d == M.nd && S[0] === M.H[0] ? 0 : 1) + S[S.length - 1].h - S[0].h + 1, h: S[0].h })}`,
-        `Free heat from the sun on a ${degreesText(h)} day. Close them by ${clockText(M.sun[1])} to keep it in.`,
+        `${capitalize(W(d))} ${windowText({ a: d == model.nd && S[0] === model.H[0] ? 0 : 1, e: (d == model.nd && S[0] === model.H[0] ? 0 : 1) + S[S.length - 1].h - S[0].h + 1, h: S[0].h })}`,
+        `Free heat from the sun on a ${degreesText(h)} day. Close them by ${clockText(model.sun[1])} to keep it in.`,
         S[0].ms,
         S[S.length - 1].ms + H1,
         S[0].ms,
@@ -8969,59 +8986,59 @@ function saverJobs(M, L, off) {
       'leak',
       'Look for drafts',
       V.a == 0 ? `Now, until ${hourLabel((V.h + V.e - V.a) % 24)}` : `${capitalize(W(V.d))} ${windowText(V)}`,
-      `Cold wind up to ${highest(H.slice(V.a, V.e).map(x => x.wind))} mph shows the leaks. Feel around windows, doors and outlets, and seal what you find.`,
-      H[V.a].ms,
+      `Cold wind up to ${highest(hours.slice(V.a, V.e).map(x => x.wind))} mph shows the leaks. Feel around windows, doors and outlets, and seal what you find.`,
+      hours[V.a].ms,
       end(V.e),
-      H[V.a].ms,
+      hours[V.a].ms,
       30 * 24
     );
   return J;
 }
 
-function iceAhead(M) {
-  if (M.ice !== undefined) return M.ice;
-  const H = M.src.hours,
-    i0 = H.length - M.H.length,
-    n = Math.min(H.length, i0 + ICE_HOURS_AHEAD),
-    old = H.slice(0, i0).reduce((s, x) => s + (x.snow || 0), 0),
-    g = M.gnd && groundAt(M.gnd, M.now.ms, 1),
-    sure = i => i < i0 || H[i].pop == null || H[i].pop >= 40;
+function iceAhead(model) {
+  if (model.ice !== undefined) return model.ice;
+  const hours = model.src.hours,
+    i0 = hours.length - model.H.length,
+    n = Math.min(hours.length, i0 + ICE_HOURS_AHEAD),
+    old = hours.slice(0, i0).reduce((s, x) => s + (x.snow || 0), 0),
+    g = model.gnd && groundAt(model.gnd, model.now.ms, 1),
+    sure = i => i < i0 || hours[i].pop == null || hours[i].pop >= 40;
   const cover = i => {
-      if (g) return g.now >= 1 || H.slice(i0, i).reduce((s, x) => s + (x.snow || 0), 0) >= 1;
-      return old + H.slice(i0, i).reduce((s, x) => s + (x.snow || 0), 0) >= 1;
+      if (g) return g.now >= 1 || hours.slice(i0, i).reduce((s, x) => s + (x.snow || 0), 0) >= 1;
+      return old + hours.slice(i0, i).reduce((s, x) => s + (x.snow || 0), 0) >= 1;
     },
-    wet = i => H[i].rain >= 0.005 && H[i].t > 32 && sure(i),
-    z = i => H[i].kind == 'freezing rain' && sure(i);
+    wet = i => hours[i].rain >= 0.005 && hours[i].t > 32 && sure(i),
+    z = i => hours[i].kind == 'freezing rain' && sure(i);
   let e = null;
   for (let i = Math.max(1, i0 - 3); i < n && !e; i++) {
     if (i >= i0 && z(i)) {
       e = { a: i, k: 'zr' };
       break;
     }
-    if (!(H[i].t <= 32 && (H[i - 1].t > 32 || z(i - 1)))) continue; // the hour it drops to freezing
+    if (!(hours[i].t <= 32 && (hours[i - 1].t > 32 || z(i - 1)))) continue; // the hour it drops to freezing
     let rain = 0,
       last = -1,
       melt = 0,
       ml = -1;
     for (let j = i - 1; j >= Math.max(0, i - 12); j--) {
       if (wet(j)) {
-        rain += H[j].rain;
+        rain += hours[j].rain;
         if (last < 0) last = j;
       }
-      if (H[j].t >= 35 && cover(j)) {
+      if (hours[j].t >= 35 && cover(j)) {
         melt++;
         if (ml < 0) ml = j;
       }
     }
-    const dry = last < 0 ? 0 : H.slice(last + 1, i).filter(x => x.wind >= 10 && x.hum < 70).length;
+    const dry = last < 0 ? 0 : hours.slice(last + 1, i).filter(x => x.wind >= 10 && x.hum < 70).length;
     if (rain >= 0.02 && dry < 5) e = { a: i, k: 'rain', v: rain, l: last };
     else if (melt >= 3) e = { a: i, k: 'melt', l: ml };
   }
-  if (!e) return (M.ice = null);
+  if (!e) return (model.ice = null);
   let b = e.a,
     warm = 0;
-  while (b < H.length && b - e.a < 18) {
-    if (H[b].t >= 34) {
+  while (b < hours.length && b - e.a < 18) {
+    if (hours[b].t >= 34) {
       if (++warm > 1) {
         b--;
         break;
@@ -9029,30 +9046,31 @@ function iceAhead(M) {
     } else warm = 0;
     b++;
   }
-  b = Math.min(b, H.length - 1);
-  const lo = lowest(H.slice(e.a, b + 1).map(x => x.t));
-  if (b <= i0 || (e.k != 'zr' && lo > 31)) return (M.ice = null);
-  return (M.ice = { ...e, b, lo, from: H[e.a].ms, to: H[b].ms, now: e.a <= i0 });
+  b = Math.min(b, hours.length - 1);
+  const lo = lowest(hours.slice(e.a, b + 1).map(x => x.t));
+  if (b <= i0 || (e.k != 'zr' && lo > 31)) return (model.ice = null);
+  return (model.ice = { ...e, b, lo, from: hours[e.a].ms, to: hours[b].ms, now: e.a <= i0 });
 }
-function iceAlert(M) {
-  const e = iceAhead(M);
+function iceAlert(model) {
+  const e = iceAhead(model);
   if (!e) return null;
-  const H = M.src.hours,
-    w = x => (x.d == M.nd ? (x.h < 5 && M.nh < 5 ? 'this morning' : 'today') : shortDay(x.d).slice(0, 3)),
+  const hours = model.src.hours,
+    w = x =>
+      x.d == model.nd ? (x.h < 5 && model.nh < 5 ? 'this morning' : 'today') : shortDay(x.d).slice(0, 3),
     at = x => `${hourLabel(x.h)} ${w(x)}`,
-    a = H[e.a],
-    b = H[e.b],
+    a = hours[e.a],
+    b = hours[e.b],
     F = degreesText(32, SHOW_CELSIUS ? '°C' : '°'),
-    last = e.l >= 0 ? H[e.l] : null;
+    last = e.l >= 0 ? hours[e.l] : null;
   const why =
     e.k == 'zr'
       ? 'Freezing rain is in the forecast. It turns to ice as it lands.'
       : e.k == 'rain'
         ? `About ${rainAmountText(e.v) == '0' ? 'a trace' : rainAmountText(e.v) + ' inches'} of ` +
-          `rain ${last.ms < M.now.ms ? 'has fallen' : `falls by ${at(last)}`}, and then ` +
+          `rain ${last.ms < model.now.ms ? 'has fallen' : `falls by ${at(last)}`}, and then ` +
           `it ${e.now ? 'has dropped' : 'drops'} to freezing${e.now ? '' : ` around ${at(a)}`}, on the way ` +
           `to ${degreesText(e.lo)}. Water that hasn’t dried can freeze.`
-        : `Snow ${last.ms < M.now.ms ? 'has been melting' : 'melts'} above freezing, and then ` +
+        : `Snow ${last.ms < model.now.ms ? 'has been melting' : 'melts'} above freezing, and then ` +
           `it ${e.now ? 'has dropped' : 'drops'} below ${F}${e.now ? '' : ` around ${at(a)}`}, on the way ` +
           `to ${degreesText(e.lo)}. Meltwater can freeze again.`;
   return {
@@ -9085,14 +9103,15 @@ const readingUsable = (ms, now) => now - ms <= OLDEST_READING_MS && now - ms > -
 // the forecast at any minute, straight from hour to hour. Hours that came with an older forecast are moved to
 // join the new one, so a new forecast is never taken for a change in the weather
 function tempLine(src, key = 't') {
-  const H =
+  const hours =
       key == 't' ? src.hours : src.hours.filter(x => x[key] != null).map(x => ({ ms: x.ms, t: x[key] })),
-    n = src.f0 ? H.findIndex(x => x.ms >= src.f0) : 0,
-    d = i => (H[i] && H[i + 1] && H[i + 1].ms - H[i].ms == 36e5 ? H[i + 1].t - H[i].t : null);
-  let P = H.map(x => [x.ms, x.t]);
+    n = src.f0 ? hours.findIndex(x => x.ms >= src.f0) : 0,
+    d = i =>
+      hours[i] && hours[i + 1] && hours[i + 1].ms - hours[i].ms == 36e5 ? hours[i + 1].t - hours[i].t : null;
+  let P = hours.map(x => [x.ms, x.t]);
   if (n > 0) {
     const s = [d(n), n > 1 ? d(n - 2) : null].filter(x => x != null),
-      off = H[n].t - (s.length ? s.reduce((a, b) => a + b, 0) / s.length : 0) - H[n - 1].t;
+      off = hours[n].t - (s.length ? s.reduce((a, b) => a + b, 0) / s.length : 0) - hours[n - 1].t;
     P = P.map((p, i) => (i < n ? [p[0], p[1] + off] : p));
   }
   return ms => {
@@ -9157,9 +9176,9 @@ function temperatureNow(src, L, ms) {
   };
 }
 const readingsNow = () => {
-  const k = placeKey(placeNow()),
-    o = !PREVIEW_SNAPSHOT && state.obs[k],
-    d = state.data[k];
+  const key = placeKey(placeNow()),
+    o = !PREVIEW_SNAPSHOT && state.obs[key],
+    d = state.data[key];
   return o && o.L && d ? temperatureNow(d, o.L, nowMs()) : null;
 };
 const distanceText = mi =>
@@ -9256,15 +9275,15 @@ const gapText = g => {
   const n = Math.abs(Math.round(SHOW_CELSIUS ? g / 1.8 : g));
   return `${n}° ${g > 0 ? 'warmer' : 'colder'}`;
 };
-const hourSay = (M, ms) => {
-  const q = inTimeZone(M.src.tz)(ms);
-  return hourLabel(q.h) + (q.d == M.nd ? '' : ' tomorrow');
+const hourSay = (model, ms) => {
+  const q = inTimeZone(model.src.tz)(ms);
+  return hourLabel(q.h) + (q.d == model.nd ? '' : ' tomorrow');
 };
 // one line under the top sentence, once the correction is big enough to notice
-const adjNote = M => {
-  const a = M.src.adj;
+const adjNote = model => {
+  const a = model.src.adj;
   return a && Math.abs(a.gap) >= 1.5
-    ? `<small class="adj">It’s ${gapText(a.gap)} than forecast, so the hours until ${hourSay(M, a.to)} are adjusted.</small>`
+    ? `<small class="adj">It’s ${gapText(a.gap)} than forecast, so the hours until ${hourSay(model, a.to)} are adjusted.</small>`
     : '';
 };
 // ---- what is normal for the date, and the records, from the closest station with at least 50 years behind
@@ -9439,9 +9458,9 @@ const jobText = (k, o) => {
   }[k]();
 };
 // ---- when a job of someone's own shows ----
-const inMonths = (M, mo, d) => {
+const inMonths = (model, mo, d) => {
   if (!mo) return true;
-  if (mo == 'grow') return growing(M);
+  if (mo == 'grow') return growing(model);
   const m = +d.slice(5, 7);
   return mo[0] <= mo[1] ? m >= mo[0] && m <= mo[1] : m >= mo[0] || m <= mo[1];
 };
@@ -9456,111 +9475,111 @@ function runsOf(H, test, gap) {
   });
   return R;
 }
-function evRuns(M, x) {
-  const H = M.src.hours,
-    hs = r => H.slice(r.a, r.e),
+function evRuns(model, x) {
+  const hours = model.src.hours,
+    hs = r => hours.slice(r.a, r.e),
     sum = (r, k) => hs(r).reduce((s, y) => s + (y[k] || 0), 0),
     most = v => !x.vx || v <= x.vx,
     ice = y => x.at != 'a' && y.kind == 'freezing rain' && y.pop >= 50;
   if (x.e == 'rain')
-    return runsOf(H, y => y.rain >= 0.008, 6)
+    return runsOf(hours, y => y.rain >= 0.008, 6)
       .map(r => ({ ...r, v: sum(r, 'rain') }))
       .filter(r => +r.v.toFixed(2) >= x.v && most(r.v));
   if (x.e == 'snow')
-    return runsOf(H, y => y.snow >= 0.02 || ice(y), 6)
+    return runsOf(hours, y => y.snow >= 0.02 || ice(y), 6)
       .map(r => ({ ...r, v: sum(r, 'snow'), ice: hs(r).some(ice) }))
       .filter(r => r.ice || (+r.v.toFixed(2) >= x.v && most(r.v)));
   if (x.e == 'wind')
-    return runsOf(H, y => (y.gust ?? y.wind) >= x.v, 6).map(r => ({
+    return runsOf(hours, y => (y.gust ?? y.wind) >= x.v, 6).map(r => ({
       ...r,
       v: highest(hs(r).map(y => y.gust ?? y.wind))
     }));
   if (x.e == 'storm')
-    return runsOf(H, y => y.kind == 'storms' && y.pop >= 30, 6).map(r => ({
+    return runsOf(hours, y => y.kind == 'storms' && y.pop >= 30, 6).map(r => ({
       ...r,
       v: highest(hs(r).map(y => y.pop))
     }));
-  return runsOf(H, y => (x.e == 'cold' ? y.t <= x.v : y.t >= x.v), 3).map(r => ({
+  return runsOf(hours, y => (x.e == 'cold' ? y.t <= x.v : y.t >= x.v), 3).map(r => ({
     ...r,
     v: (x.e == 'cold' ? lowest : highest)(hs(r).map(y => y.t))
   }));
 }
-function ownJob(M, x) {
-  const H = M.src.hours,
-    i0 = H.length - M.H.length,
+function ownJob(model, x) {
+  const hours = model.src.hours,
+    i0 = hours.length - model.H.length,
     H1 = 36e5,
-    tm = nextDate(M.nd),
-    W = d => dayWord(M, d),
-    hh = i => H[Math.min(i, H.length - 1)],
-    end = i => (i < H.length ? H[i].ms : H[H.length - 1].ms + H1),
+    tm = nextDate(model.nd),
+    W = d => dayWord(model, d),
+    hh = i => hours[Math.min(i, hours.length - 1)],
+    end = i => (i < hours.length ? hours[i].ms : hours[hours.length - 1].ms + H1),
     at = y => `${hourLabel(y.h)} ${W(y.d)}`,
-    now = H[i0].ms;
+    now = hours[i0].ms;
   if (x.ty == 'ev') {
     const say = r =>
       ({
         rain: () =>
           `About ${rainAmountText(r.v)} ${rainAmountText(r.v) == '1' ? 'inch' : 'inches'} of ` +
-          `rain ${r.a <= i0 ? (r.e > i0 ? 'now' : 'has fallen') : onDay(M, H[r.a].d)}.`,
+          `rain ${r.a <= i0 ? (r.e > i0 ? 'now' : 'has fallen') : onDay(model, hours[r.a].d)}.`,
         snow: () =>
           r.ice && r.v < 0.1
-            ? `Ice ${r.a <= i0 ? 'now' : onDay(M, H[r.a].d)}.`
+            ? `Ice ${r.a <= i0 ? 'now' : onDay(model, hours[r.a].d)}.`
             : `About ${snowAmountText(r.v)} ${snowAmountText(r.v) == '1' ? 'inch' : 'inches'} of ` +
-              `snow${r.ice ? ' and ice' : ''}${r.e <= i0 ? ', which has ended' : r.e < H.length ? `, ending around ${at(hh(r.e))}` : ''}.`,
+              `snow${r.ice ? ' and ice' : ''}${r.e <= i0 ? ', which has ended' : r.e < hours.length ? `, ending around ${at(hh(r.e))}` : ''}.`,
         wind: () => `Gusts up to ${r.v} mph.`,
         storm: () =>
-          `Thunderstorms, ${r.v}% around ${at(H.slice(r.a, r.e).reduce((a, y) => (y.pop > a.pop ? y : a)))}.`,
+          `Thunderstorms, ${r.v}% around ${at(hours.slice(r.a, r.e).reduce((a, y) => (y.pop > a.pop ? y : a)))}.`,
         cold: () => `Down to ${degreesText(r.v)}.`,
         hot: () => `Up to ${degreesText(r.v)}.`
       })[x.e]();
-    const R = evRuns(M, x).filter(r => inMonths(M, x.mo, H[r.a].d)),
+    const R = evRuns(model, x).filter(r => inMonths(model, x.mo, hours[r.a].d)),
       far = x.at == 'b' ? 96 : 120,
       rest = 12 + (x.rest || 0) * 24,
-      mk = (r, by, due, to = end(r.e)) => ({ by, y: say(r), from: H[r.a].ms, to, due, rest });
+      mk = (r, by, due, to = end(r.e)) => ({ by, y: say(r), from: hours[r.a].ms, to, due, rest });
     if (x.at == 'b') {
       const r = R.find(r => r.a > i0 && r.a < i0 + far);
       if (!r) return null;
-      const y = H[r.a],
+      const y = hours[r.a],
         q = nightOfDay(y);
       // frost in the small hours is a job for the evening before
       return mk(
         r,
-        x.e == 'cold' && y.h < 11 && q >= M.nd && (q > M.nd || M.nh < 20)
-          ? `By ${q == M.nd ? 'this evening' : q == tm ? 'tomorrow evening' : dayNameOf(q) + ' evening'}`
+        x.e == 'cold' && y.h < 11 && q >= model.nd && (q > model.nd || model.nh < 20)
+          ? `By ${q == model.nd ? 'this evening' : q == tm ? 'tomorrow evening' : dayNameOf(q) + ' evening'}`
           : 'Before ' + at(y),
         y.ms
       );
     }
     if (x.at == 's') {
       const n = x.hrs * H1,
-        r = R.find(r => r.a < i0 + 84 && end(r.e) + n > now && (r.e < H.length || r.a > i0));
+        r = R.find(r => r.a < i0 + 84 && end(r.e) + n > now && (r.e < hours.length || r.a > i0));
       if (!r) return null;
       const t = end(r.e) + n,
-        z = inTimeZone(M.src.tz)(t);
+        z = inTimeZone(model.src.tz)(t);
       return {
-        ...mk(r, 'Until ' + (z.d == M.nd ? hourLabel(z.h) + ' today' : W(z.d)), now, t),
+        ...mk(r, 'Until ' + (z.d == model.nd ? hourLabel(z.h) + ' today' : W(z.d)), now, t),
         rest: x.rest ? x.rest * 24 : 0
       };
     }
     if (x.at == 'a') {
-      const r = R.find(r => r.e > i0 - 24 && r.a < i0 + 72 && r.e < H.length);
-      return r ? mk(r, r.e <= i0 ? 'Now' : 'After ' + at(H[r.e]), Math.max(end(r.e), now)) : null;
+      const r = R.find(r => r.e > i0 - 24 && r.a < i0 + 72 && r.e < hours.length);
+      return r ? mk(r, r.e <= i0 ? 'Now' : 'After ' + at(hours[r.e]), Math.max(end(r.e), now)) : null;
     }
     const r = R.find(r => r.e > i0 && r.a < i0 + far);
     if (!r) return null;
-    const a = H[Math.max(r.a, i0)],
+    const a = hours[Math.max(r.a, i0)],
       z = hh(r.e),
       q = nightOfDay(a),
       nite = (a.h >= 17 || a.h < 10) && x.e == 'cold';
     return mk(
       r,
       r.a <= i0
-        ? r.e < H.length && r.e - i0 < 30
-          ? 'Now, until ' + (z.d == M.nd ? hourLabel(z.h) : at(z))
+        ? r.e < hours.length && r.e - i0 < 30
+          ? 'Now, until ' + (z.d == model.nd ? hourLabel(z.h) : at(z))
           : 'Now'
         : nite
-          ? q == M.nd
+          ? q == model.nd
             ? 'Tonight'
-            : q < M.nd
+            : q < model.nd
               ? 'This morning'
               : q == tm
                 ? 'Tomorrow night'
@@ -9572,13 +9591,13 @@ function ownJob(M, x) {
     );
   }
   if (x.ty == 'dry') {
-    if (!inMonths(M, x.mo, M.nd)) return null;
-    const N = H.slice(i0, i0 + x.days * 24);
+    if (!inMonths(model, x.mo, model.nd)) return null;
+    const N = hours.slice(i0, i0 + x.days * 24);
     if (N.length < x.days * 24 - 6 || N.some(y => y.rain == null && !(y.pop <= 30))) return null;
-    const was = H.slice(Math.max(0, i0 - 24), i0).reduce((s, y) => s + (y.rain || 0), 0),
+    const was = hours.slice(Math.max(0, i0 - 24), i0).reduce((s, y) => s + (y.rain || 0), 0),
       v = N.reduce((s, y) => s + (y.rain || 0), 0),
       hi = highest(
-        M.days
+        model.days
           .slice(0, x.days)
           .filter(Boolean)
           .map(d => d.hi)
@@ -9596,7 +9615,7 @@ function ownJob(M, x) {
       rest: (x.rest || 1) * 24
     };
   }
-  const R = goodRuns(M, x);
+  const R = goodRuns(model, x);
   if (!R.length) return null;
   const D = [...new Set(R.map(r => r.d))],
     b = runOn(R, D[0]),
@@ -9608,40 +9627,40 @@ function ownJob(M, x) {
         : D.length < 4
           ? capitalize(joinWithAnd(D.map(W), 'or'))
           : `${capitalize(W(D[0]))}, or ${D.length - 1} other days`,
-    y: `${D.length == 1 ? '' : one + ', '}${degs(M, b)}.${x.da >= 12 ? ` Dry for ${hoursWords(x.da)} after.` : x.db >= 12 ? ` Dry for ${hoursWords(x.db)} before.` : ''}${x.soon ? ' Then rain.' : ''}`,
+    y: `${D.length == 1 ? '' : one + ', '}${degs(model, b)}.${x.da >= 12 ? ` Dry for ${hoursWords(x.da)} after.` : x.db >= 12 ? ` Dry for ${hoursWords(x.db)} before.` : ''}${x.soon ? ' Then rain.' : ''}`,
     from: now,
     to: now,
-    due: M.H[b.a].ms,
+    due: model.H[b.a].ms,
     rest: (x.rest || 1) * 24
   };
 }
-const goodRuns = (M, x) =>
-  goodWindows(M, { ...x, lit: !x.lit || x.lit == 'day' ? 'work' : x.lit }, 100, M.H.length).filter(r =>
-    inMonths(M, x.mo, r.d)
+const goodRuns = (model, x) =>
+  goodWindows(model, { ...x, lit: !x.lit || x.lit == 'day' ? 'work' : x.lit }, 100, model.H.length).filter(
+    r => inMonths(model, x.mo, r.d)
   );
 // ---- what a rule would do in the forecast on screen, and when it does nothing, what is in the way ----
-function weekSay(M, x, job, air = 100) {
-  if (!M) return '';
-  M.has = M.has || {};
-  const W = d => dayWord(M, d),
+function weekSay(model, x, job, air = 100) {
+  if (!model) return '';
+  model.has = model.has || {};
+  const W = d => dayWord(model, d),
     off =
-      x.mo && !inMonths(M, x.mo, M.nd)
+      x.mo && !inMonths(model, x.mo, model.nd)
         ? x.mo == 'grow'
           ? 'It waits for mild days with no frost.'
           : `It shows only ${/^in/.test(monthsText(x.mo)) ? monthsText(x.mo) : 'from ' + monthsText(x.mo)}.`
         : '';
   if (job && x.ty != 'good') {
-    const r = ownJob(M, x);
+    const r = ownJob(model, x);
     return r
       ? `<b>This week:</b> it shows as “${r.by}”. ${r.y}`
       : `<b>This week:</b> it wouldn’t show. ${off || (x.ty == 'dry' ? 'It isn’t dry or warm enough for this.' : 'Nothing like that is in the forecast.')}`;
   }
-  const run = y => (job ? goodRuns(M, y) : goodWindows(M, y, air, M.H.length)),
+  const run = y => (job ? goodRuns(model, y) : goodWindows(model, y, air, model.H.length)),
     days = R => [...new Set(R.map(r => r.d))],
     D = days(run(x));
   if (D.length) return `<b>This week:</b> good ${joinWithAnd(D.map(W))}.`;
   if (off) return `<b>This week:</b> it wouldn’t show. ${off}`;
-  if (x.snow != null && !M.gnd)
+  if (x.snow != null && !model.gnd)
     return '<b>This week:</b> can’t tell yet. It needs the snow on the ground, which loads once this is on your list.';
   // the first limit that, on its own, keeps it from showing
   const free = {
@@ -9716,21 +9735,21 @@ function modelValueAt(m, ms, f = 'p') {
 }
 // ---- pressure: the line as measured, the forecast from here on (moved up or down to meet the measurement),
 // and which way it is going ----
-function pressOf(M) {
-  if (M.pz !== undefined) return M.pz;
-  const ms = M.ms,
-    P = M.stn ? M.stn.p : [],
+function pressOf(model) {
+  if (model.pz !== undefined) return model.pz;
+  const ms = model.ms,
+    P = model.stn ? model.stn.p : [],
     has = P.length > 1 && ms - P[P.length - 1][0] < 9e6,
-    now = has ? P[P.length - 1] : [ms, modelValueAt(M.met, ms)];
-  if (now[1] == null) return (M.pz = null);
-  const f0 = modelValueAt(M.met, now[0]),
+    now = has ? P[P.length - 1] : [ms, modelValueAt(model.met, ms)];
+  if (now[1] == null) return (model.pz = null);
+  const f0 = modelValueAt(model.met, now[0]),
     off = has && f0 != null && Math.abs(now[1] - f0) <= 8 ? now[1] - f0 : 0,
     at = t => {
-      const v = modelValueAt(M.met, t);
+      const v = modelValueAt(model.met, t);
       return v == null ? null : v + off;
     },
     F = [];
-  if (M.met)
+  if (model.met)
     for (let t = Math.ceil((now[0] + 6e5) / 36e5) * 36e5; t <= now[0] + HOURS_AHEAD * 36e5; t += 36e5) {
       const v = at(t);
       if (v == null) break;
@@ -9749,7 +9768,7 @@ function pressOf(M) {
       : Math.abs(d3) < 0.7
         ? 'Steady'
         : (d3 > 0 ? 'Rising ' : 'Falling ') + (Math.abs(d3) >= 2 ? 'quickly' : 'slowly');
-  return (M.pz = { P, F, now, has, d3, end, at, word });
+  return (model.pz = { P, F, now, has, d3, end, at, word });
 }
 const baroSay = z => {
   const up = 'Rising pressure usually means drier, calmer weather is on the way.',
@@ -9811,22 +9830,22 @@ const activityIcon = (a, z = 24) =>
   `<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${a.i}</svg>`;
 // one icon to tap for its name and hours. A dashed edge: it fits as far as anyone can tell, but a forecast
 // stops short
-const activityButton = (M, d, [a, r, g], z) => {
-  const t = `${a.n}, ${d == M.nd ? 'today' : shortDay(d)}: ${longSpan(r)}${g ? `. The ${g} forecast doesn’t reach that far yet` : ''}`;
+const activityButton = (model, d, [a, r, g], z) => {
+  const t = `${a.n}, ${d == model.nd ? 'today' : shortDay(d)}: ${longSpan(r)}${g ? `. The ${g} forecast doesn’t reach that far yet` : ''}`;
   return `<button data-say="${t}" aria-label="${t}" title="${t}"${g ? ' class="du"' : ''}>${activityIcon(a, z)}</button>`;
 };
 // under the 5 days: just the icons, two across, in a section that folds
-function dayIcons(M, o) {
+function dayIcons(model, o) {
   if (!activitiesShown(o).length) return '';
-  const A = dayActs(M, o),
-    D = M.days
+  const A = dayActs(model, o),
+    D = model.days
       .slice(0, 5)
       .map((x, i) => x && [x.d, A[i]])
       .filter(Boolean),
-    told = d => M.H.some(h => h.d == d && h.wind != null && h.pop != null);
+    told = d => model.H.some(h => h.d == d && h.wind != null && h.pop != null);
   const N = [
-    M.airErr ? 'Air quality didn’t answer, so it isn’t counted.' : '',
-    M.gndErr
+    model.airErr ? 'Air quality didn’t answer, so it isn’t counted.' : '',
+    model.gndErr
       ? `${activitiesShown(o)
           .filter(a => a.snow != null)
           .map(a => a.n)
@@ -9839,15 +9858,15 @@ function dayIcons(M, o) {
     'good',
     'Good to do',
     `<div ` +
-      `class="d5">${D.map(([d, L]) => `<div>${L.map(x => activityButton(M, d, x, 24)).join('') || `<em>${told(d) ? 'None' : '–'}</em>`}</div>`).join('')}</div>${N ? `<p class="cap">${N}</p>` : ''}`
+      `class="d5">${D.map(([d, L]) => `<div>${L.map(x => activityButton(model, d, x, 24)).join('') || `<em>${told(d) ? 'None' : '–'}</em>`}</div>`).join('')}</div>${N ? `<p class="cap">${N}</p>` : ''}`
   );
 }
 // at the end of each row of the 7 days: small icons (on a phone, eight at most in the space of six), and one
 // tap on a day names them all with their hours
-function weekIcons(M, o) {
+function weekIcons(model, o) {
   if (!activitiesShown(o).length) return null;
-  return dayActs(M, o).map((L, i) => {
-    const x = M.days[i];
+  return dayActs(model, o).map((L, i) => {
+    const x = model.days[i];
     if (!x) return '';
     const n = i ? shortDay(x.d) : 'Today',
       t = L.length
@@ -9855,7 +9874,7 @@ function weekIcons(M, o) {
         : '';
     return (
       `<td ` +
-      `class="ga">${t ? `<button data-say="${t}" aria-label="Good to do, ${t}"${L.length > 6 ? ' class="mny"' : ''}>${L.map(([a, , g], k) => `<span class="${g ? 'du' : ''}${L.length > 8 && k > 6 ? ' xt' : ''}">${activityIcon(a, 19)}</span>`).join('')}${L.length > 8 ? `<em class="mr">+${L.length - 7}</em>` : ''}</button>` : `<em>${M.H.some(h => h.d == x.d && h.wind != null && h.pop != null) ? 'None' : '–'}</em>`}</td>`
+      `class="ga">${t ? `<button data-say="${t}" aria-label="Good to do, ${t}"${L.length > 6 ? ' class="mny"' : ''}>${L.map(([a, , g], k) => `<span class="${g ? 'du' : ''}${L.length > 8 && k > 6 ? ' xt' : ''}">${activityIcon(a, 19)}</span>`).join('')}${L.length > 8 ? `<em class="mr">+${L.length - 7}</em>` : ''}</button>` : `<em>${model.H.some(h => h.d == x.d && h.wind != null && h.pop != null) ? 'None' : '–'}</em>`}</td>`
     );
   });
 }
@@ -9876,30 +9895,30 @@ const airHead = H => {
 const peakAirHour = H => H.reduce((a, x, i) => (x.air != null && (a < 0 || x.air > H[a].air) ? i : a), -1);
 // a line over the index's own bands; hours without a number are marked as not given, and no answer at all is
 // said out loud
-function airCurve(M, W = 360, Hh = 84) {
-  const H = M.H.slice(0, HOURS_AHEAD),
-    p = peakAirHour(H);
+function airCurve(model, W = 360, Hh = 84) {
+  const hours = model.H.slice(0, HOURS_AHEAD),
+    p = peakAirHour(hours);
   if (p < 0)
-    return M.airErr ? '<div class="cv"><h3>Air quality<span>no answer right now</span></h3></div>' : '';
-  const n = H.length,
-    top = Math.max(122, H[p].air * 1.18),
+    return model.airErr ? '<div class="cv"><h3>Air quality<span>no answer right now</span></h3></div>' : '';
+  const n = hours.length,
+    top = Math.max(122, hours[p].air * 1.18),
     X = i => (i / Math.max(n - 1, 1)) * W,
     Y = v => Hh - (v / top) * (Hh - 6),
     f = v => v.toFixed(1),
     runs = [];
   let r = null;
-  H.forEach((x, i) => {
+  hours.forEach((x, i) => {
     if (x.air == null) r = null;
     else {
       if (!r) runs.push((r = []));
       r.push([X(i), Y(x.air)]);
     }
   });
-  const last = H.reduce((a, x, i) => (x.air == null ? a : i), 0),
+  const last = hours.reduce((a, x, i) => (x.air == null ? a : i), 0),
     end = last < n - 1 ? X(last) : W,
     px = Math.max(Math.min(X(p), end - 14), 14),
-    up = Y(H[p].air) - 6,
-    py = up < 15 ? Y(H[p].air) + 16 : up,
+    up = Y(hours[p].air) - 6,
+    py = up < 15 ? Y(hours[p].air) + 16 : up,
     P = runs.flat();
   const B = AIR_BANDS.map((b, i) => ({
     n: b[1],
@@ -9927,10 +9946,10 @@ function airCurve(M, W = 360, Hh = 84) {
     return s ? `<text class="bn" x="${f(s[0])}" y="${f(s[1])}">${b.n}</text>` : '';
   };
   return (
-    `<div class="cv"><h3>Air quality${airHead(H)}</h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
+    `<div class="cv"><h3>Air quality${airHead(hours)}</h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
     `aria-label="Air quality, next ${HOURS_AHEAD} hours, ` +
-    `highest ${H[p].air}, ${airBandOf(H[p].air)[1].toLowerCase()}">${B.map(b => `<rect class="ab0" x="0" y="${f(b.y0)}" width="${f(end)}" height="${f(b.y1 - b.y0)}" fill="${b.c}"/>`).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>${W - end < 80 ? '' : `<text x="${f((end + W) / 2)}" y="${f(Hh / 2 + 8)}">Not given yet</text>`}`}${hourAxis(H, W, Hh)}${B.map(name).join('')}${runs.map(q => `<path class="ka li" d="M${q.map(z => z.map(f).join(' ')).join('L')}"/>`).join('')}<text ` +
-    `class="pk" x="${f(px)}" y="${f(py)}">${H[p].air}</text></svg></div>`
+    `highest ${hours[p].air}, ${airBandOf(hours[p].air)[1].toLowerCase()}">${B.map(b => `<rect class="ab0" x="0" y="${f(b.y0)}" width="${f(end)}" height="${f(b.y1 - b.y0)}" fill="${b.c}"/>`).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>${W - end < 80 ? '' : `<text x="${f((end + W) / 2)}" y="${f(Hh / 2 + 8)}">Not given yet</text>`}`}${hourAxis(hours, W, Hh)}${B.map(name).join('')}${runs.map(q => `<path class="ka li" d="M${q.map(z => z.map(f).join(' ')).join('L')}"/>`).join('')}<text ` +
+    `class="pk" x="${f(px)}" y="${f(py)}">${hours[p].air}</text></svg></div>`
   );
 }
 
@@ -9957,21 +9976,21 @@ const alertSheet = (A, ms, tz) =>
   `warnings">${UI_ICONS.x}</button>` +
   `</h2>${SHOW_CELSIUS && A.some(a => a.parts.some(p => /\bdegrees?\b|°|below zero|wind chill|heat ind|temperature/i.test(p[1]))) ? '<p>These are weather.gov’s own words, so temperatures in them are in Fahrenheit.</p>' : ''}${A.map(a => `<div class="fold al ${alertLevelClass(a.event)}"><h3>${escapeHtml(a.event)}</h3><p>${endWords(a, ms, tz)} ${a.air ? 'This is the app’s own heads-up, from a computer forecast for the area around you.' : `From the National Weather Service${a.office ? ', ' + escapeHtml(a.office) : ''}.`}</p>${a.parts.map(([h, t]) => `${h ? `<h4>${escapeHtml(h)}</h4>` : ''}<div>${escapeHtml(t)}</div>`).join('')}</div>`).join('')}</div>`;
 
-function drawCurve(M, t, ks, unit, lab, W = 360, Hh = 84) {
-  const H = M.H.slice(0, HOURS_AHEAD),
+function drawCurve(model, t, ks, unit, lab, W = 360, Hh = 84) {
+  const hours = model.H.slice(0, HOURS_AHEAD),
     main = ks[0][0],
-    all = ks.flatMap(k => H.map(x => x[k[0]]));
-  if (highest(H.map(x => x[main])) == null) return '';
+    all = ks.flatMap(k => hours.map(x => x[k[0]]));
+  if (highest(hours.map(x => x[main])) == null) return '';
   let lo = unit == '%' ? 0 : lowest(all),
     hi = unit == '%' ? 100 : highest(all);
   if (unit == ' mph') lo = 0;
-  const X = i => (i / Math.max(H.length - 1, 1)) * W,
+  const X = i => (i / Math.max(hours.length - 1, 1)) * W,
     up = Hh < 50 ? 14 : 22,
     Y = v => up + (1 - (v - lo) / (hi - lo || 1)) * (Hh - up - 4);
   const runs = k => {
       const r = [];
       let c = null;
-      H.forEach((x, i) => {
+      hours.forEach((x, i) => {
         if (x[k] == null) c = null;
         else {
           if (!c) r.push((c = []));
@@ -9982,12 +10001,12 @@ function drawCurve(M, t, ks, unit, lab, W = 360, Hh = 84) {
     },
     ln = r => 'M' + r.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L');
   let ax = '';
-  H.forEach((x, i) => {
+  hours.forEach((x, i) => {
     if (x.h % 12 == 0 && i > 3 && i < HOURS_AHEAD - 3)
       ax += `<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh + 14}">${x.h ? 'Noon' : shortDay(x.d)}</text>`;
   });
-  const pk = H.reduce(
-      (a, b, i) => (b[main] != null && (H[a][main] == null || b[main] > H[a][main]) ? i : a),
+  const pk = hours.reduce(
+      (a, b, i) => (b[main] != null && (hours[a][main] == null || b[main] > hours[a][main]) ? i : a),
       0
     ),
     lx = Math.min(Math.max(X(pk), 30), W - 30);
@@ -10008,16 +10027,16 @@ function drawCurve(M, t, ks, unit, lab, W = 360, Hh = 84) {
       .reverse()
       .join('')}<text ` +
     `class="pk" x="${lx}" ` +
-    `y="${Y(H[pk][main]) - 6}">${unit == '°' ? degreesText(H[pk][main]) : H[pk][main] + unit}</text>` +
+    `y="${Y(hours[pk][main]) - 6}">${unit == '°' ? degreesText(hours[pk][main]) : hours[pk][main] + unit}</text>` +
     `</svg></div>`
   );
 }
-function amtBars(M, k, W = 360, Hh = 84) {
+function amtBars(model, k, W = 360, Hh = 84) {
   const A = AMOUNT_KINDS[k],
     bk = k[0] + 'b',
-    H = M.H.slice(0, HOURS_AHEAD),
+    hours = model.H.slice(0, HOURS_AHEAD),
     B = [];
-  H.forEach((x, i) => {
+  hours.forEach((x, i) => {
     if (x[k] == null) return;
     const l = B[B.length - 1];
     if (l && l.id === x[bk] && l.b == i) ((l.v += x[k]), (l.b = i + 1));
@@ -10026,13 +10045,13 @@ function amtBars(M, k, W = 360, Hh = 84) {
   const tot = B.reduce((s, b) => s + b.v, 0),
     T = A.say(tot);
   if (tot < A.min) return '';
-  const more = H.some(x => x[k] == null) ? '+' : '';
-  const X = i => (i / Math.max(H.length - 1, 1)) * W,
-    kn = H.reduce((a, x, i) => (x[k] == null ? a : i + 1), 0),
-    xk = kn < H.length ? X(kn) : W,
+  const more = hours.some(x => x[k] == null) ? '+' : '';
+  const X = i => (i / Math.max(hours.length - 1, 1)) * W,
+    kn = hours.reduce((a, x, i) => (x[k] == null ? a : i + 1), 0),
+    xk = kn < hours.length ? X(kn) : W,
     top = Math.max(...B.map(b => b.v), k == 'snow' ? 1 : 0.1);
   let ax = '';
-  H.forEach((x, i) => {
+  hours.forEach((x, i) => {
     if (x.h % 12 == 0 && i > 3 && i < HOURS_AHEAD - 3)
       ax += `<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh + 14}">${x.h ? 'Noon' : shortDay(x.d)}</text>`;
   });
@@ -10055,14 +10074,14 @@ function amtBars(M, k, W = 360, Hh = 84) {
     `</div>`
   );
 }
-function chartGroupSummary(M, g, ids) {
-  const H = M.H.slice(0, HOURS_AHEAD),
-    top = f => H.reduce((a, x) => (f(x) != null && (!a || f(x) > f(a)) ? x : a), null),
-    dw = x => (x.d == M.nd ? 'today' : shortDay(x.d).slice(0, 3)),
+function chartGroupSummary(model, g, ids) {
+  const hours = model.H.slice(0, HOURS_AHEAD),
+    top = f => hours.reduce((a, x) => (f(x) != null && (!a || f(x) > f(a)) ? x : a), null),
+    dw = x => (x.d == model.nd ? 'today' : shortDay(x.d).slice(0, 3)),
     big = (t, on) => (on ? `<b>${t}</b>` : t),
     NA = 'no answer right now';
   if (g == 'gtemp') {
-    const T = H.map(x => x.t).filter(v => v != null);
+    const T = hours.map(x => x.t).filter(v => v != null);
     return T.length
       ? `${degreesText(Math.min(...T)).replace('°', '')} to ${degreesText(Math.max(...T))}`
       : '';
@@ -10070,11 +10089,11 @@ function chartGroupSummary(M, g, ids) {
   if (g == 'gwet') {
     const p = top(x => x.pop),
       k = ['snow', 'rain'].find(k => {
-        const z = M.amt[k] && sumOf(H, k);
+        const z = model.amt[k] && sumOf(hours, k);
         return z && z.v >= AMOUNT_KINDS[k].min;
       });
     if (k) {
-      const z = sumOf(H, k),
+      const z = sumOf(hours, k),
         n = AMOUNT_KINDS[k].say(z.v),
         w = top(x => x[k]);
       return big(
@@ -10105,29 +10124,29 @@ function chartGroupSummary(M, g, ids) {
         .join(', ');
     return o || NA;
   }
-  const z = pressOf(M);
+  const z = pressOf(model);
   if (!z || z.F.length < 6) return NA;
-  const V = H.map((x, i) => [x, i ? z.at(x.ms) : z.now[1]]).filter(p => p[1] != null),
+  const V = hours.map((x, i) => [x, i ? z.at(x.ms) : z.now[1]]).filter(p => p[1] != null),
     lo = V.reduce((a, b) => (b[1] < a[1] ? b : a)),
     hi = V.reduce((a, b) => (b[1] > a[1] ? b : a)),
     dn = z.now[1] - lo[1],
     up = hi[1] - z.now[1];
   return Math.max(dn, up) < 4 ? 'steady' : dn >= up ? `lowest ${dw(lo[0])}` : `highest ${dw(hi[0])}`;
 }
-function drawCurves(M, W, Hh, Hs, ids = CHART_KEYS, folds = 0) {
+function drawCurves(model, W, Hh, Hs, ids = CHART_KEYS, folds = 0) {
   const am = ids.includes('amt')
-      ? AMOUNT_KEYS.filter(k => M.amt[k])
-          .map(k => amtBars(M, k, W, Hs || Hh))
+      ? AMOUNT_KEYS.filter(k => model.amt[k])
+          .map(k => amtBars(model, k, W, Hs || Hh))
           .join('')
       : '',
     z = [W, (am && Hs) || Hh],
     C = {
-      air: () => airCurve(M, ...z),
-      uv: () => uvCurve(M, ...z),
+      air: () => airCurve(model, ...z),
+      uv: () => uvCurve(model, ...z),
       amt: () => am,
       pop: () =>
         drawCurve(
-          M,
+          model,
           'Rain, snow and cloud',
           [
             ['pop', 'kr'],
@@ -10139,7 +10158,7 @@ function drawCurves(M, W, Hh, Hs, ids = CHART_KEYS, folds = 0) {
         ),
       temp: () =>
         drawCurve(
-          M,
+          model,
           'Temperature',
           [
             ['t', 'kt'],
@@ -10149,8 +10168,8 @@ function drawCurves(M, W, Hh, Hs, ids = CHART_KEYS, folds = 0) {
           '<b class="kt">temperature</b>, <b class="kd">dew point</b>',
           ...z
         ),
-      wind: () => windCurve(M, ...z),
-      press: () => pressCurve(M, ...z)
+      wind: () => windCurve(model, ...z),
+      press: () => pressCurve(model, ...z)
     };
   let o = '';
   if (!folds) o = ids.map(k => C[k]()).join('');
@@ -10163,7 +10182,7 @@ function drawCurves(M, W, Hh, Hs, ids = CHART_KEYS, folds = 0) {
       if (!b) continue;
       const t = g[0] == 'gsun' && r.length < 2 ? (r[0] == 'uv' ? 'UV index' : 'Air quality') : g[1];
       if (b.split('<h3>').length == 2) b = b.replace(`<h3>${t}<span>`, '<h3><span>');
-      o += foldSec(g[0], t, b, chartGroupSummary(M, g[0], r));
+      o += foldSec(g[0], t, b, chartGroupSummary(model, g[0], r));
     }
   return o && `<section id="ahead"><h2>Next ${HOURS_AHEAD} hours</h2>${o}</section>`;
 }
@@ -10645,12 +10664,12 @@ const skyTabRow = (k, t, o) => {
     }</h3>${open ? `<div class="fb">${o.body()}</div>` : ''}</div>`
   );
 };
-function cloudCard(M, ahead, all) {
+function cloudCard(model, ahead, all) {
   // ahead: the cloud cover later on, in words
-  const s = M.stn,
-    m = M.met;
+  const s = model.stn,
+    m = model.met;
   if (!m && !(s && s.cl)) {
-    const e = M.metErr;
+    const e = model.metErr;
     return skyTabRow('kc', 'Clouds', {
       all,
       name: e ? 'No answer' : 'Checking',
@@ -10659,7 +10678,7 @@ function cloudCard(M, ahead, all) {
         `<p class="cap">${e ? 'The cloud readings didn’t come through. They’re asked for again in a few minutes.' : 'Getting the cloud readings…'}</p>`
     });
   }
-  const R = cloudNow(M),
+  const R = cloudNow(model),
     NM = { low: 'Low', mid: 'Middle', high: 'High', all: 'All heights' };
   const lab = (n, b, y) => {
     const x = R.S.find(q => q.b == b || q.b == 'all') || (b == 'mid' && R.S.find(q => q.k == 'ns'));
@@ -10682,9 +10701,9 @@ function cloudCard(M, ahead, all) {
       ahead
     ],
     pic:
-      `<svg class="csc${M.up ? '' : ' nt'}" viewBox="0 0 100 100" ` +
+      `<svg class="csc${model.up ? '' : ' nt'}" viewBox="0 0 100 100" ` +
       `aria-hidden="true">${cloudInk('cq')}<rect class="csk" width="100" ` +
-      `height="100"/>${R.S.length ? (M.up && R.m.k == 'cs' ? '<circle class="csu" cx="50" cy="44" r="9"/>' : '') + cloudSet(R, 'cq', 1) + (!M.up ? '' : R.m.k == 'cs' ? '<circle class="cha" cx="50" cy="44" r="27"/>' : R.m.k == 'as' && !R.S.some(s => s.b == 'low') ? cloudSoft('cq', 62, 34, 15, 15, 'u') : '') : clearSky(M.up)}<path ` +
+      `height="100"/>${R.S.length ? (model.up && R.m.k == 'cs' ? '<circle class="csu" cx="50" cy="44" r="9"/>' : '') + cloudSet(R, 'cq', 1) + (!model.up ? '' : R.m.k == 'cs' ? '<circle class="cha" cx="50" cy="44" r="27"/>' : R.m.k == 'as' && !R.S.some(s => s.b == 'low') ? cloudSoft('cq', 62, 34, 15, 15, 'u') : '') : clearSky(model.up)}<path ` +
       `class="cgr" d="M0 89q50 -5 100 0V100H0Z"/></svg>`,
     body: () =>
       `<div class="chd">` +
@@ -10692,7 +10711,7 @@ function cloudCard(M, ahead, all) {
       `<p ` +
       `class="bsay">${!R.m ? 'Little or no cloud over you.' : R.alt == 'st' ? 'Either low, lumpy rolls or one flat gray sheet. Look up: lumps mean the first, plain gray the second.' : R.alt ? 'Either separate puffs or low, lumpy rolls. Look up: blue gaps all around each one mean the first.' : capitalize(CLOUD_KINDS[R.m.k][1]) + '.'}</p>
  ` +
-      ` <svg class="csc${M.up ? '' : ' nt'}" viewBox="0 0 350 290" role="img" aria-label="A side view of ` +
+      ` <svg class="csc${model.up ? '' : ' nt'}" viewBox="0 0 350 290" role="img" aria-label="A side view of ` +
       `the sky, with cloud at three heights">${cloudInk('cw')}<rect class="csk" width="350" ` +
       `height="290"/>${[86, 170].map(y => `<path class="cdv" d="M0 ${y}H350"/>`).join('')}${cloudSet(R, 'cw')}<text ` +
       `class="cft" x="344" y="82">20,000 ft</text><text class="cft" x="344" y="166">6,500 ft</text><path ` +
@@ -10732,12 +10751,12 @@ const noAmountNote = (D, ks) => {
 // high) and its foot the day's low. up(t): how many pixels tall a temperature is
 // Hours come in whole degrees, so the steps are softened first. An hour nobody has, like the early ones on a
 // place just added, stays level with the first that is known
-function drawHill(M, x, up, h, fill) {
+function drawHill(model, x, up, h, fill) {
   const L = Array(25).fill(null);
-  (M.src.early || []).forEach(([k, t]) => {
-    if (x.d == M.nd) L[k] = t;
+  (model.src.early || []).forEach(([k, t]) => {
+    if (x.d == model.nd) L[k] = t;
   });
-  M.src.hours.forEach(q => {
+  model.src.hours.forEach(q => {
     if (q.t == null) return;
     if (q.d == x.d) L[q.h] = q.t;
     else if (q.h == 0 && q.d == nextDate(x.d)) L[24] = q.t;
@@ -10765,10 +10784,10 @@ const skyPair = x => {
   const one = (s, night) => (s == null ? '<span class="none">–</span>' : skyIcon(s, night, 22));
   return `<div class="sky2">${one(x.skyD, false)}${one(x.skyN, true)}</div>`;
 };
-function drawFiveDays(M, under = '') {
+function drawFiveDays(model, under = '') {
   // under: what goes right below the days
-  const D = M.days.slice(0, 5).filter(Boolean),
-    want = AMOUNT_KEYS.filter(k => M.amt[k]),
+  const D = model.days.slice(0, 5).filter(Boolean),
+    want = AMOUNT_KEYS.filter(k => model.amt[k]),
     K = want.filter(k => D.some(x => x[k] && x[k].v >= AMOUNT_KINDS[k].min)),
     ns = K.length ? '' : noAmountNote(D, want),
     hi = highest(D.map(x => x.hi)),
@@ -10781,88 +10800,89 @@ function drawFiveDays(M, under = '') {
       const b = tempBandOf(x.hi),
         up = t => 69 + ((t - lo) / sp) * 62,
         h = Math.round(up(x.hi));
-      return `<div class="c"><b>${i ? shortDay(x.d) : 'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOnColor(b[2])}">${drawHill(M, x, up, h, deeperShade(b[2]))}<strong>${degreesText(x.hi)}</strong>${foot(x, b[2])}</div></div>${sun ? (x.uv == null ? '<span class="uvt no">–</span>' : uvTag(x.uv)) : ''}
+      return `<div class="c"><b>${i ? shortDay(x.d) : 'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOnColor(b[2])}">${drawHill(model, x, up, h, deeperShade(b[2]))}<strong>${degreesText(x.hi)}</strong>${foot(x, b[2])}</div></div>${sun ? (x.uv == null ? '<span class="uvt no">–</span>' : uvTag(x.uv)) : ''}
    <div class="rn"><i class="r${rainChanceLevel(x.popD || 0)}"><em>Day</em>${x.popD == null ? '–' : x.popD + '%'}</i><i class="r${rainChanceLevel(x.popN || 0)}"><em>Night</em>${x.popN == null ? '–' : x.popN + '%'}</i></div>${K.map(k => amountRow(k, x[k])).join('')}${skyPair(x)}
    <small>${arrowIcon(x.dir, x.wind, 14)}${valueText(x.wind)}${x.gust >= x.wind + 10 && x.gust >= 20 ? `<u> to ${x.gust}</u>` : ''}</small></div>`;
     }).join('')}</div>${under}${ns}</section>`
   );
 }
 
-function drawBestTimesAhead(M, o) {
-  const R = outRuns(M, o),
-    A = dayActs(M, o),
-    D = M.days.map(x => x && x.d),
+function drawBestTimesAhead(model, o) {
+  const R = outRuns(model, o),
+    A = dayActs(model, o),
+    D = model.days.map(x => x && x.d),
     of = d => A[D.indexOf(d)] || [],
-    tm = nextDate(M.nd),
-    ico = (d, L = of(d)) => (L.length ? `<i>${L.map(x => activityButton(M, d, x, 22)).join('')}</i>` : '');
+    tm = nextDate(model.nd),
+    ico = (d, L = of(d)) =>
+      L.length ? `<i>${L.map(x => activityButton(model, d, x, 22)).join('')}</i>` : '';
   const row = (t, d) => {
     const r = runOn(R, d),
       L = of(d),
-      y = r ? '' : whyNot(M, o, d);
+      y = r ? '' : whyNot(model, o, d);
     if (!r && !L.length && !y) return '';
     const b = !r && L.slice().sort((x, z) => z[1].e - z[1].a - (x[1].e - x[1].a))[0];
     return (
       `<div class="la${r || b ? '' : ' no'}"><b>${t}</b><span>` +
-      `<strong>${r ? `${r.a == 0 ? 'Now' : 'Best'} ${windowText(r)}, ${degs(M, r)}` : b ? `${b[0].n} ${spanN(b[1])}` : y}</strong>${b && y ? `<small>${y}</small>` : ''}${ico(d)}</span>` +
+      `<strong>${r ? `${r.a == 0 ? 'Now' : 'Best'} ${windowText(r)}, ${degs(model, r)}` : b ? `${b[0].n} ${spanN(b[1])}` : y}</strong>${b && y ? `<small>${y}</small>` : ''}${ico(d)}</span>` +
       `</div>`
     );
   };
-  const dark = !M.up && M.nh > 12,
-    st = dark && of(M.nd).filter(([a]) => a.lit == 'night'),
+  const dark = !model.up && model.nh > 12,
+    st = dark && of(model.nd).filter(([a]) => a.lit == 'night'),
     rows = [
       dark
         ? st.length
           ? `<div class="la"><b>Tonight</b><span>` +
-            `<strong>${st[0][0].k == 'stars' ? 'Stars' : st[0][0].n} ${spanN(st[0][1])}</strong>${ico(M.nd, st)}</span>` +
+            `<strong>${st[0][0].k == 'stars' ? 'Stars' : st[0][0].n} ${spanN(st[0][1])}</strong>${ico(model.nd, st)}</span>` +
             `</div>`
           : ''
-        : row('Today', M.nd),
+        : row('Today', model.nd),
       row('Tomorrow', tm)
     ];
   // the weekend: which day to pick, and whether an earlier one is better than both
-  const w = weekdayOf(M.nd),
+  const w = weekdayOf(model.nd),
     sat = D.find(d => d && weekdayOf(d) == 6),
     sun = D.find(d => d && weekdayOf(d) == 0);
   if (w == 0) {
-    if (sat && reaches(M, sat)) rows.push(row('Saturday', sat));
+    if (sat && reaches(model, sat)) rows.push(row('Saturday', sat));
   } else if (sat && !(w == 6 && dark)) {
     const a = runOn(R, sat),
       b = sun && runOn(R, sun),
       n = r => (r ? r.e - r.a : 0),
-      say = d => dayWord(M, d),
-      kb = sun && reaches(M, sun),
-      new_ = [sat, sun].filter(d => d && d != M.nd && d != tm);
+      say = d => dayWord(model, d),
+      kb = sun && reaches(model, sun),
+      new_ = [sat, sun].filter(d => d && d != model.nd && d != tm);
     const because = d => {
-      const i = M.H.findIndex(x => x.d == d && x.pop >= 50 && x.h < 20),
-        x = M.H[i];
-      if (x && !(i && M.H[i - 1].pop >= 50))
+      const i = model.H.findIndex(x => x.d == d && x.pop >= 50 && x.h < 20),
+        x = model.H[i];
+      if (x && !(i && model.H[i - 1].pop >= 50))
         return (
           `${capitalize(x.kind == 'storms' ? 'storms' : x.kind || (x.t <= 33 ? 'snow' : 'rain'))} ${x.kind == 'storms' ? 'start' : 'starts'} ${say(d)} ` +
           `around ${hourLabel(x.h)}.`
         );
-      const y = runOn(R, d) ? '' : whyNot(M, o, d);
+      const y = runOn(R, d) ? '' : whyNot(model, o, d);
       return y
         ? `${dayNameOf(d)}: ${y[0].toLowerCase() + y.slice(1)}.`
         : `${capitalize(say(d))} has fewer good hours.`;
     };
-    const early = longest(R.filter(r => r.d < sat && (r.d != M.nd || !dark))),
+    const early = longest(R.filter(r => r.d < sat && (r.d != model.nd || !dark))),
       list = [sat, sun]
         .filter(d => d && new_.includes(d))
         .map(d => {
           const r = runOn(R, d);
-          return r ? `${dayNameOf(d)} ${windowText(r)}, ${degs(M, r)}` : '';
+          return r ? `${dayNameOf(d)} ${windowText(r)}, ${degs(model, r)}` : '';
         })
         .filter(Boolean)
         .join('. ');
     let v,
       s = list,
       pick = null;
-    if (!reaches(M, sat)) {
+    if (!reaches(model, sat)) {
       v = '';
     } else if (!kb) {
       v = a
         ? 'Saturday looks good.'
-        : `Saturday: ${whyNot(M, o, sat).replace(/^./, c => c.toLowerCase()) || 'no good stretch'}.`;
+        : `Saturday: ${whyNot(model, o, sat).replace(/^./, c => c.toLowerCase()) || 'no good stretch'}.`;
       s = [list, 'Sunday’s forecast isn’t in yet'].filter(Boolean).join('. ');
       pick = a && sat;
     } else if (!a && !b) {
@@ -10870,8 +10890,8 @@ function drawBestTimesAhead(M, o) {
         ? `Do it before the weekend. Best is ${say(early.d)}.`
         : 'Neither day is good for long outside.';
       s = early
-        ? `${capitalize(say(early.d))} ${spanN(early)}, ${degs(M, early)}. ${dayNameOf(sat)}: ${(whyNot(M, o, sat) || 'no good stretch').replace(/^./, c => c.toLowerCase())}`
-        : whyNot(M, o, sat);
+        ? `${capitalize(say(early.d))} ${spanN(early)}, ${degs(model, early)}. ${dayNameOf(sat)}: ${(whyNot(model, o, sat) || 'no good stretch').replace(/^./, c => c.toLowerCase())}`
+        : whyNot(model, o, sat);
     } else if (n(a) > n(b) + 2) {
       v = `Do it ${say(sat) == 'tomorrow' ? 'Saturday' : say(sat)}. ${because(sun)}`;
       pick = sat;
@@ -10889,7 +10909,7 @@ function drawBestTimesAhead(M, o) {
           `</div>`
       );
   }
-  const t = !dark && runOn(R, M.nd),
+  const t = !dark && runOn(R, model.nd),
     u = runOn(R, tm),
     h = rows.filter(Boolean).join('');
   return (
@@ -10904,9 +10924,9 @@ function drawBestTimesAhead(M, o) {
 }
 const jobIcon = (j, z = 26) =>
   `<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${j.i}</svg>`;
-function drawHouseJobs(M, o, done, undo) {
+function drawHouseJobs(model, o, done, undo) {
   if (o.show === false) return ''; // the one switch for all of them. The single switches and limits are kept while it is off
-  const L = jobsLeft(M, o, done);
+  const L = jobsLeft(model, o, done);
   if (!L.length && !undo) return '';
   return foldSec(
     'jobs',
@@ -11071,10 +11091,10 @@ function moonView(ms, at, tz, sel, on = ['moon', 'orbit', 'cal'], bare) {
 }
 
 // ---- how today compares ----
-function normCard(M) {
-  const N = M.norm;
-  if (!N || N.none || N.d != M.nd) return '';
-  const hi = Math.max(M.days[0] ? M.days[0].hi : M.cur.t, M.cur.t),
+function normCard(model) {
+  const N = model.norm;
+  if (!N || N.none || N.d != model.nd) return '';
+  const hi = Math.max(model.days[0] ? model.days[0].hi : model.cur.t, model.cur.t),
     d = hi - N.nh,
     T = v => degreesText(v),
     x0 = Math.min(N.rl[0], N.nl) - 4,
@@ -11091,10 +11111,10 @@ function normCard(M) {
       Math.abs(d) < 3 ? 'About normal' : `${Math.abs(dd)}° ${d > 0 ? 'warmer' : 'colder'} than normal`,
     mo =
       'January February March April May June July August September October November December'.split(' ')[
-        +M.nd.slice(5, 7) - 1
+        +model.nd.slice(5, 7) - 1
       ] +
       ' ' +
-      +M.nd.slice(8);
+      +model.nd.slice(8);
   // the three labels under the bar keep clear of each other
   let a = Math.max(30, X(N.rl[0])),
     b = X((N.nl + N.nh) / 2),
@@ -11120,8 +11140,8 @@ function normCard(M) {
 }
 
 function nowLine() {
-  const k = placeKey(placeNow()),
-    o = state.obs[k] || {},
+  const key = placeKey(placeNow()),
+    o = state.obs[key] || {},
     T = `<b>${degreesText(shownModel.cur.t)}</b>`,
     z = ms => {
       const q = inTimeZone(shownModel.src.tz)(ms);
@@ -11136,13 +11156,13 @@ function nowLine() {
       `at ${z(m.last.ms)}, ${distanceText(m.last.mi)} away. The number is worked out again every minute, ` +
       `and new readings are looked for every 5.`
     );
-  return `${m ? `${T} was measured at ${z(m.ms)}, ${distanceText(m.mi)} away.` : `${T} is the forecast for this hour. ${PREVIEW_SNAPSHOT ? '' : asked['o' + k] && !o.err ? 'Checking the weather stations…' : o.err > (o.at || 0) ? 'The weather stations didn’t answer.' : 'No station nearby has a fresh reading.'}`}`;
+  return `${m ? `${T} was measured at ${z(m.ms)}, ${distanceText(m.mi)} away.` : `${T} is the forecast for this hour. ${PREVIEW_SNAPSHOT ? '' : asked['o' + key] && !o.err ? 'Checking the weather stations…' : o.err > (o.at || 0) ? 'The weather stations didn’t answer.' : 'No station nearby has a fresh reading.'}`}`;
 }
-function adjText(M) {
-  const a = M.src.adj,
+function adjText(model) {
+  const a = model.src.adj,
     at = h => Math.round(gapKeptAt(h) * 100) + '%';
   return (
-    `${a && Math.abs(a.gap) >= 0.5 ? `Right now it’s ${gapText(a.gap)} than weather.gov’s forecast, so the hours until ${hourSay(M, a.to)} are ${a.gap > 0 ? 'raised' : 'lowered'}. ` : 'When it’s warmer or colder than weather.gov’s forecast, the next hours are corrected. Right now the two agree. '}The ` +
+    `${a && Math.abs(a.gap) >= 0.5 ? `Right now it’s ${gapText(a.gap)} than weather.gov’s forecast, so the hours until ${hourSay(model, a.to)} are ${a.gap > 0 ? 'raised' : 'lowered'}. ` : 'When it’s warmer or colder than weather.gov’s forecast, the next hours are corrected. Right now the two agree. '}The ` +
     `whole gap counts now, ${at(1)} of it in an hour, ${at(3)} in 3 hours, ${at(6)} in 6 and none after ` +
     `9. Those shares made past forecasts in Minnesota and Wisconsin the most accurate. Dew point is ` +
     `corrected the same way. Tap an hour on the clock to see what it was before.</p><p>Today’s earlier ` +
@@ -11152,13 +11172,13 @@ function adjText(M) {
 }
 
 // ---- more numbers ----
-function numsCard(M) {
-  const s = M.stn || {},
-    z = pressOf(M),
-    n = M.now,
+function numsCard(model) {
+  const s = model.stn || {},
+    z = pressOf(model),
+    n = model.now,
     L = [],
     tile = (a, b, c) => L.push(`<div class="tl"><small>${a}</small><b>${b}</b><p>${c}</p></div>`),
-    H24 = M.n24,
+    H24 = model.n24,
     dew = s.dew != null ? s.dew * 1.8 + 32 : n.dew,
     hum = s.hum ?? n.hum;
   if (z) tile('Air pressure', pressureText(z.now[1]), `Average is ${SHOW_CELSIUS ? '1013' : '29.92'}`);
@@ -11202,15 +11222,15 @@ function numsCard(M) {
     tile(
       'Strongest gust',
       g.gust + ' mph',
-      g === n ? 'Right now' : `Around ${hourLabel(g.h)}${g.d == M.nd ? '' : ' tomorrow'}`
+      g === n ? 'Right now' : `Around ${hourLabel(g.h)}${g.d == model.nd ? '' : ' tomorrow'}`
     );
-  if (M.spc) {
-    const c = STORM_RISK_WORDS[M.spc.l],
-      q = M.spc.to > M.ms && inTimeZone(M.src.tz)(M.spc.to);
+  if (model.spc) {
+    const c = STORM_RISK_WORDS[model.spc.l],
+      q = model.spc.to > model.ms && inTimeZone(model.src.tz)(model.spc.to);
     tile(
       'Severe storms',
       c ? c[0] : 'None expected',
-      `${c ? c[1] + '. ' : ''}${q ? `Through ${hourLabel(q.h)}${q.d == M.nd ? '' : ' tomorrow'}` : 'Today and tonight'}`
+      `${c ? c[1] + '. ' : ''}${q ? `Through ${hourLabel(q.h)}${q.d == model.nd ? '' : ' tomorrow'}` : 'Today and tonight'}`
     );
   }
   return L.length < 2
@@ -11227,10 +11247,10 @@ const baroWay = d =>
   `<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path ` +
   `d="${Math.abs(d) < 0.7 ? 'M3 12h17M14 6l6 6-6 6' : d > 0 ? 'M5 18 18 6M9 6h9v9' : 'M5 6l13 12M18 9v9H9'}"/>` +
   `</svg>`;
-function baroCard(M) {
-  const z = pressOf(M);
+function baroCard(model) {
+  const z = pressOf(model);
   if (!z)
-    return M.metErr && M.stnErr
+    return model.metErr && model.stnErr
       ? foldSec(
           'baro',
           'Air pressure',
@@ -11249,13 +11269,13 @@ function baroCard(M) {
     X = t => ((t - t0) / Math.max(t1 - t0, 1)) * W,
     Y = v => H / 2 + 8 - ((v - mid) / half) * (H / 2 - 14),
     L = a => 'M' + a.map(p => X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('L');
-  const hours = [...new Map([...M.src.hours, ...M.H].map(x => [x.ms, x])).values()].filter(
+  const hours = [...new Map([...model.src.hours, ...model.H].map(x => [x.ms, x])).values()].filter(
       x => x.h % 12 == 0 && x.ms > t0 && x.ms < t1
     ),
     nx = X(z.now[0]),
     ny = Y(z.now[1]),
     pk = next.reduce((a, b) => (Math.abs(b[1] - z.now[1]) > Math.abs(a[1] - z.now[1]) ? b : a)),
-    q = inTimeZone(M.src.tz)(z.now[0]),
+    q = inTimeZone(model.src.tz)(z.now[0]),
     far = Math.abs(X(pk[0]) - nx) > 62 && Math.abs(pk[1] - z.now[1]) >= 1;
   const svg =
     past.length + next.length < 4
@@ -11272,19 +11292,19 @@ function baroCard(M) {
     `<div class="bar0"><b>${pressureNumber(z.now[1])}</b>` +
       `<small>${SHOW_CELSIUS ? 'millibars' : `inches<br>${Math.round(z.now[1])} mb`}</small>${z.word ? `<span>${baroWay(z.d3)}${z.word}</span>` : ''}</div>` +
       `<p class="bsay">${baroSay(z)}</p>${svg}<p ` +
-      `class="cap">${z.has ? `Measured at ${clockText(q.h + q.m / 60)}, ${distanceText(M.stn.mi)} away.${z.F.length ? ' The dots are a computer forecast.' : ' The forecast line didn’t come through.'}` : 'A computer forecast. No station nearby has a fresh reading.'}</p>`,
+      `class="cap">${z.has ? `Measured at ${clockText(q.h + q.m / 60)}, ${distanceText(model.stn.mi)} away.${z.F.length ? ' The dots are a computer forecast.' : ' The forecast line didn’t come through.'}` : 'A computer forecast. No station nearby has a fresh reading.'}</p>`,
     pressureText(z.now[1]) + (z.word ? ', ' + z.word.toLowerCase() : '')
   );
 }
 // the same over the next 96 hours, on 5 days. Small wiggles stay small: the chart always spans at least 10
 // millibars
-function pressCurve(M, W = 360, Hh = 84) {
-  const z = pressOf(M);
+function pressCurve(model, W = 360, Hh = 84) {
+  const z = pressOf(model);
   if (!z || z.F.length < 6)
-    return M.metErr ? '<div class="cv"><h3>Air pressure<span>no answer right now</span></h3></div>' : '';
-  const H = M.H.slice(0, HOURS_AHEAD),
-    n = H.length,
-    P = H.map((x, i) => (i ? z.at(x.ms) : z.now[1])),
+    return model.metErr ? '<div class="cv"><h3>Air pressure<span>no answer right now</span></h3></div>' : '';
+  const hours = model.H.slice(0, HOURS_AHEAD),
+    n = hours.length,
+    P = hours.map((x, i) => (i ? z.at(x.ms) : z.now[1])),
     K = P.map((v, i) => [i, v]).filter(p => p[1] != null),
     v = K.map(p => p[1]),
     mid = (highest(v) + lowest(v)) / 2,
@@ -11301,7 +11321,7 @@ function pressCurve(M, W = 360, Hh = 84) {
     `<div class="cv"><h3>Air pressure<span>${pressureText(z.now[1])} ` +
     `now${z.word ? ', ' + z.word.toLowerCase() : ''}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" ` +
     `role="img" aria-label="Air pressure, next ${HOURS_AHEAD} hours, from ${pressureText(lo[1])} ` +
-    `to ${pressureText(hi[1])}">${W - end < 12 ? '' : `<rect class="nay" x="${end.toFixed(1)}" y="6" width="${(W - end).toFixed(1)}" height="${Hh - 6}" rx="4"/>`}${hourAxis(H, W, Hh)}<path ` +
+    `to ${pressureText(hi[1])}">${W - end < 12 ? '' : `<rect class="nay" x="${end.toFixed(1)}" y="6" width="${(W - end).toFixed(1)}" height="${Hh - 6}" rx="4"/>`}${hourAxis(hours, W, Hh)}<path ` +
     `class="kp li" ` +
     `d="M${K.map(p => X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('L')}"/>${t(hi, -6)}${hi[1] - lo[1] >= 1.5 ? t(lo, Hh < 50 ? 12 : 15) : ''}</svg>` +
     `</div>`
@@ -11327,7 +11347,7 @@ const mercatorXY = (lat, lon, z) => {
   return [((lon + 180) / 360) * n, ((1 - Math.asinh(Math.tan(lat * DEGREE)) / Math.PI) / 2) * n];
 };
 // when the real picture was taken
-const radarCovers = p => p.lat > 23 && p.lat < 50.5 && p.lon > -126 && p.lon < -66;
+const radarCovers = place => place.lat > 23 && place.lat < 50.5 && place.lon > -126 && place.lon < -66;
 // the forecast radar stops at the lower 48
 function radarFrames(run, ms, seen) {
   const h = Math.floor(ms / 36e5) * 36e5,
@@ -11368,7 +11388,7 @@ const radarTag = (f, tz) => {
 };
 // o: {top, low: the controls above and below the map, wide: the whole country, A: the fronts to draw on the
 // picture of now, late: what to say while they are missing}
-function radarView(M, at, F, i, W = 366, H = 366, tz, o = {}) {
+function radarView(model, at, F, i, W = 366, H = 366, tz, o = {}) {
   const z6 = mercatorXY(at.lat, at.lon, 6),
     z7 = mercatorXY(at.lat, at.lon, 7),
     ck = x => {
@@ -11401,7 +11421,7 @@ function radarView(M, at, F, i, W = 366, H = 366, tz, o = {}) {
         )
         .map(c => dot(c.x, c.y, c.n))
         .join('');
-  const six = M ? M.H.slice(0, 7) : [],
+  const six = model ? model.H.slice(0, 7) : [],
     pk = six.reduce((a, b) => (b.pop > (a ? a.pop : -1) ? b : a), null),
     say = !pk
       ? ''
@@ -11585,11 +11605,11 @@ function sevenDayCell(p, lo, sp, id) {
     `</div></td>`
   );
 }
-function drawSevenDays(M, G) {
+function drawSevenDays(model, G) {
   // G: what is good to do each day, a last column when it is given
   // one scale for the whole week: the warmest hour of all the days stands highest and the coldest lowest, so
   // the days can be compared, and no shape reaches the edge of its row
-  const S = M.days
+  const S = model.days
       .filter(Boolean)
       .map(tempSwing)
       .filter(x => x[1] != null),
@@ -11598,9 +11618,9 @@ function drawSevenDays(M, G) {
   return (
     `<section id="seven"><h2>7 days by time of day</h2><table class="grid${G ? ' gA' : ''}"><thead><tr>` +
     `<th><span class="vh">Day</span>` +
-    `</th>${M.parts.map((p, i) => `<th scope="col" class="${i == M.curP ? 'cur' : ''}">${p[0]}<small><b>${capitalizeFirst(p[4])}</b> ${p[1]}</small></th>`).join('')}${G ? '<th scope="col" class="gh">Good<small>to do</small></th>' : ''}</tr>` +
+    `</th>${model.parts.map((p, i) => `<th scope="col" class="${i == model.curP ? 'cur' : ''}">${p[0]}<small><b>${capitalizeFirst(p[4])}</b> ${p[1]}</small></th>`).join('')}${G ? '<th scope="col" class="gh">Good<small>to do</small></th>' : ''}</tr>` +
     `</thead>` +
-    `<tbody>${M.days.map((d, i) => (d ? `<tr><th scope="row">${i ? shortDay(d.d).replace(' ', ' <br>') : 'Today'}${d.uv == null ? '' : `<span class="dUV">${uvTag(d.uv)}</span>`}</th>${d.per.map((p, j) => sevenDayCell(p, wl - wd * 0.14, wd * 1.24, `gw${i}${j}`)).join('')}${G ? G[i] : ''}</tr>` : '')).join('')}</tbody>` +
+    `<tbody>${model.days.map((d, i) => (d ? `<tr><th scope="row">${i ? shortDay(d.d).replace(' ', ' <br>') : 'Today'}${d.uv == null ? '' : `<span class="dUV">${uvTag(d.uv)}</span>`}</th>${d.per.map((p, j) => sevenDayCell(p, wl - wd * 0.14, wd * 1.24, `gw${i}${j}`)).join('')}${G ? G[i] : ''}</tr>` : '')).join('')}</tbody>` +
     `</table></section>`
   );
 }
@@ -11840,7 +11860,7 @@ const whereToLook = (az, face) => {
           ? `behind you, to the ${s}`
           : 'behind you';
 };
-function skyView(M, ms, at, tz, o = {}) {
+function skyView(model, ms, at, tz, o = {}) {
   // o: {t: which time, face: the way you face, in degrees}
   const T = darkTimes(ms, at, tz),
     i = Math.min(o.t || 0, T.length - 1),
@@ -11853,8 +11873,8 @@ function skyView(M, ms, at, tz, o = {}) {
       const a = z(x);
       return a.m ? clockText(a.h + a.m / 60) : hourLabel(a.h);
     };
-  const h = M && M.H.find(x => x.ms <= t && x.ms + 36e5 > t),
-    cn = M && T[i].now ? cloudNow(M) : null,
+  const h = model && model.H.find(x => x.ms <= t && x.ms + 36e5 > t),
+    cn = model && T[i].now ? cloudNow(model) : null,
     sky = cn ? cn.cov : h ? h.sky : null,
     br = S.moon.alt > 5 && S.moon.lit > 0.5,
     when = T[i].now ? 'right now' : 'at ' + ck(t);
@@ -11875,7 +11895,7 @@ function skyView(M, ms, at, tz, o = {}) {
         ? 'almost overhead'
         : `${c.mean > 42 ? 'high' : c.mean > 22 ? 'halfway up' : 'low'}, ${whereToLook(c.az, face)}`,
     w = DOME_DIRECTION_WORDS[face / 45],
-    CL = M && (T[i].now && cn ? cn : cloudsAt(M, t, sky, h && h.t)),
+    CL = model && (T[i].now && cn ? cn : cloudsAt(model, t, sky, h && h.t)),
     cl = CL && CL.S.length ? CL : null;
   if (o.head)
     return {
@@ -11933,17 +11953,19 @@ function domeMini(S, face, over = '') {
   );
 }
 // the Sky page: clouds, the Moon and the stars, a row each. on: which parts are switched on
-function skyRows(M, ms, at, tz, o, on, all) {
-  const K = skyView(M, ms, at, tz, { ...o, head: 1 }),
+function skyRows(model, ms, at, tz, o, on, all) {
+  const K = skyView(model, ms, at, tz, { ...o, head: 1 }),
     cov = t => {
-      const x = M.H.find(x => x.ms <= t && x.ms + 36e5 > t);
+      const x = model.H.find(x => x.ms <= t && x.ms + 36e5 > t);
       return x && x.sky != null ? Math.round(x.sky) : null;
     },
     later = cov(K.next),
     sk = K.sky == null ? null : Math.round(K.sky);
   return {
     clouds: () =>
-      on('clouds') ? drawSafely(cloudCard, M, later == null ? '' : `${later}% at ${K.ck(K.next)}`, all) : '',
+      on('clouds')
+        ? drawSafely(cloudCard, model, later == null ? '' : `${later}% at ${K.ck(K.next)}`, all)
+        : '',
     moon: () => {
       const P = ['moon', 'orbit', 'cal'].filter(on);
       if (!P.length) return '';
@@ -11983,19 +12005,19 @@ function skyRows(M, ms, at, tz, o, on, all) {
               `${K.now ? 'Right now' : 'At ' + K.ck(K.t)}${sk == null ? '' : `, ${sk}% cloud`}`,
               `Facing ${K.w}`
             ],
-            body: () => `<div id="stars">${skyView(M, ms, at, tz, { ...o, bare: 1 })}</div>`
+            body: () => `<div id="stars">${skyView(model, ms, at, tz, { ...o, bare: 1 })}</div>`
           })
         : ''
   };
 }
 
-function drawHeatmaps(M) {
-  const D = M.days.map((d, i) => [i ? shortDay(d ? d.d : M.nd) : 'Today', d]).filter(x => x[1]);
+function drawHeatmaps(model) {
+  const D = model.days.map((d, i) => [i ? shortDay(d ? d.d : model.nd) : 'Today', d]).filter(x => x[1]);
   const tell = (i, j) => {
     const p = D[i][1].per[j],
-      n = `${D[i][0]}, ${M.parts[j][0].toLowerCase()}`;
+      n = `${D[i][0]}, ${model.parts[j][0].toLowerCase()}`;
     if (!p || p.empty) return `${n}: ${p ? 'already over' : 'no forecast yet'}`;
-    return `${n}: ${[p.tx == null ? '' : M.parts[j][4] + ' ' + degreesText(p.tx), p.sky == null ? '' : Math.round(p.sky) + '% cloud', p.pop == null ? '' : p.pop + '% chance of rain or snow', p.wind == null ? '' : `wind up to ${p.wind} mph`].filter(Boolean).join(', ')}`;
+    return `${n}: ${[p.tx == null ? '' : model.parts[j][4] + ' ' + degreesText(p.tx), p.sky == null ? '' : Math.round(p.sky) + '% cloud', p.pop == null ? '' : p.pop + '% chance of rain or snow', p.wind == null ? '' : `wind up to ${p.wind} mph`].filter(Boolean).join(', ')}`;
   };
   const map = ([cl, name, unit, of, least]) => {
     const V = D.map(([, d]) => d.per.map(p => (!p || p.empty ? null : of(p)))),
@@ -12029,27 +12051,27 @@ function drawHeatmaps(M) {
   );
 }
 // inches under the percent in one of today's blocks, only for the kinds that are switched on and on the way
-const blockAmt = (M, x) =>
-  AMOUNT_KEYS.filter(k => M.amt[k] && x[k] && x[k].v >= AMOUNT_KINDS[k].min)
+const blockAmt = (model, x) =>
+  AMOUNT_KEYS.filter(k => model.amt[k] && x[k] && x[k].v >= AMOUNT_KINDS[k].min)
     .map(k => {
       const t = AMOUNT_KINDS[k].say(x[k].v);
       return `<small>${AMOUNT_KINDS[k].ic(12)}<span class="vh">${AMOUNT_KINDS[k].name} </span>${t}${x[k].part ? '+' : ''}${t == 'trace' ? '' : ' in'}</small>`;
     })
     .join('');
-function drawToday(M) {
-  const d = M.days[0],
+function drawToday(model) {
+  const d = model.days[0],
     [lo, w] = tempSwing(d),
     sp = Math.max(8, w || 0);
   return (
     `<section id="today"><h2>Today</h2><div ` +
-    `class="big4">${M.parts
+    `class="big4">${model.parts
       .map((p, i) => {
         const x = d.per[i];
         if (!x) return '';
         const n = `<span class="nm">${p[0]}<small>${
           x.past
             ? 'Earlier today'
-            : i == M.curP
+            : i == model.curP
               ? 'Now to ' +
                 hourLabel(p[3] % 24)
                   .replace(' ', '')
@@ -12058,7 +12080,7 @@ function drawToday(M) {
         }</small></span>`;
         return x.empty
           ? `<div class="p past">${n}<span class="gone">Already over</span></div>`
-          : `<div class="p${i == M.curP ? ' now' : ''}${x.past ? ' past' : ''}">${drawHump(x, lo - sp * 0.15, sp * 1.3, 'gt' + i)}${n}<span class="T">${degreesText(x.tx)}${x.at == null ? '' : `<small>${p[4]}<u>, ${hourLabel(x.at)}</u></small>`}</span><span class="m"><span>${skyIcon(x.sky, x.dark, 24)}${x.sky == null ? '–' : CLOUD_WORDS[cloudLevel(x.sky)]}</span><span>${arrowIcon(x.dir, x.wind, 16)}${x.dir || ''} ${valueText(x.wind)}</span>${!x.past && x.uv >= 0.5 ? uvTag(x.uv) : ''}</span><i class="r${rainChanceLevel(x.pop)}">${valueText(x.pop, '%')}${x.past ? '' : blockAmt(M, x)}</i></div>`;
+          : `<div class="p${i == model.curP ? ' now' : ''}${x.past ? ' past' : ''}">${drawHump(x, lo - sp * 0.15, sp * 1.3, 'gt' + i)}${n}<span class="T">${degreesText(x.tx)}${x.at == null ? '' : `<small>${p[4]}<u>, ${hourLabel(x.at)}</u></small>`}</span><span class="m"><span>${skyIcon(x.sky, x.dark, 24)}${x.sky == null ? '–' : CLOUD_WORDS[cloudLevel(x.sky)]}</span><span>${arrowIcon(x.dir, x.wind, 16)}${x.dir || ''} ${valueText(x.wind)}</span>${!x.past && x.uv >= 0.5 ? uvTag(x.uv) : ''}</span><i class="r${rainChanceLevel(x.pop)}">${valueText(x.pop, '%')}${x.past ? '' : blockAmt(model, x)}</i></div>`;
       })
       .join('')}</div>` +
     `</section>`
@@ -12066,9 +12088,9 @@ function drawToday(M) {
 }
 
 // ---- UV: one day's curve on 24 hours. Today while there is sun to come, then tomorrow ----
-function uvCard(M) {
-  if (!M.H.some(x => x.uv != null))
-    return M.airErr
+function uvCard(model) {
+  if (!model.H.some(x => x.uv != null))
+    return model.airErr
       ? foldSec(
           'uvd',
           'UV today',
@@ -12078,13 +12100,13 @@ function uvCard(M) {
   const of = d =>
       [
         ...new Map(
-          [...M.src.hours.map(x => ({ ...x, uv: uvAtHour(M, x) })), ...M.H].map(x => [x.ms, x])
+          [...model.src.hours.map(x => ({ ...x, uv: uvAtHour(model, x) })), ...model.H].map(x => [x.ms, x])
         ).values()
-      ].filter(x => x.d == d && x.uv != null && x.h + 1 > M.sun[0] && x.h <= M.sun[1]),
-    left = of(M.nd).filter(x => x.ms + 36e5 > M.now.ms),
-    now = left.length > 0 && (M.nh < 12 || highest(left.map(x => x.uv)) >= 0.5),
-    tm = nextDate(M.nd),
-    L = of(now ? M.nd : tm);
+      ].filter(x => x.d == d && x.uv != null && x.h + 1 > model.sun[0] && x.h <= model.sun[1]),
+    left = of(model.nd).filter(x => x.ms + 36e5 > model.now.ms),
+    now = left.length > 0 && (model.nh < 12 || highest(left.map(x => x.uv)) >= 0.5),
+    tm = nextDate(model.nd),
+    L = of(now ? model.nd : tm);
   if (L.length < 6) return '';
   const top0 = A => A.reduce((a, b) => (b.uv > a.uv ? b : a)),
     pk = top0(L),
@@ -12101,12 +12123,12 @@ function uvCard(M) {
     X = i => (i / (n - 1)) * W,
     Y = v => Hh - (v / top) * (Hh - 6),
     px = Math.min(Math.max(X(L.indexOf(pk)), 12), W - 12),
-    at = (M.now.ms - L[0].ms) / 36e5 + M.nh - M.now.h;
+    at = (model.now.ms - L[0].ms) / 36e5 + model.nh - model.now.h;
   const say = gone
       ? `<b>${b[1]} for the rest of today, up to ${R(nx.uv)}.</b> The highest was ${R(pk.uv)}, around ${hourLabel(pk.h)}.`
       : `<b>${b[1]} ${w}, up to ${R(nx.uv)} around ${hourLabel(nx.h)}.</b>`,
     do_ = hot.length
-      ? ` ${b[2]}. UV is 3 or more ${now && hot[0] === M.now ? 'now, until' : `from ${hourLabel(hot[0].h)} to`} ${hourLabel(hot[hot.length - 1].h + 1)}.`
+      ? ` ${b[2]}. UV is 3 or more ${now && hot[0] === model.now ? 'now, until' : `from ${hourLabel(hot[0].h)} to`} ${hourLabel(hot[hot.length - 1].h + 1)}.`
       : ` ${b[2]}.`;
   return foldSec(
     'uvd',
@@ -12128,7 +12150,8 @@ function uvCard(M) {
     `${b[1].toLowerCase()}, up to ${R(nx.uv)}`
   );
 }
-const uvAtHour = (M, x) => (M.uv ? (M.uv.v[Math.round((x.ms - M.uv.t) / 36e5)] ?? null) : null);
+const uvAtHour = (model, x) =>
+  model.uv ? (model.uv.v[Math.round((x.ms - model.uv.t) / 36e5)] ?? null) : null;
 const uvBands = (W, Hh, top, Y) =>
   UV_BANDS.filter(b => b[0] - 0.5 < top).map((b, i) => {
     const y0 = Math.max(Y(UV_BANDS[i + 1] ? UV_BANDS[i + 1][0] - 0.5 : 99), 6),
@@ -12141,12 +12164,12 @@ const uvBands = (W, Hh, top, Y) =>
     };
   });
 // the same over the next 96 hours, on 5 days, with each day's highest
-function uvCurve(M, W = 360, Hh = 84) {
-  const H = M.H.slice(0, HOURS_AHEAD),
-    n = H.length,
-    V = H.map(x => x.uv);
+function uvCurve(model, W = 360, Hh = 84) {
+  const hours = model.H.slice(0, HOURS_AHEAD),
+    n = hours.length,
+    V = hours.map(x => x.uv);
   if (!V.some(v => v != null))
-    return M.airErr ? '<div class="cv"><h3>UV index<span>no answer right now</span></h3></div>' : '';
+    return model.airErr ? '<div class="cv"><h3>UV index<span>no answer right now</span></h3></div>' : '';
   const f = v => v.toFixed(1),
     hi = highest(V),
     top = Math.max(hi * (Hh < 60 ? 1.6 : 1.32), 4),
@@ -12155,17 +12178,17 @@ function uvCurve(M, W = 360, Hh = 84) {
     last = V.reduce((a, v, i) => (v == null ? a : i), 0),
     end = last < n - 1 ? X(last) : W,
     P = V.map((v, i) => (v == null ? null : [X(i), Y(v)])).filter(Boolean);
-  const D = [...new Set(H.map(x => x.d))]
-      .map(d => H.map((x, i) => ({ x, i })).filter(a => a.x.d == d && a.x.uv != null))
+  const D = [...new Set(hours.map(x => x.d))]
+      .map(d => hours.map((x, i) => ({ x, i })).filter(a => a.x.d == d && a.x.uv != null))
       .map(L => (L.length ? L.reduce((a, b) => (b.x.uv > a.x.uv ? b : a)) : null))
       .filter((a, k) => a && a.x.uv >= 0.5 && (k ? a.i < n - 1 || a.x.h >= 12 : 1))
       .map(a => [Math.min(Math.max(X(a.i), 12), end - 12), Y(a.x.uv) - 5, Math.round(a.x.uv)]),
-    d0 = M.days[0] && M.days[0].uv,
+    d0 = model.days[0] && model.days[0].uv,
     today =
       d0 >= 0.5
         ? `up to ${Math.round(d0)} today, ${uvBandOf(d0)[1].toLowerCase()}`
-        : M.days[1] && M.days[1].uv != null
-          ? `up to ${Math.round(M.days[1].uv)} tomorrow, ${uvBandOf(M.days[1].uv)[1].toLowerCase()}`
+        : model.days[1] && model.days[1].uv != null
+          ? `up to ${Math.round(model.days[1].uv)} tomorrow, ${uvBandOf(model.days[1].uv)[1].toLowerCase()}`
           : '';
   const free = (x0, x1, y) =>
       !P.some(q => q[0] > x0 - 3 && q[0] < x1 + 3 && q[1] > y - 13 && q[1] < y + 5) &&
@@ -12182,7 +12205,7 @@ function uvCurve(M, W = 360, Hh = 84) {
   return (
     `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
     `aria-label="UV index, next ${HOURS_AHEAD} hours, ` +
-    `highest ${Math.round(hi)}, ${uvBandOf(hi)[1].toLowerCase()}">${B.map(b => b.box).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>`}${hourAxis(H, W, Hh)}${B.map(name).join('')}<path ` +
+    `highest ${Math.round(hi)}, ${uvBandOf(hi)[1].toLowerCase()}">${B.map(b => b.box).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>`}${hourAxis(hours, W, Hh)}${B.map(name).join('')}<path ` +
     `class="ka li" ` +
     `d="M${P.map(p => p.map(f).join(' ')).join('L')}"/>${D.map(q => `<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</svg>` +
     `</div>`
@@ -12191,7 +12214,7 @@ function uvCurve(M, W = 360, Hh = 84) {
 
 // the weather map. A: fronts, highs and lows; B: which layer, 'fronts', 'clouds' or 'wind'; D: the days to
 // pick from, i: the one picked
-function weatherMap(M, at, W, H, o) {
+function weatherMap(model, at, W, H, o) {
   const { A, B, near, st, D, i, tz } = o,
     V = mapProjection(W, H, at, near),
     C = centers(A, V, at),
@@ -12203,7 +12226,7 @@ function weatherMap(M, at, W, H, o) {
     T = frontsAround(A, at),
     sat = !fc && B == 'clouds',
     wind = !fc && B == 'wind',
-    n = M.now,
+    n = model.now,
     lay = fc ? 'fronts' : B;
   const lines = !fc && !sat && st ? isobars(st.g, V, C.used) : '',
     body = `${lines}${wind ? (st ? windArrows(st.w, V, C.used) : '') : A.F.map(f => frontLine(f, V)).join('')}${wind || sat ? '' : cityDots(V, C.used, !near)}${C.s}${youDot(V, at)}`;
@@ -12512,19 +12535,20 @@ function windArrows(S, V, used) {
 }
 // what is around you, in words: the closest front, high and low
 const FRONT_NAMES = { COLD: 'cold front', WARM: 'warm front', STNRY: 'stalled front', OCFNT: 'merged front' };
-function frontsAround(A, p) {
+function frontsAround(A, place) {
   const far = d =>
       d < 25
         ? 'right over you'
         : `${d < 100 ? Math.max(25, Math.round(d / 25) * 25) : Math.round(d / 50) * 50} miles`,
-    by = L => L.map(h => ({ ...h, d: milesBetween(p.lat, p.lon, ...h.ll) })).sort((a, b) => a.d - b.d)[0],
-    H = by(A.H.filter(h => !h.p || h.p >= 1016)),
+    by = L =>
+      L.map(h => ({ ...h, d: milesBetween(place.lat, place.lon, ...h.ll) })).sort((a, b) => a.d - b.d)[0],
+    hours = by(A.H.filter(h => !h.p || h.p >= 1016)),
     L = by(A.L.filter(h => !h.p || h.p < 1018)),
     f = A.F.filter(x => x.k != 'TROF')
       .map(
         x =>
           (x.P.length < 40 ? smoothP(x.P) : x.P)
-            .map(q => ({ k: x.k, q, d: milesBetween(p.lat, p.lon, ...q) }))
+            .map(q => ({ k: x.k, q, d: milesBetween(place.lat, place.lon, ...q) }))
             .sort((a, b) => a.d - b.d)[0]
       )
       .sort((a, b) => a.d - b.d)[0];
@@ -12532,7 +12556,7 @@ function frontsAround(A, p) {
     if (!h) return '';
     if (h.d < 60) return `A ${n} is right over you.`;
     const c = nearCity(h.ll);
-    return `The closest ${n} is ${far(h.d)} ${bearingTo(p.lat, p.lon, ...h.ll)}${c ? `, near ${c}` : ''}.`;
+    return `The closest ${n} is ${far(h.d)} ${bearingTo(place.lat, place.lon, ...h.ll)}${c ? `, near ${c}` : ''}.`;
   };
   return {
     f:
@@ -12540,9 +12564,9 @@ function frontsAround(A, p) {
         ? 'No front within 600 miles of you.'
         : f.d < 25
           ? `A ${FRONT_NAMES[f.k]} is right over you.`
-          : `A ${FRONT_NAMES[f.k]} is ${far(f.d)} ${bearingTo(p.lat, p.lon, ...f.q)} of you.`,
-    c: [one(L, 'low'), one(H, 'high')].filter(Boolean).join(' '),
-    hi: H,
+          : `A ${FRONT_NAMES[f.k]} is ${far(f.d)} ${bearingTo(place.lat, place.lon, ...f.q)} of you.`,
+    c: [one(L, 'low'), one(hours, 'high')].filter(Boolean).join(' '),
+    hi: hours,
     lo: L
   };
 }
@@ -12624,21 +12648,21 @@ const wheelArrow = (x, y, dir, w, s = 1) => {
     `scale(${s})">${w > WIND_STARTS[0] ? `<path d="${k}" transform="translate(-2.6 0)"/><path d="${k}" transform="translate(2.6 0)"/>` : `<path d="${k}"/>`}</g>`
   );
 };
-function drawWheel(M, sel) {
+function drawWheel(model, sel) {
   const OUT = 203.5; // just outside the rings: the dot at the end of the hand, and the line that runs from it to midnight
   const R = { sky: [177, 197], hour: [156, 175], rain: [131, 154], temp: [104, 130], wind: [80, 103] };
   let o = '';
-  const na = (M.nh - 12) * 15,
+  const na = (model.nh - 12) * 15,
     [x1, y1] = pointOnWheel(OUT, na),
     [x2, y2] = pointOnWheel(79, na),
     hand = `<path class="hand" d="M${x1} ${y1}L${x2} ${y2}"/>`;
   for (let i = 0; i < 24; i++) {
-    const x = M.n24[i];
+    const x = model.n24[i];
     if (!x) continue;
     const a = (x.h - 12) * 15,
       m = a + 7.5,
       g = 0.55,
-      lit = x.h + 0.5 >= M.sun[0] && x.h + 0.5 < M.sun[1],
+      lit = x.h + 0.5 >= model.sun[0] && x.h + 0.5 < model.sun[1],
       b = tempBandOf(x.t);
     const box = (r, k, fill) =>
         `<path ${fill ? `fill="${fill}"` : `class="${k}"`} d="${wheelSegment(...r, a + g, a + 15 - g)}"/>`,
@@ -12682,7 +12706,7 @@ function drawWheel(M, sel) {
       ) +
       `<path class="hit" d="${wheelSegment(80, 198, a, a + 15)}"/></g>`;
   }
-  const c = sel != null ? M.n24[sel] : M.cur,
+  const c = sel != null ? model.n24[sel] : model.cur,
     b = tempBandOf(c.t);
   const [ux, uy] = pointOnWheel(OUT, Math.max(na, -179.7)); // at midnight itself a full circle would start where it ends, and not draw
   o += `<path class="until" d="M${ux.toFixed(1)} ${uy.toFixed(1)}A${OUT} ${OUT} 0 ${na < 0 ? 1 : 0} 1 200 ${200 + OUT}v-6"/>`;
@@ -12696,15 +12720,20 @@ function drawWheel(M, sel) {
       11.5,
       on
         ? `Adjusted from ${degreesText(c.was)}`
-        : M.obs
-          ? M.obs.est
+        : model.obs
+          ? model.obs.est
             ? 'Estimated'
             : 'Measured'
           : 'Forecast',
       'mid'
     );
   o +=
-    C(149, 14, on ? `${shortDay(c.d)}, ${hourLabel(c.h)}` : `${shortDay(M.nd)}, ${clockText(M.nh)}`, 'mid') +
+    C(
+      149,
+      14,
+      on ? `${shortDay(c.d)}, ${hourLabel(c.h)}` : `${shortDay(model.nd)}, ${clockText(model.nh)}`,
+      'mid'
+    ) +
     (`<text x="${SHOW_CELSIUS ? 200 : 204}" y="201" font-size="58" font-weight="700" ` +
       `style="fill:${bandTextColor(b)}">${degreesText(c.t)}${SHOW_CELSIUS ? '<tspan font-size="26">C</tspan>' : ''}</text>`) +
     C(222, 18, b[1], '', 700) +
@@ -12719,28 +12748,28 @@ function drawWheel(M, sel) {
           : c.sky == null
             ? ''
             : `${CLOUD_WORDS[cloudLevel(c.sky)]} sky`
-        : `High ${degreesText(Math.max(M.hiH.t, M.cur.t))}, low ${degreesText(Math.min(M.loH.t, M.cur.t))}`,
+        : `High ${degreesText(Math.max(model.hiH.t, model.cur.t))}, low ${degreesText(Math.min(model.loH.t, model.cur.t))}`,
       'mid'
     ) +
     C(258, 14, c.wind == null ? 'Wind –' : `${c.dir || ''} ${c.wind} mph`, 'wtx', 700);
-  const nd = nextDate(M.nd);
+  const nd = nextDate(model.nd);
   return (
     `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" aria-label="Next 24 hours on a ` +
     `24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
    <text ` +
     `class="cor" x="-3" y="10">Sunrise</text><text class="cob" x="-3" ` +
-    `y="27">${clockText(M.sun[0])}</text><text class="cor e" x="403" y="10">Sunset</text><text ` +
-    `class="cob e" x="403" y="27">${clockText(M.sun[1])}</text>
+    `y="27">${clockText(model.sun[0])}</text><text class="cor e" x="403" y="10">Sunset</text><text ` +
+    `class="cob e" x="403" y="27">${clockText(model.sun[1])}</text>
    <text class="cob" x="-3" ` +
     `y="396">${shortDay(nd)}</text><text class="cor" x="-3" y="411">After Midnight Until Now</text><text ` +
-    `class="cob e" x="403" y="396">${shortDay(M.nd)}</text><text class="cor e" x="403" y="411">Now Until ` +
+    `class="cob e" x="403" y="396">${shortDay(model.nd)}</text><text class="cor e" x="403" y="411">Now Until ` +
     `Midnight</text></svg>`
   );
 }
-const wheelKey = M =>
+const wheelKey = model =>
   `Rings, outside in: sky, hour, <b class="kr">rain or snow %</b>, <b class="kt">temperature</b>, <b ` +
   `class="kw">wind ` +
-  `mph</b>. ${M && M.H.some(x => x.uv != null) ? `</p><p>The hour ring also shows the sun’s strength. Night is gray, and pale yellow is daylight with low UV. It turns gold at UV 3, orange at 6, red at 8 and purple at 11. ` : ''}Tap ` +
+  `mph</b>. ${model && model.H.some(x => x.uv != null) ? `</p><p>The hour ring also shows the sun’s strength. Night is gray, and pale yellow is daylight with low UV. It turns gold at UV 3, orange at 6, red at 8 and purple at 11. ` : ''}Tap ` +
   `an hour for its details.`;
 
 // ---- wind over the next 96 hours: the steady wind, gusts as the shaded part above it, and which way it
@@ -12754,10 +12783,10 @@ const windArrow = (d, x, y, l, c = '') => {
     e = (x + dx).toFixed(1) + ' ' + (y + dy).toFixed(1);
   return `<path class="wa ${c}" d="M${(x - dx).toFixed(1)} ${(y - dy).toFixed(1)}L${e}M${q(0.52)}L${e}L${q(-0.52)}"/>`;
 };
-function windCurve(M, W = 360, Hh = 84) {
-  const H = M.H.slice(0, HOURS_AHEAD),
-    n = H.length,
-    G = H.map(x => (x.wind == null ? null : Math.max(x.wind, x.gust ?? x.wind)));
+function windCurve(model, W = 360, Hh = 84) {
+  const hours = model.H.slice(0, HOURS_AHEAD),
+    n = hours.length,
+    G = hours.map(x => (x.wind == null ? null : Math.max(x.wind, x.gust ?? x.wind)));
   if (highest(G) == null) return '';
   const p = G.reduce((a, v, i) => (v != null && (G[a] == null || v > G[a]) ? i : a), 0),
     up = Hh < 50 ? 14 : 20,
@@ -12766,7 +12795,7 @@ function windCurve(M, W = 360, Hh = 84) {
     Y = v => up + (1 - v / top) * (Hh - up),
     runs = [];
   let c = null;
-  H.forEach((x, i) => {
+  hours.forEach((x, i) => {
     if (x.wind == null) c = null;
     else {
       if (!c) runs.push((c = []));
@@ -12774,18 +12803,18 @@ function windCurve(M, W = 360, Hh = 84) {
     }
   });
   const ln = (r, f) => r.map(i => X(i).toFixed(1) + ' ' + Y(f(i)).toFixed(1)).join('L'),
-    x = H[p],
+    x = hours[p],
     gu = G[p] > x.wind;
   return (
     `<div class="cv"><h3>Wind<span><b class="kw">steady</b>, gusts shaded</span></h3><svg viewBox="0 ` +
     `0 ${W} ${Hh + 37}" role="img" aria-label="Wind, next ${HOURS_AHEAD} hours, up to ${x.wind} mph with ` +
     `gusts ` +
-    `to ${G[p]}">${hourAxis(H, W, Hh)}${runs.map(r => `<path class="gsh" d="M${ln(r, i => G[i])}L${ln(r.slice().reverse(), i => H[i].wind)}Z"/><path class="kw gst" d="M${ln(r, i => G[i])}"/><path class="kw li" d="M${ln(r, i => H[i].wind)}"/>`).join('')}<text ` +
+    `to ${G[p]}">${hourAxis(hours, W, Hh)}${runs.map(r => `<path class="gsh" d="M${ln(r, i => G[i])}L${ln(r.slice().reverse(), i => hours[i].wind)}Z"/><path class="kw gst" d="M${ln(r, i => G[i])}"/><path class="kw li" d="M${ln(r, i => hours[i].wind)}"/>`).join('')}<text ` +
     `class="pk" x="${Math.min(Math.max(X(p), 24), W - 24).toFixed(1)}" ` +
     `y="${(Y(G[p]) - 6).toFixed(1)}">${G[p]} ` +
-    `mph</text>${H.map((x, i) => (i % 6 == 3 && x.dir && x.wind ? windArrow(COMPASS_DEGREES[x.dir], X(i), Hh + 28, 15) : '')).join('')}</svg>` +
+    `mph</text>${hours.map((x, i) => (i % 6 == 3 && x.dir && x.wind ? windArrow(COMPASS_DEGREES[x.dir], X(i), Hh + 28, 15) : '')).join('')}</svg>` +
     `<p class="cap ` +
-    `wcp">Strongest ${p ? `around ${hourLabel(x.h)} ${x.d == M.nd ? 'today' : shortDay(x.d).slice(0, 3)}` : 'now'}: ${x.wind} ` +
+    `wcp">Strongest ${p ? `around ${hourLabel(x.h)} ${x.d == model.nd ? 'today' : shortDay(x.d).slice(0, 3)}` : 'now'}: ${x.wind} ` +
     `mph${gu ? ` with gusts to ${G[p]}` : ''}${x.dir ? `, from the ${x.dir}` : ''}.</p></div>`
   );
 }
@@ -12806,7 +12835,7 @@ function withInfo(h, p, last) {
     : `<div class="ti"><i></i>${infoButton(p)}</div>` + h;
 }
 // what the number of each part of the day is, and when the evening starts
-const partsText = (M, t) =>
+const partsText = (model, t) =>
   `Morning and afternoon show their high, evening and overnight their ` +
   `low${t ? ', with the hour it comes' : ''}. The shape behind each one is how its hours warm up or ` +
   `cool down, and its color blends as they cross from one temperature band into the ` +
@@ -12814,11 +12843,11 @@ const partsText = (M, t) =>
   `under way counts only the hours left, so its number is the high or low still to come. Its shape is ` +
   `the whole part. The evening starts at 6 PM from September to February, 7 PM from March to May and 8 ` +
   `PM from June to August.`;
-function aboutOf(M, k, o) {
+function aboutOf(model, k, o) {
   const short = o.icons
       ? [
           ...new Set(
-            dayActs(M, o.act)
+            dayActs(model, o.act)
               .flat()
               .map(x => x[2])
               .filter(Boolean)
@@ -12831,9 +12860,9 @@ function aboutOf(M, k, o) {
       (short.length
         ? ` A dashed edge means it looks good, but the ${short.join(' or ')} forecast stops before then.`
         : ''),
-    dash = M.days.some(d => !d || d.per.some(x => !x)),
-    D = M.days.slice(0, 5).filter(Boolean),
-    K = AMOUNT_KEYS.filter(k => M.amt[k] && D.some(x => x[k] && x[k].v >= AMOUNT_KINDS[k].min));
+    dash = model.days.some(d => !d || d.per.some(x => !x)),
+    D = model.days.slice(0, 5).filter(Boolean),
+    K = AMOUNT_KEYS.filter(k => model.amt[k] && D.some(x => x[k] && x[k].v >= AMOUNT_KINDS[k].min));
   const T = {
     doing: () => [
       'Best times outside',
@@ -12847,13 +12876,13 @@ function aboutOf(M, k, o) {
         'next time. Pick the jobs and their limits in Settings, under House and yard jobs. Opening the ' +
         'windows weighs temperature, humidity, rain, wind and air quality, but not pollen.'
     ],
-    wheel: () => ['24-hour clock', nowLine() + '</p><p>' + wheelKey(M)],
-    adj: () => ['Corrected by the readings', adjText(M)],
+    wheel: () => ['24-hour clock', nowLine() + '</p><p>' + wheelKey(model)],
+    adj: () => ['Corrected by the readings', adjText(model)],
     today: () => [
       'Today',
-      partsText(M, 1) +
+      partsText(model, 1) +
         ' Wind is the strongest, and rain or snow the highest chance, in each part. Inches are for that part alone.' +
-        (M.uv ? ' The UV tag is the highest in that part, and it’s left out when it would be 0.' : '')
+        (model.uv ? ' The UV tag is the highest in that part, and it’s left out when it would be 0.' : '')
     ],
     uvd: () => [
       'UV today',
@@ -12877,8 +12906,8 @@ function aboutOf(M, k, o) {
         `hill in a second shade is that day’s temperature from midnight to midnight, on one scale for all ` +
         `five days, so you can see when it warms up and cools down. Blue boxes are the highest chance of ` +
         `rain or ` +
-        `snow.${K.length ? ` ${K.map((k, i) => `${i ? 'the ' : 'The '}${k == 'rain' ? 'drop' : 'purple snowflake'} is inches of ${k}`).join(', ')}, midnight to midnight${D.some(x => K.some(k => !x[k] || x[k].part)) ? '. A dash or a plus means weather.gov hasn’t given the whole day yet' : ''}.` : ''} ${M.uv ? 'UV is the day’s highest. ' : ''}Wind ` +
-        `is in mph, with gusts after “to”. Today’s ${M.uv ? 'UV, ' : ''}rain, wind and dew point count only ` +
+        `snow.${K.length ? ` ${K.map((k, i) => `${i ? 'the ' : 'The '}${k == 'rain' ? 'drop' : 'purple snowflake'} is inches of ${k}`).join(', ')}, midnight to midnight${D.some(x => K.some(k => !x[k] || x[k].part)) ? '. A dash or a plus means weather.gov hasn’t given the whole day yet' : ''}.` : ''} ${model.uv ? 'UV is the day’s highest. ' : ''}Wind ` +
+        `is in mph, with gusts after “to”. Today’s ${model.uv ? 'UV, ' : ''}rain, wind and dew point count only ` +
         `the hours left.</p><p><b>Next 96 hours:</b> tap a heading to open or close its graphs. A closed one ` +
         `says what’s coming, in bold green when it stands ` +
         `out.${o.icons ? '</p><p><b>Good to do:</b> ' + icon : ''}`
@@ -12909,15 +12938,15 @@ function aboutOf(M, k, o) {
     ],
     norm: () => [
       'How today compares',
-      M.norm && !M.norm.none
+      model.norm && !model.norm.none
         ? `Normal is the average for this date from 1991 to 2020. Normals and records are ` +
-          `from ${escapeHtml(M.norm.n)}, ${M.norm.mi < 1 ? 'right by you' : M.norm.mi + ' miles away'}, with ` +
-          `readings back to ${M.norm.y}.`
+          `from ${escapeHtml(model.norm.n)}, ${model.norm.mi < 1 ? 'right by you' : model.norm.mi + ' miles away'}, with ` +
+          `readings back to ${model.norm.y}.`
         : 'It shows once a station nearby with 50 years of readings has answered.'
     ],
     nums: () => [
       'More numbers',
-      `Measured at the nearest airport station${M.stn ? `, ${distanceText(M.stn.mi)} away` : ''}, apart ` +
+      `Measured at the nearest airport station${model.stn ? `, ${distanceText(model.stn.mi)} away` : ''}, apart ` +
         `from gusts and severe storms, which are forecasts. Dew point says how humid it feels better than ` +
         `humidity does: under ${degreesText(50)} is dry, and over ${degreesText(65)} is sticky.`
     ],
@@ -12930,8 +12959,8 @@ function aboutOf(M, k, o) {
     ],
     seven: () => [
       '7 days by time of day',
-      `${partsText(M)} Wind is the strongest, and rain or snow the highest chance, in each ` +
-        `part.${M.uv ? ' UV by the day’s name is that day’s highest. The forecast for it reaches about five days, so the last days have none.' : ''} ` +
+      `${partsText(model)} Wind is the strongest, and rain or snow the highest chance, in each ` +
+        `part.${model.uv ? ' UV by the day’s name is that day’s highest. The forecast for it reaches about five days, so the last days have none.' : ''} ` +
         `Two arrows mean wind over ${WIND_STARTS[0]} ` +
         `mph.${dash ? ' A dash fills in at weather.gov’s next update.' : ''}${o.icons && o.act7 ? '</p><p><b>Good to do:</b> everything that fits at some point that day. ' + icon.replace('an icon for its name', 'a day’s icons for their names') : ''}`
     ],
@@ -12944,7 +12973,7 @@ function aboutOf(M, k, o) {
         'When rain or snow is under 10% all week, or the wind under 5 mph, those boxes stay pale. A dashed ' +
         'box has no forecast yet, or that part of today is already over.'
     ],
-    radar: () => ['Radar', radarAbout(M.src.tz)],
+    radar: () => ['Radar', radarAbout(model.src.tz)],
     orbit: () => [
       'Why the Moon looks that way',
       'Seen from above, not to scale. The thick line marks the side of the Moon we see.'
@@ -12967,10 +12996,10 @@ const serviceLink = k => `<a href="${SERVICES[k][1]}" target="_blank" rel="noope
   listAnd = L => (L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1]);
 // K: the parts on show; o: the activity and warning choices. Gives [heading, [[what, where from], …]],
 // leaving out what is empty
-function sourcesOf(M, K, o) {
+function sourcesOf(model, K, o) {
   const on = (...p) => p.some(k => K.includes(k)),
     act = on('doing') || (o.icons && (on('five') || (on('seven') && o.act7))),
-    ski = act && M.gnd && activitiesShown(o.act).some(a => a.snow != null),
+    ski = act && model.gnd && activitiesShown(o.act).some(a => a.snow != null),
     A = serviceLink,
     row = (L, from) => {
       const w = listAnd(L.filter(x => x[0]).map(x => x[1]));
@@ -12998,7 +13027,7 @@ function sourcesOf(M, K, o) {
         ),
         row([[on('norm'), 'normals and records']], `The nearest long-running station, from the ${A('rcc')}.`),
         row(
-          [[ski && M.gnd.s, 'snow on the ground']],
+          [[ski && model.gnd.s, 'snow on the ground']],
           `Stations and volunteers near you, from the ${A('rcc')}.`
         ),
         row([[on('radar'), 'the radar picture of now']], `U.S. weather radars, through ${A('iem')}.`),
@@ -13018,7 +13047,7 @@ function sourcesOf(M, K, o) {
             [on('five', 'temp'), 'dew point'],
             [act || on(...all, 'pop', 'radar', 'jobs'), 'chance of rain or snow'],
             [
-              ((M.amt.rain || M.amt.snow) && on('today', 'five', 'amt')) || on('jobs'),
+              ((model.amt.rain || model.amt.snow) && on('today', 'five', 'amt')) || on('jobs'),
               'rain and snow amounts'
             ],
             [act || on('wheel', 'today', 'pop', 'seven', 'heat', 'clouds', 'sky'), 'cloud cover'],
@@ -13044,7 +13073,7 @@ function sourcesOf(M, K, o) {
         ),
         row([[on('nums'), 'severe storm risk']], `NOAA’s ${A('spc')}.`),
         row(
-          [[ski && M.gnd.v, 'snow on the ground in the days ahead']],
+          [[ski && model.gnd.v, 'snow on the ground in the days ahead']],
           `The European model (ECMWF), through ${A('om')} (${A('by')}).`
         ),
         row(
@@ -13098,20 +13127,20 @@ function sourcesOf(M, K, o) {
     .map(([h, L]) => [h, L.filter(Boolean)])
     .filter(g => g[1].length);
 }
-const sourcesHtml = (M, K, o) => {
-  const G = sourcesOf(M, K, o);
+const sourcesHtml = (model, K, o) => {
+  const G = sourcesOf(model, K, o);
   return G.length
     ? `<div class="fold ab" id="srcs" tabindex="-1">` +
         `<h3>Sources</h3>${G.map(([h, L]) => `<h4>${h}</h4>${L.map(([a, b]) => `<p><b>${a}:</b> ${b}</p>`).join('')}`).join('')}</div>`
     : '';
 };
-const aboutSheet = (M, L, o) => {
-  const src = drawSafely(sourcesHtml, M, L, o);
+const aboutSheet = (model, L, o) => {
+  const src = drawSafely(sourcesHtml, model, L, o);
   return (
     `<div class="sheet"><h2>About this ` +
     `page${src ? '<button class="toS" data-do="srcs">Sources</button>' : ''}<button class="ib" ` +
     `data-do="close" aria-label="Close">${UI_ICONS.x}</button>` +
-    `</h2>${L.map(k => drawSafely(aboutOf, M, k, o))
+    `</h2>${L.map(k => drawSafely(aboutOf, model, k, o))
       .map(a => (Array.isArray(a) ? `<div class="fold ab"><h3>${a[0]}</h3><p>${a[1]}</p></div>` : ''))
       .join('')}${src}<button ` +
     `class="wide dn" data-do="close">Done</button></div>`
@@ -14335,17 +14364,17 @@ let PT = null;
 // phoneView; to change what a part is made of, go to tabPieces ----
 // the forecast now on screen: what is saved for this place, corrected by the readings nearby. A tapped hour stays
 // the same hour as time moves on
-function prepareModel(p, src) {
+function prepareModel(place, src) {
   const ob = src && readingsNow();
   shownModel = src
     ? buildModel(adjusted(src, ob, pastNow(), nowMs()), nowMs(), state.amt, airForPlace(), ob)
     : null;
   if (shownModel) {
-    shownModel.stop = stoppingAlerts((state.al[placeKey(p)] || { L: [] }).L, nowMs());
+    shownModel.stop = stoppingAlerts((state.al[placeKey(place)] || { L: [] }).L, nowMs());
     shownModel.gnd = groundForPlace();
-    shownModel.airErr = !airForPlace() && !!(state.air[placeKey(p)] || {}).err;
-    shownModel.gndErr = !shownModel.gnd && skiable(p) && !!(state.gnd[placeKey(p)] || {}).err;
-    sideDataFor(p);
+    shownModel.airErr = !airForPlace() && !!(state.air[placeKey(place)] || {}).err;
+    shownModel.gndErr = !shownModel.gnd && skiable(place) && !!(state.gnd[placeKey(place)] || {}).err;
+    sideDataFor(place);
   }
   if (shownModel && state.sel != null) {
     const i = shownModel.n24.findIndex(x => x.ms == state.selMs);
@@ -14390,7 +14419,7 @@ function loadingPage(head) {
   );
 }
 // a note under the bar when the forecast is old, the service is not answering, or warnings cannot be checked
-function warningNote(p, src) {
+function warningNote(place, src) {
   const old = src && nowMs() - src.at > 3 * 36e5;
   const warn = PREVIEW_SNAPSHOT
     ? `<div class="warn">${escapeHtml(PREVIEW_SNAPSHOT.note)}</div>`
@@ -14406,7 +14435,7 @@ function warningNote(p, src) {
           : alertsUnsure()
             ? '<div class="warn">weather.gov isn’t answering about storm warnings right now, so ' +
               (alertsNow().some(a => !a.air)
-                ? `the one shown is from ${timeStamp(state.al[placeKey(p)].at)} and may have changed`
+                ? `the one shown is from ${timeStamp(state.al[placeKey(place)].at)} and may have changed`
                 : 'none are shown') +
               '.</div>'
             : '';
@@ -14510,21 +14539,88 @@ function tabPieces(kit) {
     rd = () => (partOn('radar') ? inf(drawSafely(drawRadar, L)) : emptyPageNote(3));
   return { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd };
 }
-// a wide screen: radar and sky fill the page; the three forecast tabs sit side by side as three columns
-function deskView(kit, pieces) {
+// the 24 hours tab on a phone held upright
+function phone24Hours(kit, pieces) {
   const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
   const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
-  if (L == 'desk' && state.tab > 2)
-    return (
-      head +
-      top +
-      (state.tab == 3
-        ? `<main class="radv">${rd()}</main>`
-        : `<main class="skyv">${some ? sky() : emptyPageNote(4)}</main>${some ? `<div class="edb">${end}</div>` : ''}`)
-    );
+  return say + `<main>${some ? gd + jb + wh + td + end : emptyPageNote(0)}</main>`;
+}
+// the 5 days tab on a phone held upright
+function phone5Days(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main>${some ? inf(fv + cv()) + end : emptyPageNote(1)}</main>`;
+}
+// the 7 days tab on a phone held upright
+function phone7Days(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main${sv ? ' class="v7"' : ''}>${sv ? sv.replace('<button class="inf"', x => editIcon(2) + x) : emptyPageNote(2)}</main>`;
+}
+// the radar tab on a phone held upright
+function phoneRadar(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main class="radv">${rd()}</main>`;
+}
+// the sky tab on a phone held upright
+function phoneSky(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main>${some ? `<section>${sky()}</section>` + end : emptyPageNote(4)}</main>`;
+}
+const PHONE_TABS = [phone24Hours, phone5Days, phone7Days, phoneRadar, phoneSky];
+// the 24 hours tab on a phone on its side
+function side24Hours(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main class="v0">${wh}<div class="col">${head + top + say + (some ? gd + jb + td + end : emptyPageNote(0))}</div></main>`;
+}
+// the 5 days tab on a phone on its side
+function side5Days(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
   return (
-    head +
-    top +
+    `<main ` +
+    `class="v1">${head + top}${some ? `<div class="two">${inf([fv, cv(380, 50, 42)].filter(Boolean).join(''))}</div>${end}` : emptyPageNote(1)}</main>`
+  );
+}
+// the 7 days tab on a phone on its side
+function side7Days(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main class="v2">${head + top + (sv ? sv + end : emptyPageNote(2))}</main>`;
+}
+// the radar tab on a phone on its side
+function sideRadar(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main class="radv">${head + top + rd()}</main>`;
+}
+// the sky tab on a phone on its side
+function sideSky(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main>${head + top}${some ? `<div class="skyv">${sky()}</div>${end}` : emptyPageNote(4)}</main>`;
+}
+const SIDE_TABS = [side24Hours, side5Days, side7Days, sideRadar, sideSky];
+// the radar tab on a wide screen
+function deskRadar(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main class="radv">${rd()}</main>`;
+}
+// the sky tab on a wide screen
+function deskSky(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main class="skyv">${some ? sky() : emptyPageNote(4)}</main>${some ? `<div class="edb">${end}</div>` : ''}`;
+}
+// the three forecast tabs, side by side as three columns, on a wide screen
+function deskForecast(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return (
     say +
     (gd && `<div class="band">${gd}</div>`) +
     (some
@@ -14539,52 +14635,42 @@ function deskView(kit, pieces) {
       : `<main>${emptyPageNote(0)}</main>`)
   );
 }
-// a phone on its side, or a narrow window: the tab bar first, then one layout for each tab
-function sideView(kit, pieces) {
-  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
-  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
-  return (
-    nav +
-    [
-      () =>
-        `<main class="v0">${wh}<div class="col">${head + top + say + (some ? gd + jb + td + end : emptyPageNote(0))}</div></main>`,
-      () =>
-        `<main ` +
-        `class="v1">${head + top}${some ? `<div class="two">${inf([fv, cv(380, 50, 42)].filter(Boolean).join(''))}</div>${end}` : emptyPageNote(1)}</main>`,
-      () => `<main class="v2">${head + top + (sv ? sv + end : emptyPageNote(2))}</main>`,
-      () => `<main class="radv">${head + top + rd()}</main>`,
-      () => `<main>${head + top}${some ? `<div class="skyv">${sky()}</div>${end}` : emptyPageNote(4)}</main>`
-    ][state.tab]()
-  );
-}
-// a phone held upright: one layout for each tab, then the tab bar
-function phoneView(kit, pieces) {
+// a wide screen: radar and sky fill the page; the three forecast tabs sit side by side as three columns
+function deskView(kit, pieces) {
   const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
   const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
   return (
     head +
     top +
-    [
-      () => say + `<main>${some ? gd + jb + wh + td + end : emptyPageNote(0)}</main>`,
-      () => `<main>${some ? inf(fv + cv()) + end : emptyPageNote(1)}</main>`,
-      () =>
-        `<main${sv ? ' class="v7"' : ''}>${sv ? sv.replace('<button class="inf"', x => editIcon(2) + x) : emptyPageNote(2)}</main>`,
-      () => `<main class="radv">${rd()}</main>`,
-      () => `<main>${some ? `<section>${sky()}</section>` + end : emptyPageNote(4)}</main>`
-    ][state.tab]() +
-    nav
+    (state.tab == 3
+      ? deskRadar(kit, pieces)
+      : state.tab == 4
+        ? deskSky(kit, pieces)
+        : deskForecast(kit, pieces))
   );
+}
+// a phone on its side, or a narrow window: the tab bar first, then one layout for each tab
+function sideView(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return nav + SIDE_TABS[state.tab](kit, pieces);
+}
+// a phone held upright: one layout for each tab, then the tab bar
+function phoneView(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return head + top + PHONE_TABS[state.tab](kit, pieces) + nav;
 }
 function view() {
   PT = null;
   if (!placeNow()) return welcome();
-  const p = placeNow(),
-    src = state.data[placeKey(p)];
-  prepareModel(p, src);
+  const place = placeNow(),
+    src = state.data[placeKey(place)];
+  prepareModel(place, src);
   const L = screenShape(),
-    head = pageHead(p, src, L);
+    head = pageHead(place, src, L);
   if (!shownModel) return loadingPage(head);
-  const kit = pageKit(p, src, L, head);
+  const kit = pageKit(place, src, L, head);
   if (state.tab == MY_PAGE_TAB) return myPageView(kit);
   const pieces = tabPieces(kit);
   return L == 'desk' ? deskView(kit, pieces) : L == 'side' ? sideView(kit, pieces) : phoneView(kit, pieces);
@@ -14892,7 +14978,7 @@ SHOW_CELSIUS = state.c;
 FOLDS_SHUT = state.shut;
 if (state.at >= state.places.length) state.at = 0;
 const placeNow = () => state.places[state.at],
-  placeKey = p => p.lat + ',' + p.lon,
+  placeKey = place => place.lat + ',' + place.lon,
   saveState = () =>
     deviceStore.set({
       places: state.places,
@@ -14969,11 +15055,11 @@ const alertsNow = () => {
   };
 let shownModel = null;
 // what the other services gave, as long as it is fresh enough to stand for now
-function sideDataFor(p) {
-  const k = placeKey(p),
+function sideDataFor(place) {
+  const key = placeKey(place),
     ms = nowMs(),
     ok = (o, h) => {
-      const a = o[k];
+      const a = o[key];
       return !PREVIEW_SNAPSHOT && a && ms - (a.at || 0) < h * 36e5 ? a : null;
     },
     s = ok(state.stn, 2),
@@ -14982,12 +15068,12 @@ function sideDataFor(p) {
   shownModel.ms = ms;
   shownModel.met = ok(state.met, 12);
   shownModel.stn = s && s.v && ms - s.v.ms < 3 * 36e5 ? s.v : null;
-  shownModel.norm = !PREVIEW_SNAPSHOT && state.norm[k] ? state.norm[k].v : null;
+  shownModel.norm = !PREVIEW_SNAPSHOT && state.norm[key] ? state.norm[key].v : null;
   shownModel.spc = c && c.v;
   shownModel.uv = a && a.uv && a.uv.length ? { t: a.t, v: a.uv } : null;
-  shownModel.metErr = !shownModel.met && !!(state.met[k] || {}).err;
-  shownModel.stnErr = !shownModel.stn && !!(state.stn[k] || {}).err;
-  shownModel.smoke = ((state.al[k] || {}).L || []).some(
+  shownModel.metErr = !shownModel.met && !!(state.met[key] || {}).err;
+  shownModel.stnErr = !shownModel.stn && !!(state.stn[key] || {}).err;
+  shownModel.smoke = ((state.al[key] || {}).L || []).some(
     x => /air quality|smoke|dust|fire weather/i.test(x.event) && (!x.off || x.off > ms)
   );
 }
@@ -14998,21 +15084,21 @@ async function refresh() {
   if (state.busy || PREVIEW_SNAPSHOT || !placeNow()) return;
   state.busy = true;
   state.late = false;
-  const p = placeNow(),
+  const place = placeNow(),
     slow = setTimeout(() => {
       state.late = true;
       draw();
     }, LATE_AFTER_MS);
   draw();
-  if (p.me) await followLocation(p);
+  if (place.me) await followLocation(place);
   fetchAlerts();
   checkSides();
   if (wantsRadar()) loadRadar();
   try {
-    state.data[placeKey(p)] = await fetchForecast(p);
+    state.data[placeKey(place)] = await fetchForecast(place);
     state.err = false;
     forecastFailure.n = 0;
-    if (!p.name) p.name = state.data[placeKey(p)].city;
+    if (!place.name) place.name = state.data[placeKey(place)].city;
     const ids = state.places.map(placeKey);
     for (const k in state.data) if (!ids.includes(k)) delete state.data[k];
     for (const k in state.al) if (!ids.includes(k)) delete state.al[k];
@@ -15032,15 +15118,15 @@ async function refresh() {
     checkSides();
   } catch (e) {
     state.err = e && e.stop ? 'far' : true;
-    forecastFailure.n = forecastFailure.k == placeKey(p) ? forecastFailure.n + 1 : 1;
-    forecastFailure.k = placeKey(p);
+    forecastFailure.n = forecastFailure.k == placeKey(place) ? forecastFailure.n + 1 : 1;
+    forecastFailure.k = placeKey(place);
     forecastFailure.at = nowMs();
     console.warn('forecast:', e && e.message);
   }
   clearTimeout(slow);
   state.busy = state.late = false;
   draw();
-  if (p !== placeNow()) refresh();
+  if (place !== placeNow()) refresh();
 }
 // ---- warnings are asked for on their own, every few minutes, so a failed forecast can't hide them ----
 let asking = '',
@@ -15048,8 +15134,8 @@ let asking = '',
 // ---- air quality and snow on the ground, each asked for on its own: the air every hour, the snow every six
 // and only when it could matter for skiing ----
 const asked = {};
-async function refreshSide(o, p, age, f) {
-  const k = placeKey(p),
+async function refreshSide(o, place, age, f) {
+  const key = placeKey(place),
     n =
       (o == state.air
         ? 'a'
@@ -15065,34 +15151,34 @@ async function refreshSide(o, p, age, f) {
                   ? 'c'
                   : o == state.past
                     ? 'p'
-                    : 'o') + k,
-    c = o[k];
+                    : 'o') + key,
+    c = o[key];
   if (asked[n] || (c && nowMs() - Math.max(c.at || 0, c.err || 0) < (c.err > (c.at || 0) ? 5 * 6e4 : age)))
     return;
   asked[n] = 1;
   try {
-    o[k] = { ...(await f(p, nowMs())), at: nowMs() };
+    o[key] = { ...(await f(place, nowMs())), at: nowMs() };
   } catch (e) {
-    o[k] = { ...c, err: nowMs() };
+    o[key] = { ...c, err: nowMs() };
     console.warn('extra data:', e && e.message);
   }
   delete asked[n];
-  if (state.places.some(x => placeKey(x) == k)) saveState();
-  else delete o[k];
+  if (state.places.some(x => placeKey(x) == key)) saveState();
+  else delete o[key];
   draw();
   const e = document.getElementById('sn');
   if (e && shownModel) e.textContent = snowSay(shownModel.gnd, nowMs(), activityRules(state.act, 'ski').back);
 }
-const skiable = p => {
-  const d = state.data[placeKey(p)];
+const skiable = place => {
+  const d = state.data[placeKey(place)];
   return activitiesShown(state.act).some(a => a.snow != null) && !!d && d.hours.some(x => x.t <= 45);
 };
 // a thaw and a freeze close together: worth knowing whether there is snow on the ground
-const thaws = p => {
+const thaws = place => {
   const d =
-      shownModel && shownModel.src.lat == p.lat && shownModel.src.lon == p.lon
+      shownModel && shownModel.src.lat == place.lat && shownModel.src.lon == place.lon
         ? shownModel.src
-        : state.data[placeKey(p)],
+        : state.data[placeKey(place)],
     t = d
       ? d.hours
           .filter(x => x.ms > nowMs() - 9 * 36e5 && x.ms < nowMs() + ICE_HOURS_AHEAD * 36e5)
@@ -15103,31 +15189,31 @@ const thaws = p => {
 const anyPartOn = (...K) => K.some(k => partOn(k) || partOnMyPage(k));
 // is any of these parts switched on somewhere
 function checkSides() {
-  const p = placeNow();
-  if (!p || PREVIEW_SNAPSHOT) return;
-  const k0 = placeKey(p),
+  const place = placeNow();
+  if (!place || PREVIEW_SNAPSHOT) return;
+  const k0 = placeKey(place),
     D0 = state.data[k0];
   if (anyPartOn('baro', 'press', 'nums', 'clouds')) {
-    refreshSide(state.met, p, 36e5, fetchPressureAndCloud);
-    refreshSide(state.stn, p, 15 * 6e4, fetchStationReport);
+    refreshSide(state.met, place, 36e5, fetchPressureAndCloud);
+    refreshSide(state.stn, place, 15 * 6e4, fetchStationReport);
   }
   if (D0 && anyPartOn('norm')) {
     const v = (state.norm[k0] || {}).v;
-    refreshSide(state.norm, p, v && v.d == inTimeZone(D0.tz)(nowMs()).d ? 864e5 : 0, fetchNormals);
+    refreshSide(state.norm, place, v && v.d == inTimeZone(D0.tz)(nowMs()).d ? 864e5 : 0, fetchNormals);
   }
-  if (anyPartOn('nums') && radarCovers(p)) refreshSide(state.spc, p, 36e5, fetchStormOutlook);
-  refreshSide(state.air, p, 36e5, fetchAir);
-  if (state.data[placeKey(p)]) {
-    refreshSide(state.obs, p, 4.5 * 6e4, fetchReadingsNow);
+  if (anyPartOn('nums') && radarCovers(place)) refreshSide(state.spc, place, 36e5, fetchStormOutlook);
+  refreshSide(state.air, place, 36e5, fetchAir);
+  if (state.data[placeKey(place)]) {
+    refreshSide(state.obs, place, 4.5 * 6e4, fetchReadingsNow);
     if (((state.obs[k0] || {}).L || []).length)
       refreshSide(
         state.past,
-        p,
+        place,
         (state.past[k0] || {}).d == inTimeZone(D0.tz)(nowMs()).d ? 20 * 6e4 : 0,
         fetchReadingsEarlier
       );
   }
-  if (skiable(p) || thaws(p)) refreshSide(state.gnd, p, 6 * 36e5, fetchSnow);
+  if (skiable(place) || thaws(place)) refreshSide(state.gnd, place, 6 * 36e5, fetchSnow);
 }
 
 // the pictures come a few at a time, the one on screen first, and any that fails is asked for again. A gap
@@ -15354,8 +15440,8 @@ function draw() {
     return drawPage();
   } catch (e) {
     console.warn('draw:', e && e.message);
-    const p = placeNow(),
-      k = p && placeKey(p);
+    const place = placeNow(),
+      k = place && placeKey(place);
     if (!k || PREVIEW_SNAPSHOT || nowMs() - mendAt < 10 * 6e4) return showSorry();
     mendAt = nowMs();
     for (const o of [
@@ -16125,11 +16211,11 @@ const showToast = t => {
   setTimeout(() => d.remove(), TOAST_MS);
 };
 
-function addPlace(p) {
-  const i = state.places.findIndex(x => placeKey(x) == placeKey(p));
+function addPlace(place) {
+  const i = state.places.findIndex(x => placeKey(x) == placeKey(place));
   if (i >= 0) state.at = i;
   else {
-    state.places = state.places.concat({ zip: p.zip, name: p.name, lat: p.lat, lon: p.lon });
+    state.places = state.places.concat({ zip: place.zip, name: place.name, lat: place.lat, lon: place.lon });
     state.at = state.places.length - 1;
   }
   state.sel = null;
@@ -16149,12 +16235,12 @@ const whereAmI = () =>
         )
       : no({ code: 2 })
   );
-async function followLocation(p) {
+async function followLocation(place) {
   // on later visits it moves with you, but only if the browser won't have to ask again
   try {
     if ((await navigator.permissions.query({ name: 'geolocation' })).state != 'granted') return;
     const q = await whereAmI();
-    if (q.lat != p.lat || q.lon != p.lon) Object.assign(p, q, { name: '' });
+    if (q.lat != place.lat || q.lon != place.lon) Object.assign(place, q, { name: '' });
   } catch {}
 }
 async function useMyLocation(m) {
@@ -16368,14 +16454,14 @@ function openFirstTab() {
 function startTimers() {
   const tick = () => {
     if (!placeNow()) return;
-    const k = placeKey(placeNow()),
-      d = state.data[k];
+    const key = placeKey(placeNow()),
+      d = state.data[key];
     if (
       (!d || nowMs() - d.at > 20 * 6e4) &&
-      !(forecastFailure.k == k && isBackingOff(forecastFailure.n, forecastFailure.at, [1, 2, 5, 10]))
+      !(forecastFailure.k == key && isBackingOff(forecastFailure.n, forecastFailure.at, [1, 2, 5, 10]))
     )
       return refresh();
-    const a = state.al[k];
+    const a = state.al[key];
     if (!a || (a.err ? !isBackingOff(a.ef || 1, a.et || 0, [1, 2, 4.5]) : nowMs() - a.at > 4.5 * 6e4))
       fetchAlerts();
     checkSides();

@@ -1,13 +1,17 @@
 // snow on the ground: what stations and volunteers nearby measured each morning, and a computer forecast of
 // how it changes from there
 const inchesFromReport = v => (/^T/.test(v) ? 0 : /^\d/.test(v) ? parseFloat(v) : null);
-function stationsFrom(j, p) {
+function stationsFrom(j, place) {
   // the middle one of the five nearest that have measured in the last three days; a missed day keeps the
   // reading before it
   const C = (j.data || [])
     .filter(s => s.meta && s.meta.ll)
     .map(s => ({
-      mi: Math.hypot((s.meta.ll[0] - p.lon) * Math.cos((p.lat * Math.PI) / 180), s.meta.ll[1] - p.lat) * 69,
+      mi:
+        Math.hypot(
+          (s.meta.ll[0] - place.lon) * Math.cos((place.lat * Math.PI) / 180),
+          s.meta.ll[1] - place.lat
+        ) * 69,
       v: s.data.map(d => inchesFromReport(String(Array.isArray(d) ? d[0] : d)))
     }))
     .filter(s => s.mi <= 16 && s.v.slice(-3).some(x => x != null))

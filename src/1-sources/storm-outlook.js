@@ -8,10 +8,10 @@ const STORM_RISK_WORDS = {
   HIGH: ['Very high risk', 'Level 5 of 5']
 };
 const NOAA_OUTLOOK_URL = 'https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/';
-async function fetchStormOutlook(p) {
+async function fetchStormOutlook(place) {
   return cleanStormOutlook(
     await getJson(
-      `${NOAA_OUTLOOK_URL}SPC_wx_outlks/MapServer/1/query?geometry=${roundToTenth(p.lon)},${roundToTenth(p.lat)}&geometryType=esriGeometryPoint` +
+      `${NOAA_OUTLOOK_URL}SPC_wx_outlks/MapServer/1/query?geometry=${roundToTenth(place.lon)},${roundToTenth(place.lat)}&geometryType=esriGeometryPoint` +
         `&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=dn,label,expire&returnGeometry=false&f=json`
     )
   );

@@ -21,21 +21,21 @@ const wheelArrow = (x, y, dir, w, s = 1) => {
     `scale(${s})">${w > WIND_STARTS[0] ? `<path d="${k}" transform="translate(-2.6 0)"/><path d="${k}" transform="translate(2.6 0)"/>` : `<path d="${k}"/>`}</g>`
   );
 };
-function drawWheel(M, sel) {
+function drawWheel(model, sel) {
   const OUT = 203.5; // just outside the rings: the dot at the end of the hand, and the line that runs from it to midnight
   const R = { sky: [177, 197], hour: [156, 175], rain: [131, 154], temp: [104, 130], wind: [80, 103] };
   let o = '';
-  const na = (M.nh - 12) * 15,
+  const na = (model.nh - 12) * 15,
     [x1, y1] = pointOnWheel(OUT, na),
     [x2, y2] = pointOnWheel(79, na),
     hand = `<path class="hand" d="M${x1} ${y1}L${x2} ${y2}"/>`;
   for (let i = 0; i < 24; i++) {
-    const x = M.n24[i];
+    const x = model.n24[i];
     if (!x) continue;
     const a = (x.h - 12) * 15,
       m = a + 7.5,
       g = 0.55,
-      lit = x.h + 0.5 >= M.sun[0] && x.h + 0.5 < M.sun[1],
+      lit = x.h + 0.5 >= model.sun[0] && x.h + 0.5 < model.sun[1],
       b = tempBandOf(x.t);
     const box = (r, k, fill) =>
         `<path ${fill ? `fill="${fill}"` : `class="${k}"`} d="${wheelSegment(...r, a + g, a + 15 - g)}"/>`,
@@ -79,7 +79,7 @@ function drawWheel(M, sel) {
       ) +
       `<path class="hit" d="${wheelSegment(80, 198, a, a + 15)}"/></g>`;
   }
-  const c = sel != null ? M.n24[sel] : M.cur,
+  const c = sel != null ? model.n24[sel] : model.cur,
     b = tempBandOf(c.t);
   const [ux, uy] = pointOnWheel(OUT, Math.max(na, -179.7)); // at midnight itself a full circle would start where it ends, and not draw
   o += `<path class="until" d="M${ux.toFixed(1)} ${uy.toFixed(1)}A${OUT} ${OUT} 0 ${na < 0 ? 1 : 0} 1 200 ${200 + OUT}v-6"/>`;
@@ -93,15 +93,20 @@ function drawWheel(M, sel) {
       11.5,
       on
         ? `Adjusted from ${degreesText(c.was)}`
-        : M.obs
-          ? M.obs.est
+        : model.obs
+          ? model.obs.est
             ? 'Estimated'
             : 'Measured'
           : 'Forecast',
       'mid'
     );
   o +=
-    C(149, 14, on ? `${shortDay(c.d)}, ${hourLabel(c.h)}` : `${shortDay(M.nd)}, ${clockText(M.nh)}`, 'mid') +
+    C(
+      149,
+      14,
+      on ? `${shortDay(c.d)}, ${hourLabel(c.h)}` : `${shortDay(model.nd)}, ${clockText(model.nh)}`,
+      'mid'
+    ) +
     (`<text x="${SHOW_CELSIUS ? 200 : 204}" y="201" font-size="58" font-weight="700" ` +
       `style="fill:${bandTextColor(b)}">${degreesText(c.t)}${SHOW_CELSIUS ? '<tspan font-size="26">C</tspan>' : ''}</text>`) +
     C(222, 18, b[1], '', 700) +
@@ -116,26 +121,26 @@ function drawWheel(M, sel) {
           : c.sky == null
             ? ''
             : `${CLOUD_WORDS[cloudLevel(c.sky)]} sky`
-        : `High ${degreesText(Math.max(M.hiH.t, M.cur.t))}, low ${degreesText(Math.min(M.loH.t, M.cur.t))}`,
+        : `High ${degreesText(Math.max(model.hiH.t, model.cur.t))}, low ${degreesText(Math.min(model.loH.t, model.cur.t))}`,
       'mid'
     ) +
     C(258, 14, c.wind == null ? 'Wind –' : `${c.dir || ''} ${c.wind} mph`, 'wtx', 700);
-  const nd = nextDate(M.nd);
+  const nd = nextDate(model.nd);
   return (
     `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" aria-label="Next 24 hours on a ` +
     `24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
    <text ` +
     `class="cor" x="-3" y="10">Sunrise</text><text class="cob" x="-3" ` +
-    `y="27">${clockText(M.sun[0])}</text><text class="cor e" x="403" y="10">Sunset</text><text ` +
-    `class="cob e" x="403" y="27">${clockText(M.sun[1])}</text>
+    `y="27">${clockText(model.sun[0])}</text><text class="cor e" x="403" y="10">Sunset</text><text ` +
+    `class="cob e" x="403" y="27">${clockText(model.sun[1])}</text>
    <text class="cob" x="-3" ` +
     `y="396">${shortDay(nd)}</text><text class="cor" x="-3" y="411">After Midnight Until Now</text><text ` +
-    `class="cob e" x="403" y="396">${shortDay(M.nd)}</text><text class="cor e" x="403" y="411">Now Until ` +
+    `class="cob e" x="403" y="396">${shortDay(model.nd)}</text><text class="cor e" x="403" y="411">Now Until ` +
     `Midnight</text></svg>`
   );
 }
-const wheelKey = M =>
+const wheelKey = model =>
   `Rings, outside in: sky, hour, <b class="kr">rain or snow %</b>, <b class="kt">temperature</b>, <b ` +
   `class="kw">wind ` +
-  `mph</b>. ${M && M.H.some(x => x.uv != null) ? `</p><p>The hour ring also shows the sun’s strength. Night is gray, and pale yellow is daylight with low UV. It turns gold at UV 3, orange at 6, red at 8 and purple at 11. ` : ''}Tap ` +
+  `mph</b>. ${model && model.H.some(x => x.uv != null) ? `</p><p>The hour ring also shows the sun’s strength. Night is gray, and pale yellow is daylight with low UV. It turns gold at UV 3, orange at 6, red at 8 and purple at 11. ` : ''}Tap ` +
   `an hour for its details.`;

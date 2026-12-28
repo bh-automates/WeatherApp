@@ -1,6 +1,6 @@
 // the stations near a place with at least 50 years of temperatures, still reporting, and at about its height:
 // the five nearest within 60 miles
-function cleanNormalStations(answer, p, d, el) {
+function cleanNormalStations(answer, place, d, el) {
   return (answer.meta || [])
     .filter(
       m =>
@@ -14,7 +14,7 @@ function cleanNormalStations(answer, p, d, el) {
     .map(m => ({
       s: m.sids[0],
       n: stnName(m.name),
-      mi: Math.round(milesBetween(p.lat, p.lon, m.ll[1], m.ll[0])),
+      mi: Math.round(milesBetween(place.lat, place.lon, m.ll[1], m.ll[0])),
       y: +m.valid_daterange[0][0].slice(0, 4)
     }))
     .filter(m => m.mi <= 60)

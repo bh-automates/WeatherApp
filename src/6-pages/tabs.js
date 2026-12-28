@@ -99,17 +99,17 @@ let PT = null;
 // phoneView; to change what a part is made of, go to tabPieces ----
 // the forecast now on screen: what is saved for this place, corrected by the readings nearby. A tapped hour stays
 // the same hour as time moves on
-function prepareModel(p, src) {
+function prepareModel(place, src) {
   const ob = src && readingsNow();
   shownModel = src
     ? buildModel(adjusted(src, ob, pastNow(), nowMs()), nowMs(), state.amt, airForPlace(), ob)
     : null;
   if (shownModel) {
-    shownModel.stop = stoppingAlerts((state.al[placeKey(p)] || { L: [] }).L, nowMs());
+    shownModel.stop = stoppingAlerts((state.al[placeKey(place)] || { L: [] }).L, nowMs());
     shownModel.gnd = groundForPlace();
-    shownModel.airErr = !airForPlace() && !!(state.air[placeKey(p)] || {}).err;
-    shownModel.gndErr = !shownModel.gnd && skiable(p) && !!(state.gnd[placeKey(p)] || {}).err;
-    sideDataFor(p);
+    shownModel.airErr = !airForPlace() && !!(state.air[placeKey(place)] || {}).err;
+    shownModel.gndErr = !shownModel.gnd && skiable(place) && !!(state.gnd[placeKey(place)] || {}).err;
+    sideDataFor(place);
   }
   if (shownModel && state.sel != null) {
     const i = shownModel.n24.findIndex(x => x.ms == state.selMs);
@@ -154,7 +154,7 @@ function loadingPage(head) {
   );
 }
 // a note under the bar when the forecast is old, the service is not answering, or warnings cannot be checked
-function warningNote(p, src) {
+function warningNote(place, src) {
   const old = src && nowMs() - src.at > 3 * 36e5;
   const warn = PREVIEW_SNAPSHOT
     ? `<div class="warn">${escapeHtml(PREVIEW_SNAPSHOT.note)}</div>`
@@ -170,7 +170,7 @@ function warningNote(p, src) {
           : alertsUnsure()
             ? '<div class="warn">weather.gov isn’t answering about storm warnings right now, so ' +
               (alertsNow().some(a => !a.air)
-                ? `the one shown is from ${timeStamp(state.al[placeKey(p)].at)} and may have changed`
+                ? `the one shown is from ${timeStamp(state.al[placeKey(place)].at)} and may have changed`
                 : 'none are shown') +
               '.</div>'
             : '';
@@ -274,21 +274,88 @@ function tabPieces(kit) {
     rd = () => (partOn('radar') ? inf(drawSafely(drawRadar, L)) : emptyPageNote(3));
   return { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd };
 }
-// a wide screen: radar and sky fill the page; the three forecast tabs sit side by side as three columns
-function deskView(kit, pieces) {
+// the 24 hours tab on a phone held upright
+function phone24Hours(kit, pieces) {
   const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
   const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
-  if (L == 'desk' && state.tab > 2)
-    return (
-      head +
-      top +
-      (state.tab == 3
-        ? `<main class="radv">${rd()}</main>`
-        : `<main class="skyv">${some ? sky() : emptyPageNote(4)}</main>${some ? `<div class="edb">${end}</div>` : ''}`)
-    );
+  return say + `<main>${some ? gd + jb + wh + td + end : emptyPageNote(0)}</main>`;
+}
+// the 5 days tab on a phone held upright
+function phone5Days(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main>${some ? inf(fv + cv()) + end : emptyPageNote(1)}</main>`;
+}
+// the 7 days tab on a phone held upright
+function phone7Days(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main${sv ? ' class="v7"' : ''}>${sv ? sv.replace('<button class="inf"', x => editIcon(2) + x) : emptyPageNote(2)}</main>`;
+}
+// the radar tab on a phone held upright
+function phoneRadar(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main class="radv">${rd()}</main>`;
+}
+// the sky tab on a phone held upright
+function phoneSky(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main>${some ? `<section>${sky()}</section>` + end : emptyPageNote(4)}</main>`;
+}
+const PHONE_TABS = [phone24Hours, phone5Days, phone7Days, phoneRadar, phoneSky];
+// the 24 hours tab on a phone on its side
+function side24Hours(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main class="v0">${wh}<div class="col">${head + top + say + (some ? gd + jb + td + end : emptyPageNote(0))}</div></main>`;
+}
+// the 5 days tab on a phone on its side
+function side5Days(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
   return (
-    head +
-    top +
+    `<main ` +
+    `class="v1">${head + top}${some ? `<div class="two">${inf([fv, cv(380, 50, 42)].filter(Boolean).join(''))}</div>${end}` : emptyPageNote(1)}</main>`
+  );
+}
+// the 7 days tab on a phone on its side
+function side7Days(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main class="v2">${head + top + (sv ? sv + end : emptyPageNote(2))}</main>`;
+}
+// the radar tab on a phone on its side
+function sideRadar(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main class="radv">${head + top + rd()}</main>`;
+}
+// the sky tab on a phone on its side
+function sideSky(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main>${head + top}${some ? `<div class="skyv">${sky()}</div>${end}` : emptyPageNote(4)}</main>`;
+}
+const SIDE_TABS = [side24Hours, side5Days, side7Days, sideRadar, sideSky];
+// the radar tab on a wide screen
+function deskRadar(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main class="radv">${rd()}</main>`;
+}
+// the sky tab on a wide screen
+function deskSky(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return `<main class="skyv">${some ? sky() : emptyPageNote(4)}</main>${some ? `<div class="edb">${end}</div>` : ''}`;
+}
+// the three forecast tabs, side by side as three columns, on a wide screen
+function deskForecast(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return (
     say +
     (gd && `<div class="band">${gd}</div>`) +
     (some
@@ -303,52 +370,42 @@ function deskView(kit, pieces) {
       : `<main>${emptyPageNote(0)}</main>`)
   );
 }
-// a phone on its side, or a narrow window: the tab bar first, then one layout for each tab
-function sideView(kit, pieces) {
-  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
-  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
-  return (
-    nav +
-    [
-      () =>
-        `<main class="v0">${wh}<div class="col">${head + top + say + (some ? gd + jb + td + end : emptyPageNote(0))}</div></main>`,
-      () =>
-        `<main ` +
-        `class="v1">${head + top}${some ? `<div class="two">${inf([fv, cv(380, 50, 42)].filter(Boolean).join(''))}</div>${end}` : emptyPageNote(1)}</main>`,
-      () => `<main class="v2">${head + top + (sv ? sv + end : emptyPageNote(2))}</main>`,
-      () => `<main class="radv">${head + top + rd()}</main>`,
-      () => `<main>${head + top}${some ? `<div class="skyv">${sky()}</div>${end}` : emptyPageNote(4)}</main>`
-    ][state.tab]()
-  );
-}
-// a phone held upright: one layout for each tab, then the tab bar
-function phoneView(kit, pieces) {
+// a wide screen: radar and sky fill the page; the three forecast tabs sit side by side as three columns
+function deskView(kit, pieces) {
   const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
   const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
   return (
     head +
     top +
-    [
-      () => say + `<main>${some ? gd + jb + wh + td + end : emptyPageNote(0)}</main>`,
-      () => `<main>${some ? inf(fv + cv()) + end : emptyPageNote(1)}</main>`,
-      () =>
-        `<main${sv ? ' class="v7"' : ''}>${sv ? sv.replace('<button class="inf"', x => editIcon(2) + x) : emptyPageNote(2)}</main>`,
-      () => `<main class="radv">${rd()}</main>`,
-      () => `<main>${some ? `<section>${sky()}</section>` + end : emptyPageNote(4)}</main>`
-    ][state.tab]() +
-    nav
+    (state.tab == 3
+      ? deskRadar(kit, pieces)
+      : state.tab == 4
+        ? deskSky(kit, pieces)
+        : deskForecast(kit, pieces))
   );
+}
+// a phone on its side, or a narrow window: the tab bar first, then one layout for each tab
+function sideView(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return nav + SIDE_TABS[state.tab](kit, pieces);
+}
+// a phone held upright: one layout for each tab, then the tab bar
+function phoneView(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return head + top + PHONE_TABS[state.tab](kit, pieces) + nav;
 }
 function view() {
   PT = null;
   if (!placeNow()) return welcome();
-  const p = placeNow(),
-    src = state.data[placeKey(p)];
-  prepareModel(p, src);
+  const place = placeNow(),
+    src = state.data[placeKey(place)];
+  prepareModel(place, src);
   const L = screenShape(),
-    head = pageHead(p, src, L);
+    head = pageHead(place, src, L);
   if (!shownModel) return loadingPage(head);
-  const kit = pageKit(p, src, L, head);
+  const kit = pageKit(place, src, L, head);
   if (state.tab == MY_PAGE_TAB) return myPageView(kit);
   const pieces = tabPieces(kit);
   return L == 'desk' ? deskView(kit, pieces) : L == 'side' ? sideView(kit, pieces) : phoneView(kit, pieces);

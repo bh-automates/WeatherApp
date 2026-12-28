@@ -1,18 +1,18 @@
-function drawCurve(M, t, ks, unit, lab, W = 360, Hh = 84) {
-  const H = M.H.slice(0, HOURS_AHEAD),
+function drawCurve(model, t, ks, unit, lab, W = 360, Hh = 84) {
+  const hours = model.H.slice(0, HOURS_AHEAD),
     main = ks[0][0],
-    all = ks.flatMap(k => H.map(x => x[k[0]]));
-  if (highest(H.map(x => x[main])) == null) return '';
+    all = ks.flatMap(k => hours.map(x => x[k[0]]));
+  if (highest(hours.map(x => x[main])) == null) return '';
   let lo = unit == '%' ? 0 : lowest(all),
     hi = unit == '%' ? 100 : highest(all);
   if (unit == ' mph') lo = 0;
-  const X = i => (i / Math.max(H.length - 1, 1)) * W,
+  const X = i => (i / Math.max(hours.length - 1, 1)) * W,
     up = Hh < 50 ? 14 : 22,
     Y = v => up + (1 - (v - lo) / (hi - lo || 1)) * (Hh - up - 4);
   const runs = k => {
       const r = [];
       let c = null;
-      H.forEach((x, i) => {
+      hours.forEach((x, i) => {
         if (x[k] == null) c = null;
         else {
           if (!c) r.push((c = []));
@@ -23,12 +23,12 @@ function drawCurve(M, t, ks, unit, lab, W = 360, Hh = 84) {
     },
     ln = r => 'M' + r.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L');
   let ax = '';
-  H.forEach((x, i) => {
+  hours.forEach((x, i) => {
     if (x.h % 12 == 0 && i > 3 && i < HOURS_AHEAD - 3)
       ax += `<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh + 14}">${x.h ? 'Noon' : shortDay(x.d)}</text>`;
   });
-  const pk = H.reduce(
-      (a, b, i) => (b[main] != null && (H[a][main] == null || b[main] > H[a][main]) ? i : a),
+  const pk = hours.reduce(
+      (a, b, i) => (b[main] != null && (hours[a][main] == null || b[main] > hours[a][main]) ? i : a),
       0
     ),
     lx = Math.min(Math.max(X(pk), 30), W - 30);
@@ -49,16 +49,16 @@ function drawCurve(M, t, ks, unit, lab, W = 360, Hh = 84) {
       .reverse()
       .join('')}<text ` +
     `class="pk" x="${lx}" ` +
-    `y="${Y(H[pk][main]) - 6}">${unit == '°' ? degreesText(H[pk][main]) : H[pk][main] + unit}</text>` +
+    `y="${Y(hours[pk][main]) - 6}">${unit == '°' ? degreesText(hours[pk][main]) : hours[pk][main] + unit}</text>` +
     `</svg></div>`
   );
 }
-function amtBars(M, k, W = 360, Hh = 84) {
+function amtBars(model, k, W = 360, Hh = 84) {
   const A = AMOUNT_KINDS[k],
     bk = k[0] + 'b',
-    H = M.H.slice(0, HOURS_AHEAD),
+    hours = model.H.slice(0, HOURS_AHEAD),
     B = [];
-  H.forEach((x, i) => {
+  hours.forEach((x, i) => {
     if (x[k] == null) return;
     const l = B[B.length - 1];
     if (l && l.id === x[bk] && l.b == i) ((l.v += x[k]), (l.b = i + 1));
@@ -67,13 +67,13 @@ function amtBars(M, k, W = 360, Hh = 84) {
   const tot = B.reduce((s, b) => s + b.v, 0),
     T = A.say(tot);
   if (tot < A.min) return '';
-  const more = H.some(x => x[k] == null) ? '+' : '';
-  const X = i => (i / Math.max(H.length - 1, 1)) * W,
-    kn = H.reduce((a, x, i) => (x[k] == null ? a : i + 1), 0),
-    xk = kn < H.length ? X(kn) : W,
+  const more = hours.some(x => x[k] == null) ? '+' : '';
+  const X = i => (i / Math.max(hours.length - 1, 1)) * W,
+    kn = hours.reduce((a, x, i) => (x[k] == null ? a : i + 1), 0),
+    xk = kn < hours.length ? X(kn) : W,
     top = Math.max(...B.map(b => b.v), k == 'snow' ? 1 : 0.1);
   let ax = '';
-  H.forEach((x, i) => {
+  hours.forEach((x, i) => {
     if (x.h % 12 == 0 && i > 3 && i < HOURS_AHEAD - 3)
       ax += `<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh + 14}">${x.h ? 'Noon' : shortDay(x.d)}</text>`;
   });
@@ -96,14 +96,14 @@ function amtBars(M, k, W = 360, Hh = 84) {
     `</div>`
   );
 }
-function chartGroupSummary(M, g, ids) {
-  const H = M.H.slice(0, HOURS_AHEAD),
-    top = f => H.reduce((a, x) => (f(x) != null && (!a || f(x) > f(a)) ? x : a), null),
-    dw = x => (x.d == M.nd ? 'today' : shortDay(x.d).slice(0, 3)),
+function chartGroupSummary(model, g, ids) {
+  const hours = model.H.slice(0, HOURS_AHEAD),
+    top = f => hours.reduce((a, x) => (f(x) != null && (!a || f(x) > f(a)) ? x : a), null),
+    dw = x => (x.d == model.nd ? 'today' : shortDay(x.d).slice(0, 3)),
     big = (t, on) => (on ? `<b>${t}</b>` : t),
     NA = 'no answer right now';
   if (g == 'gtemp') {
-    const T = H.map(x => x.t).filter(v => v != null);
+    const T = hours.map(x => x.t).filter(v => v != null);
     return T.length
       ? `${degreesText(Math.min(...T)).replace('°', '')} to ${degreesText(Math.max(...T))}`
       : '';
@@ -111,11 +111,11 @@ function chartGroupSummary(M, g, ids) {
   if (g == 'gwet') {
     const p = top(x => x.pop),
       k = ['snow', 'rain'].find(k => {
-        const z = M.amt[k] && sumOf(H, k);
+        const z = model.amt[k] && sumOf(hours, k);
         return z && z.v >= AMOUNT_KINDS[k].min;
       });
     if (k) {
-      const z = sumOf(H, k),
+      const z = sumOf(hours, k),
         n = AMOUNT_KINDS[k].say(z.v),
         w = top(x => x[k]);
       return big(
@@ -146,29 +146,29 @@ function chartGroupSummary(M, g, ids) {
         .join(', ');
     return o || NA;
   }
-  const z = pressOf(M);
+  const z = pressOf(model);
   if (!z || z.F.length < 6) return NA;
-  const V = H.map((x, i) => [x, i ? z.at(x.ms) : z.now[1]]).filter(p => p[1] != null),
+  const V = hours.map((x, i) => [x, i ? z.at(x.ms) : z.now[1]]).filter(p => p[1] != null),
     lo = V.reduce((a, b) => (b[1] < a[1] ? b : a)),
     hi = V.reduce((a, b) => (b[1] > a[1] ? b : a)),
     dn = z.now[1] - lo[1],
     up = hi[1] - z.now[1];
   return Math.max(dn, up) < 4 ? 'steady' : dn >= up ? `lowest ${dw(lo[0])}` : `highest ${dw(hi[0])}`;
 }
-function drawCurves(M, W, Hh, Hs, ids = CHART_KEYS, folds = 0) {
+function drawCurves(model, W, Hh, Hs, ids = CHART_KEYS, folds = 0) {
   const am = ids.includes('amt')
-      ? AMOUNT_KEYS.filter(k => M.amt[k])
-          .map(k => amtBars(M, k, W, Hs || Hh))
+      ? AMOUNT_KEYS.filter(k => model.amt[k])
+          .map(k => amtBars(model, k, W, Hs || Hh))
           .join('')
       : '',
     z = [W, (am && Hs) || Hh],
     C = {
-      air: () => airCurve(M, ...z),
-      uv: () => uvCurve(M, ...z),
+      air: () => airCurve(model, ...z),
+      uv: () => uvCurve(model, ...z),
       amt: () => am,
       pop: () =>
         drawCurve(
-          M,
+          model,
           'Rain, snow and cloud',
           [
             ['pop', 'kr'],
@@ -180,7 +180,7 @@ function drawCurves(M, W, Hh, Hs, ids = CHART_KEYS, folds = 0) {
         ),
       temp: () =>
         drawCurve(
-          M,
+          model,
           'Temperature',
           [
             ['t', 'kt'],
@@ -190,8 +190,8 @@ function drawCurves(M, W, Hh, Hs, ids = CHART_KEYS, folds = 0) {
           '<b class="kt">temperature</b>, <b class="kd">dew point</b>',
           ...z
         ),
-      wind: () => windCurve(M, ...z),
-      press: () => pressCurve(M, ...z)
+      wind: () => windCurve(model, ...z),
+      press: () => pressCurve(model, ...z)
     };
   let o = '';
   if (!folds) o = ids.map(k => C[k]()).join('');
@@ -204,7 +204,7 @@ function drawCurves(M, W, Hh, Hs, ids = CHART_KEYS, folds = 0) {
       if (!b) continue;
       const t = g[0] == 'gsun' && r.length < 2 ? (r[0] == 'uv' ? 'UV index' : 'Air quality') : g[1];
       if (b.split('<h3>').length == 2) b = b.replace(`<h3>${t}<span>`, '<h3><span>');
-      o += foldSec(g[0], t, b, chartGroupSummary(M, g[0], r));
+      o += foldSec(g[0], t, b, chartGroupSummary(model, g[0], r));
     }
   return o && `<section id="ahead"><h2>Next ${HOURS_AHEAD} hours</h2>${o}</section>`;
 }

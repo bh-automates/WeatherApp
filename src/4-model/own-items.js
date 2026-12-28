@@ -156,9 +156,9 @@ const jobText = (k, o) => {
   }[k]();
 };
 // ---- when a job of someone's own shows ----
-const inMonths = (M, mo, d) => {
+const inMonths = (model, mo, d) => {
   if (!mo) return true;
-  if (mo == 'grow') return growing(M);
+  if (mo == 'grow') return growing(model);
   const m = +d.slice(5, 7);
   return mo[0] <= mo[1] ? m >= mo[0] && m <= mo[1] : m >= mo[0] || m <= mo[1];
 };
@@ -173,111 +173,111 @@ function runsOf(H, test, gap) {
   });
   return R;
 }
-function evRuns(M, x) {
-  const H = M.src.hours,
-    hs = r => H.slice(r.a, r.e),
+function evRuns(model, x) {
+  const hours = model.src.hours,
+    hs = r => hours.slice(r.a, r.e),
     sum = (r, k) => hs(r).reduce((s, y) => s + (y[k] || 0), 0),
     most = v => !x.vx || v <= x.vx,
     ice = y => x.at != 'a' && y.kind == 'freezing rain' && y.pop >= 50;
   if (x.e == 'rain')
-    return runsOf(H, y => y.rain >= 0.008, 6)
+    return runsOf(hours, y => y.rain >= 0.008, 6)
       .map(r => ({ ...r, v: sum(r, 'rain') }))
       .filter(r => +r.v.toFixed(2) >= x.v && most(r.v));
   if (x.e == 'snow')
-    return runsOf(H, y => y.snow >= 0.02 || ice(y), 6)
+    return runsOf(hours, y => y.snow >= 0.02 || ice(y), 6)
       .map(r => ({ ...r, v: sum(r, 'snow'), ice: hs(r).some(ice) }))
       .filter(r => r.ice || (+r.v.toFixed(2) >= x.v && most(r.v)));
   if (x.e == 'wind')
-    return runsOf(H, y => (y.gust ?? y.wind) >= x.v, 6).map(r => ({
+    return runsOf(hours, y => (y.gust ?? y.wind) >= x.v, 6).map(r => ({
       ...r,
       v: highest(hs(r).map(y => y.gust ?? y.wind))
     }));
   if (x.e == 'storm')
-    return runsOf(H, y => y.kind == 'storms' && y.pop >= 30, 6).map(r => ({
+    return runsOf(hours, y => y.kind == 'storms' && y.pop >= 30, 6).map(r => ({
       ...r,
       v: highest(hs(r).map(y => y.pop))
     }));
-  return runsOf(H, y => (x.e == 'cold' ? y.t <= x.v : y.t >= x.v), 3).map(r => ({
+  return runsOf(hours, y => (x.e == 'cold' ? y.t <= x.v : y.t >= x.v), 3).map(r => ({
     ...r,
     v: (x.e == 'cold' ? lowest : highest)(hs(r).map(y => y.t))
   }));
 }
-function ownJob(M, x) {
-  const H = M.src.hours,
-    i0 = H.length - M.H.length,
+function ownJob(model, x) {
+  const hours = model.src.hours,
+    i0 = hours.length - model.H.length,
     H1 = 36e5,
-    tm = nextDate(M.nd),
-    W = d => dayWord(M, d),
-    hh = i => H[Math.min(i, H.length - 1)],
-    end = i => (i < H.length ? H[i].ms : H[H.length - 1].ms + H1),
+    tm = nextDate(model.nd),
+    W = d => dayWord(model, d),
+    hh = i => hours[Math.min(i, hours.length - 1)],
+    end = i => (i < hours.length ? hours[i].ms : hours[hours.length - 1].ms + H1),
     at = y => `${hourLabel(y.h)} ${W(y.d)}`,
-    now = H[i0].ms;
+    now = hours[i0].ms;
   if (x.ty == 'ev') {
     const say = r =>
       ({
         rain: () =>
           `About ${rainAmountText(r.v)} ${rainAmountText(r.v) == '1' ? 'inch' : 'inches'} of ` +
-          `rain ${r.a <= i0 ? (r.e > i0 ? 'now' : 'has fallen') : onDay(M, H[r.a].d)}.`,
+          `rain ${r.a <= i0 ? (r.e > i0 ? 'now' : 'has fallen') : onDay(model, hours[r.a].d)}.`,
         snow: () =>
           r.ice && r.v < 0.1
-            ? `Ice ${r.a <= i0 ? 'now' : onDay(M, H[r.a].d)}.`
+            ? `Ice ${r.a <= i0 ? 'now' : onDay(model, hours[r.a].d)}.`
             : `About ${snowAmountText(r.v)} ${snowAmountText(r.v) == '1' ? 'inch' : 'inches'} of ` +
-              `snow${r.ice ? ' and ice' : ''}${r.e <= i0 ? ', which has ended' : r.e < H.length ? `, ending around ${at(hh(r.e))}` : ''}.`,
+              `snow${r.ice ? ' and ice' : ''}${r.e <= i0 ? ', which has ended' : r.e < hours.length ? `, ending around ${at(hh(r.e))}` : ''}.`,
         wind: () => `Gusts up to ${r.v} mph.`,
         storm: () =>
-          `Thunderstorms, ${r.v}% around ${at(H.slice(r.a, r.e).reduce((a, y) => (y.pop > a.pop ? y : a)))}.`,
+          `Thunderstorms, ${r.v}% around ${at(hours.slice(r.a, r.e).reduce((a, y) => (y.pop > a.pop ? y : a)))}.`,
         cold: () => `Down to ${degreesText(r.v)}.`,
         hot: () => `Up to ${degreesText(r.v)}.`
       })[x.e]();
-    const R = evRuns(M, x).filter(r => inMonths(M, x.mo, H[r.a].d)),
+    const R = evRuns(model, x).filter(r => inMonths(model, x.mo, hours[r.a].d)),
       far = x.at == 'b' ? 96 : 120,
       rest = 12 + (x.rest || 0) * 24,
-      mk = (r, by, due, to = end(r.e)) => ({ by, y: say(r), from: H[r.a].ms, to, due, rest });
+      mk = (r, by, due, to = end(r.e)) => ({ by, y: say(r), from: hours[r.a].ms, to, due, rest });
     if (x.at == 'b') {
       const r = R.find(r => r.a > i0 && r.a < i0 + far);
       if (!r) return null;
-      const y = H[r.a],
+      const y = hours[r.a],
         q = nightOfDay(y);
       // frost in the small hours is a job for the evening before
       return mk(
         r,
-        x.e == 'cold' && y.h < 11 && q >= M.nd && (q > M.nd || M.nh < 20)
-          ? `By ${q == M.nd ? 'this evening' : q == tm ? 'tomorrow evening' : dayNameOf(q) + ' evening'}`
+        x.e == 'cold' && y.h < 11 && q >= model.nd && (q > model.nd || model.nh < 20)
+          ? `By ${q == model.nd ? 'this evening' : q == tm ? 'tomorrow evening' : dayNameOf(q) + ' evening'}`
           : 'Before ' + at(y),
         y.ms
       );
     }
     if (x.at == 's') {
       const n = x.hrs * H1,
-        r = R.find(r => r.a < i0 + 84 && end(r.e) + n > now && (r.e < H.length || r.a > i0));
+        r = R.find(r => r.a < i0 + 84 && end(r.e) + n > now && (r.e < hours.length || r.a > i0));
       if (!r) return null;
       const t = end(r.e) + n,
-        z = inTimeZone(M.src.tz)(t);
+        z = inTimeZone(model.src.tz)(t);
       return {
-        ...mk(r, 'Until ' + (z.d == M.nd ? hourLabel(z.h) + ' today' : W(z.d)), now, t),
+        ...mk(r, 'Until ' + (z.d == model.nd ? hourLabel(z.h) + ' today' : W(z.d)), now, t),
         rest: x.rest ? x.rest * 24 : 0
       };
     }
     if (x.at == 'a') {
-      const r = R.find(r => r.e > i0 - 24 && r.a < i0 + 72 && r.e < H.length);
-      return r ? mk(r, r.e <= i0 ? 'Now' : 'After ' + at(H[r.e]), Math.max(end(r.e), now)) : null;
+      const r = R.find(r => r.e > i0 - 24 && r.a < i0 + 72 && r.e < hours.length);
+      return r ? mk(r, r.e <= i0 ? 'Now' : 'After ' + at(hours[r.e]), Math.max(end(r.e), now)) : null;
     }
     const r = R.find(r => r.e > i0 && r.a < i0 + far);
     if (!r) return null;
-    const a = H[Math.max(r.a, i0)],
+    const a = hours[Math.max(r.a, i0)],
       z = hh(r.e),
       q = nightOfDay(a),
       nite = (a.h >= 17 || a.h < 10) && x.e == 'cold';
     return mk(
       r,
       r.a <= i0
-        ? r.e < H.length && r.e - i0 < 30
-          ? 'Now, until ' + (z.d == M.nd ? hourLabel(z.h) : at(z))
+        ? r.e < hours.length && r.e - i0 < 30
+          ? 'Now, until ' + (z.d == model.nd ? hourLabel(z.h) : at(z))
           : 'Now'
         : nite
-          ? q == M.nd
+          ? q == model.nd
             ? 'Tonight'
-            : q < M.nd
+            : q < model.nd
               ? 'This morning'
               : q == tm
                 ? 'Tomorrow night'
@@ -289,13 +289,13 @@ function ownJob(M, x) {
     );
   }
   if (x.ty == 'dry') {
-    if (!inMonths(M, x.mo, M.nd)) return null;
-    const N = H.slice(i0, i0 + x.days * 24);
+    if (!inMonths(model, x.mo, model.nd)) return null;
+    const N = hours.slice(i0, i0 + x.days * 24);
     if (N.length < x.days * 24 - 6 || N.some(y => y.rain == null && !(y.pop <= 30))) return null;
-    const was = H.slice(Math.max(0, i0 - 24), i0).reduce((s, y) => s + (y.rain || 0), 0),
+    const was = hours.slice(Math.max(0, i0 - 24), i0).reduce((s, y) => s + (y.rain || 0), 0),
       v = N.reduce((s, y) => s + (y.rain || 0), 0),
       hi = highest(
-        M.days
+        model.days
           .slice(0, x.days)
           .filter(Boolean)
           .map(d => d.hi)
@@ -313,7 +313,7 @@ function ownJob(M, x) {
       rest: (x.rest || 1) * 24
     };
   }
-  const R = goodRuns(M, x);
+  const R = goodRuns(model, x);
   if (!R.length) return null;
   const D = [...new Set(R.map(r => r.d))],
     b = runOn(R, D[0]),
@@ -325,40 +325,40 @@ function ownJob(M, x) {
         : D.length < 4
           ? capitalize(joinWithAnd(D.map(W), 'or'))
           : `${capitalize(W(D[0]))}, or ${D.length - 1} other days`,
-    y: `${D.length == 1 ? '' : one + ', '}${degs(M, b)}.${x.da >= 12 ? ` Dry for ${hoursWords(x.da)} after.` : x.db >= 12 ? ` Dry for ${hoursWords(x.db)} before.` : ''}${x.soon ? ' Then rain.' : ''}`,
+    y: `${D.length == 1 ? '' : one + ', '}${degs(model, b)}.${x.da >= 12 ? ` Dry for ${hoursWords(x.da)} after.` : x.db >= 12 ? ` Dry for ${hoursWords(x.db)} before.` : ''}${x.soon ? ' Then rain.' : ''}`,
     from: now,
     to: now,
-    due: M.H[b.a].ms,
+    due: model.H[b.a].ms,
     rest: (x.rest || 1) * 24
   };
 }
-const goodRuns = (M, x) =>
-  goodWindows(M, { ...x, lit: !x.lit || x.lit == 'day' ? 'work' : x.lit }, 100, M.H.length).filter(r =>
-    inMonths(M, x.mo, r.d)
+const goodRuns = (model, x) =>
+  goodWindows(model, { ...x, lit: !x.lit || x.lit == 'day' ? 'work' : x.lit }, 100, model.H.length).filter(
+    r => inMonths(model, x.mo, r.d)
   );
 // ---- what a rule would do in the forecast on screen, and when it does nothing, what is in the way ----
-function weekSay(M, x, job, air = 100) {
-  if (!M) return '';
-  M.has = M.has || {};
-  const W = d => dayWord(M, d),
+function weekSay(model, x, job, air = 100) {
+  if (!model) return '';
+  model.has = model.has || {};
+  const W = d => dayWord(model, d),
     off =
-      x.mo && !inMonths(M, x.mo, M.nd)
+      x.mo && !inMonths(model, x.mo, model.nd)
         ? x.mo == 'grow'
           ? 'It waits for mild days with no frost.'
           : `It shows only ${/^in/.test(monthsText(x.mo)) ? monthsText(x.mo) : 'from ' + monthsText(x.mo)}.`
         : '';
   if (job && x.ty != 'good') {
-    const r = ownJob(M, x);
+    const r = ownJob(model, x);
     return r
       ? `<b>This week:</b> it shows as “${r.by}”. ${r.y}`
       : `<b>This week:</b> it wouldn’t show. ${off || (x.ty == 'dry' ? 'It isn’t dry or warm enough for this.' : 'Nothing like that is in the forecast.')}`;
   }
-  const run = y => (job ? goodRuns(M, y) : goodWindows(M, y, air, M.H.length)),
+  const run = y => (job ? goodRuns(model, y) : goodWindows(model, y, air, model.H.length)),
     days = R => [...new Set(R.map(r => r.d))],
     D = days(run(x));
   if (D.length) return `<b>This week:</b> good ${joinWithAnd(D.map(W))}.`;
   if (off) return `<b>This week:</b> it wouldn’t show. ${off}`;
-  if (x.snow != null && !M.gnd)
+  if (x.snow != null && !model.gnd)
     return '<b>This week:</b> can’t tell yet. It needs the snow on the ground, which loads once this is on your list.';
   // the first limit that, on its own, keeps it from showing
   const free = {

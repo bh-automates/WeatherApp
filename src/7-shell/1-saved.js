@@ -128,7 +128,7 @@ SHOW_CELSIUS = state.c;
 FOLDS_SHUT = state.shut;
 if (state.at >= state.places.length) state.at = 0;
 const placeNow = () => state.places[state.at],
-  placeKey = p => p.lat + ',' + p.lon,
+  placeKey = place => place.lat + ',' + place.lon,
   saveState = () =>
     deviceStore.set({
       places: state.places,
@@ -205,11 +205,11 @@ const alertsNow = () => {
   };
 let shownModel = null;
 // what the other services gave, as long as it is fresh enough to stand for now
-function sideDataFor(p) {
-  const k = placeKey(p),
+function sideDataFor(place) {
+  const key = placeKey(place),
     ms = nowMs(),
     ok = (o, h) => {
-      const a = o[k];
+      const a = o[key];
       return !PREVIEW_SNAPSHOT && a && ms - (a.at || 0) < h * 36e5 ? a : null;
     },
     s = ok(state.stn, 2),
@@ -218,12 +218,12 @@ function sideDataFor(p) {
   shownModel.ms = ms;
   shownModel.met = ok(state.met, 12);
   shownModel.stn = s && s.v && ms - s.v.ms < 3 * 36e5 ? s.v : null;
-  shownModel.norm = !PREVIEW_SNAPSHOT && state.norm[k] ? state.norm[k].v : null;
+  shownModel.norm = !PREVIEW_SNAPSHOT && state.norm[key] ? state.norm[key].v : null;
   shownModel.spc = c && c.v;
   shownModel.uv = a && a.uv && a.uv.length ? { t: a.t, v: a.uv } : null;
-  shownModel.metErr = !shownModel.met && !!(state.met[k] || {}).err;
-  shownModel.stnErr = !shownModel.stn && !!(state.stn[k] || {}).err;
-  shownModel.smoke = ((state.al[k] || {}).L || []).some(
+  shownModel.metErr = !shownModel.met && !!(state.met[key] || {}).err;
+  shownModel.stnErr = !shownModel.stn && !!(state.stn[key] || {}).err;
+  shownModel.smoke = ((state.al[key] || {}).L || []).some(
     x => /air quality|smoke|dust|fire weather/i.test(x.event) && (!x.off || x.off > ms)
   );
 }

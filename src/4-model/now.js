@@ -2,14 +2,15 @@ const readingUsable = (ms, now) => now - ms <= OLDEST_READING_MS && now - ms > -
 // the forecast at any minute, straight from hour to hour. Hours that came with an older forecast are moved to
 // join the new one, so a new forecast is never taken for a change in the weather
 function tempLine(src, key = 't') {
-  const H =
+  const hours =
       key == 't' ? src.hours : src.hours.filter(x => x[key] != null).map(x => ({ ms: x.ms, t: x[key] })),
-    n = src.f0 ? H.findIndex(x => x.ms >= src.f0) : 0,
-    d = i => (H[i] && H[i + 1] && H[i + 1].ms - H[i].ms == 36e5 ? H[i + 1].t - H[i].t : null);
-  let P = H.map(x => [x.ms, x.t]);
+    n = src.f0 ? hours.findIndex(x => x.ms >= src.f0) : 0,
+    d = i =>
+      hours[i] && hours[i + 1] && hours[i + 1].ms - hours[i].ms == 36e5 ? hours[i + 1].t - hours[i].t : null;
+  let P = hours.map(x => [x.ms, x.t]);
   if (n > 0) {
     const s = [d(n), n > 1 ? d(n - 2) : null].filter(x => x != null),
-      off = H[n].t - (s.length ? s.reduce((a, b) => a + b, 0) / s.length : 0) - H[n - 1].t;
+      off = hours[n].t - (s.length ? s.reduce((a, b) => a + b, 0) / s.length : 0) - hours[n - 1].t;
     P = P.map((p, i) => (i < n ? [p[0], p[1] + off] : p));
   }
   return ms => {
@@ -74,9 +75,9 @@ function temperatureNow(src, L, ms) {
   };
 }
 const readingsNow = () => {
-  const k = placeKey(placeNow()),
-    o = !PREVIEW_SNAPSHOT && state.obs[k],
-    d = state.data[k];
+  const key = placeKey(placeNow()),
+    o = !PREVIEW_SNAPSHOT && state.obs[key],
+    d = state.data[key];
   return o && o.L && d ? temperatureNow(d, o.L, nowMs()) : null;
 };
 const distanceText = mi =>
@@ -173,15 +174,15 @@ const gapText = g => {
   const n = Math.abs(Math.round(SHOW_CELSIUS ? g / 1.8 : g));
   return `${n}° ${g > 0 ? 'warmer' : 'colder'}`;
 };
-const hourSay = (M, ms) => {
-  const q = inTimeZone(M.src.tz)(ms);
-  return hourLabel(q.h) + (q.d == M.nd ? '' : ' tomorrow');
+const hourSay = (model, ms) => {
+  const q = inTimeZone(model.src.tz)(ms);
+  return hourLabel(q.h) + (q.d == model.nd ? '' : ' tomorrow');
 };
 // one line under the top sentence, once the correction is big enough to notice
-const adjNote = M => {
-  const a = M.src.adj;
+const adjNote = model => {
+  const a = model.src.adj;
   return a && Math.abs(a.gap) >= 1.5
-    ? `<small class="adj">It’s ${gapText(a.gap)} than forecast, so the hours until ${hourSay(M, a.to)} are adjusted.</small>`
+    ? `<small class="adj">It’s ${gapText(a.gap)} than forecast, so the hours until ${hourSay(model, a.to)} are adjusted.</small>`
     : '';
 };
 // ---- what is normal for the date, and the records, from the closest station with at least 50 years behind

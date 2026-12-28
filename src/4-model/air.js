@@ -1,18 +1,18 @@
 // the app's own heads-up, for the first stretch over 100 as far as the charts reach. A state's own air alert
 // takes its place
-function airAlert(M) {
-  const H = M.H.slice(0, HOURS_AHEAD),
-    i = H.findIndex(x => x.air > 100);
+function airAlert(model) {
+  const hours = model.H.slice(0, HOURS_AHEAD),
+    i = hours.findIndex(x => x.air > 100);
   if (i < 0) return null;
   let e = i;
-  while (e < H.length && H[e].air > 100) e++;
-  const p = H.slice(i, e).reduce((a, x) => (x.air > a.air ? x : a)),
+  while (e < hours.length && hours[e].air > 100) e++;
+  const p = hours.slice(i, e).reduce((a, x) => (x.air > a.air ? x : a)),
     b = airBandOf(p.air),
-    at = `${hourLabel(p.h)}${p.d == M.nd ? ' today' : ' ' + shortDay(p.d).slice(0, 3)}`,
-    z = e < H.length ? `${hourLabel(H[e].h)} ${shortDay(H[e].d)}` : '',
+    at = `${hourLabel(p.h)}${p.d == model.nd ? ' today' : ' ' + shortDay(p.d).slice(0, 3)}`,
+    z = e < hours.length ? `${hourLabel(hours[e].h)} ${shortDay(hours[e].d)}` : '',
     sm = i
       ? `May reach ${p.air} around ${at}`
-      : `${H[0].air} now${p.air > H[0].air ? `, up to ${p.air} around ${at}` : ''}`;
+      : `${hours[0].air} now${p.air > hours[0].air ? `, up to ${p.air} around ${at}` : ''}`;
   return {
     event: i ? 'Unhealthy air ahead' : 'Unhealthy air now',
     ends: 0,
@@ -23,7 +23,7 @@ function airAlert(M) {
     parts: [
       [
         'When',
-        `${i ? `From ${hourLabel(H[i].h)} ${shortDay(H[i].d)}` : 'Now'}${z ? ` until about ${z}` : `, through the next ${HOURS_AHEAD} hours`}. ` +
+        `${i ? `From ${hourLabel(hours[i].h)} ${shortDay(hours[i].d)}` : 'Now'}${z ? ` until about ${z}` : `, through the next ${HOURS_AHEAD} hours`}. ` +
           `Highest around ${at}, at ${p.air} (${b[1].toLowerCase()}).`
       ],
       [

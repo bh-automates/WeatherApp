@@ -475,12 +475,12 @@ const skyTabRow = (k, t, o) => {
     }</h3>${open ? `<div class="fb">${o.body()}</div>` : ''}</div>`
   );
 };
-function cloudCard(M, ahead, all) {
+function cloudCard(model, ahead, all) {
   // ahead: the cloud cover later on, in words
-  const s = M.stn,
-    m = M.met;
+  const s = model.stn,
+    m = model.met;
   if (!m && !(s && s.cl)) {
-    const e = M.metErr;
+    const e = model.metErr;
     return skyTabRow('kc', 'Clouds', {
       all,
       name: e ? 'No answer' : 'Checking',
@@ -489,7 +489,7 @@ function cloudCard(M, ahead, all) {
         `<p class="cap">${e ? 'The cloud readings didn’t come through. They’re asked for again in a few minutes.' : 'Getting the cloud readings…'}</p>`
     });
   }
-  const R = cloudNow(M),
+  const R = cloudNow(model),
     NM = { low: 'Low', mid: 'Middle', high: 'High', all: 'All heights' };
   const lab = (n, b, y) => {
     const x = R.S.find(q => q.b == b || q.b == 'all') || (b == 'mid' && R.S.find(q => q.k == 'ns'));
@@ -512,9 +512,9 @@ function cloudCard(M, ahead, all) {
       ahead
     ],
     pic:
-      `<svg class="csc${M.up ? '' : ' nt'}" viewBox="0 0 100 100" ` +
+      `<svg class="csc${model.up ? '' : ' nt'}" viewBox="0 0 100 100" ` +
       `aria-hidden="true">${cloudInk('cq')}<rect class="csk" width="100" ` +
-      `height="100"/>${R.S.length ? (M.up && R.m.k == 'cs' ? '<circle class="csu" cx="50" cy="44" r="9"/>' : '') + cloudSet(R, 'cq', 1) + (!M.up ? '' : R.m.k == 'cs' ? '<circle class="cha" cx="50" cy="44" r="27"/>' : R.m.k == 'as' && !R.S.some(s => s.b == 'low') ? cloudSoft('cq', 62, 34, 15, 15, 'u') : '') : clearSky(M.up)}<path ` +
+      `height="100"/>${R.S.length ? (model.up && R.m.k == 'cs' ? '<circle class="csu" cx="50" cy="44" r="9"/>' : '') + cloudSet(R, 'cq', 1) + (!model.up ? '' : R.m.k == 'cs' ? '<circle class="cha" cx="50" cy="44" r="27"/>' : R.m.k == 'as' && !R.S.some(s => s.b == 'low') ? cloudSoft('cq', 62, 34, 15, 15, 'u') : '') : clearSky(model.up)}<path ` +
       `class="cgr" d="M0 89q50 -5 100 0V100H0Z"/></svg>`,
     body: () =>
       `<div class="chd">` +
@@ -522,7 +522,7 @@ function cloudCard(M, ahead, all) {
       `<p ` +
       `class="bsay">${!R.m ? 'Little or no cloud over you.' : R.alt == 'st' ? 'Either low, lumpy rolls or one flat gray sheet. Look up: lumps mean the first, plain gray the second.' : R.alt ? 'Either separate puffs or low, lumpy rolls. Look up: blue gaps all around each one mean the first.' : capitalize(CLOUD_KINDS[R.m.k][1]) + '.'}</p>
  ` +
-      ` <svg class="csc${M.up ? '' : ' nt'}" viewBox="0 0 350 290" role="img" aria-label="A side view of ` +
+      ` <svg class="csc${model.up ? '' : ' nt'}" viewBox="0 0 350 290" role="img" aria-label="A side view of ` +
       `the sky, with cloud at three heights">${cloudInk('cw')}<rect class="csk" width="350" ` +
       `height="290"/>${[86, 170].map(y => `<path class="cdv" d="M0 ${y}H350"/>`).join('')}${cloudSet(R, 'cw')}<text ` +
       `class="cft" x="344" y="82">20,000 ft</text><text class="cft" x="344" y="166">6,500 ft</text><path ` +

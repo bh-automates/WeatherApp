@@ -1,6 +1,6 @@
-async function fetchSnow(p, ms) {
-  const la = +(+p.lat).toFixed(2),
-    lo = +(+p.lon).toFixed(2),
+async function fetchSnow(place, ms) {
+  const la = +(+place.lat).toFixed(2),
+    lo = +(+place.lon).toFixed(2),
     D = k => new Date(ms + k * 864e5).toISOString().slice(0, 10),
     w = 0.2 / Math.cos((la * Math.PI) / 180),
     q = {
@@ -20,5 +20,5 @@ async function fetchSnow(p, ms) {
       1
     ).catch(() => null)
   ]);
-  return cleanSnow(m, s, p, D(-6));
+  return cleanSnow(m, s, place, D(-6));
 }

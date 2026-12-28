@@ -21,12 +21,12 @@ const noAmountNote = (D, ks) => {
 // high) and its foot the day's low. up(t): how many pixels tall a temperature is
 // Hours come in whole degrees, so the steps are softened first. An hour nobody has, like the early ones on a
 // place just added, stays level with the first that is known
-function drawHill(M, x, up, h, fill) {
+function drawHill(model, x, up, h, fill) {
   const L = Array(25).fill(null);
-  (M.src.early || []).forEach(([k, t]) => {
-    if (x.d == M.nd) L[k] = t;
+  (model.src.early || []).forEach(([k, t]) => {
+    if (x.d == model.nd) L[k] = t;
   });
-  M.src.hours.forEach(q => {
+  model.src.hours.forEach(q => {
     if (q.t == null) return;
     if (q.d == x.d) L[q.h] = q.t;
     else if (q.h == 0 && q.d == nextDate(x.d)) L[24] = q.t;
@@ -54,10 +54,10 @@ const skyPair = x => {
   const one = (s, night) => (s == null ? '<span class="none">–</span>' : skyIcon(s, night, 22));
   return `<div class="sky2">${one(x.skyD, false)}${one(x.skyN, true)}</div>`;
 };
-function drawFiveDays(M, under = '') {
+function drawFiveDays(model, under = '') {
   // under: what goes right below the days
-  const D = M.days.slice(0, 5).filter(Boolean),
-    want = AMOUNT_KEYS.filter(k => M.amt[k]),
+  const D = model.days.slice(0, 5).filter(Boolean),
+    want = AMOUNT_KEYS.filter(k => model.amt[k]),
     K = want.filter(k => D.some(x => x[k] && x[k].v >= AMOUNT_KINDS[k].min)),
     ns = K.length ? '' : noAmountNote(D, want),
     hi = highest(D.map(x => x.hi)),
@@ -70,7 +70,7 @@ function drawFiveDays(M, under = '') {
       const b = tempBandOf(x.hi),
         up = t => 69 + ((t - lo) / sp) * 62,
         h = Math.round(up(x.hi));
-      return `<div class="c"><b>${i ? shortDay(x.d) : 'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOnColor(b[2])}">${drawHill(M, x, up, h, deeperShade(b[2]))}<strong>${degreesText(x.hi)}</strong>${foot(x, b[2])}</div></div>${sun ? (x.uv == null ? '<span class="uvt no">–</span>' : uvTag(x.uv)) : ''}
+      return `<div class="c"><b>${i ? shortDay(x.d) : 'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOnColor(b[2])}">${drawHill(model, x, up, h, deeperShade(b[2]))}<strong>${degreesText(x.hi)}</strong>${foot(x, b[2])}</div></div>${sun ? (x.uv == null ? '<span class="uvt no">–</span>' : uvTag(x.uv)) : ''}
    <div class="rn"><i class="r${rainChanceLevel(x.popD || 0)}"><em>Day</em>${x.popD == null ? '–' : x.popD + '%'}</i><i class="r${rainChanceLevel(x.popN || 0)}"><em>Night</em>${x.popN == null ? '–' : x.popN + '%'}</i></div>${K.map(k => amountRow(k, x[k])).join('')}${skyPair(x)}
    <small>${arrowIcon(x.dir, x.wind, 14)}${valueText(x.wind)}${x.gust >= x.wind + 10 && x.gust >= 20 ? `<u> to ${x.gust}</u>` : ''}</small></div>`;
     }).join('')}</div>${under}${ns}</section>`

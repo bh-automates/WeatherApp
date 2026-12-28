@@ -17,7 +17,7 @@ const mercatorXY = (lat, lon, z) => {
   return [((lon + 180) / 360) * n, ((1 - Math.asinh(Math.tan(lat * DEGREE)) / Math.PI) / 2) * n];
 };
 // when the real picture was taken
-const radarCovers = p => p.lat > 23 && p.lat < 50.5 && p.lon > -126 && p.lon < -66;
+const radarCovers = place => place.lat > 23 && place.lat < 50.5 && place.lon > -126 && place.lon < -66;
 // the forecast radar stops at the lower 48
 function radarFrames(run, ms, seen) {
   const h = Math.floor(ms / 36e5) * 36e5,
@@ -58,7 +58,7 @@ const radarTag = (f, tz) => {
 };
 // o: {top, low: the controls above and below the map, wide: the whole country, A: the fronts to draw on the
 // picture of now, late: what to say while they are missing}
-function radarView(M, at, F, i, W = 366, H = 366, tz, o = {}) {
+function radarView(model, at, F, i, W = 366, H = 366, tz, o = {}) {
   const z6 = mercatorXY(at.lat, at.lon, 6),
     z7 = mercatorXY(at.lat, at.lon, 7),
     ck = x => {
@@ -91,7 +91,7 @@ function radarView(M, at, F, i, W = 366, H = 366, tz, o = {}) {
         )
         .map(c => dot(c.x, c.y, c.n))
         .join('');
-  const six = M ? M.H.slice(0, 7) : [],
+  const six = model ? model.H.slice(0, 7) : [],
     pk = six.reduce((a, b) => (b.pop > (a ? a.pop : -1) ? b : a), null),
     say = !pk
       ? ''

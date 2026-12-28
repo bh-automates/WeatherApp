@@ -1,6 +1,6 @@
 // the weather map. A: fronts, highs and lows; B: which layer, 'fronts', 'clouds' or 'wind'; D: the days to
 // pick from, i: the one picked
-function weatherMap(M, at, W, H, o) {
+function weatherMap(model, at, W, H, o) {
   const { A, B, near, st, D, i, tz } = o,
     V = mapProjection(W, H, at, near),
     C = centers(A, V, at),
@@ -12,7 +12,7 @@ function weatherMap(M, at, W, H, o) {
     T = frontsAround(A, at),
     sat = !fc && B == 'clouds',
     wind = !fc && B == 'wind',
-    n = M.now,
+    n = model.now,
     lay = fc ? 'fronts' : B;
   const lines = !fc && !sat && st ? isobars(st.g, V, C.used) : '',
     body = `${lines}${wind ? (st ? windArrows(st.w, V, C.used) : '') : A.F.map(f => frontLine(f, V)).join('')}${wind || sat ? '' : cityDots(V, C.used, !near)}${C.s}${youDot(V, at)}`;
@@ -321,19 +321,20 @@ function windArrows(S, V, used) {
 }
 // what is around you, in words: the closest front, high and low
 const FRONT_NAMES = { COLD: 'cold front', WARM: 'warm front', STNRY: 'stalled front', OCFNT: 'merged front' };
-function frontsAround(A, p) {
+function frontsAround(A, place) {
   const far = d =>
       d < 25
         ? 'right over you'
         : `${d < 100 ? Math.max(25, Math.round(d / 25) * 25) : Math.round(d / 50) * 50} miles`,
-    by = L => L.map(h => ({ ...h, d: milesBetween(p.lat, p.lon, ...h.ll) })).sort((a, b) => a.d - b.d)[0],
-    H = by(A.H.filter(h => !h.p || h.p >= 1016)),
+    by = L =>
+      L.map(h => ({ ...h, d: milesBetween(place.lat, place.lon, ...h.ll) })).sort((a, b) => a.d - b.d)[0],
+    hours = by(A.H.filter(h => !h.p || h.p >= 1016)),
     L = by(A.L.filter(h => !h.p || h.p < 1018)),
     f = A.F.filter(x => x.k != 'TROF')
       .map(
         x =>
           (x.P.length < 40 ? smoothP(x.P) : x.P)
-            .map(q => ({ k: x.k, q, d: milesBetween(p.lat, p.lon, ...q) }))
+            .map(q => ({ k: x.k, q, d: milesBetween(place.lat, place.lon, ...q) }))
             .sort((a, b) => a.d - b.d)[0]
       )
       .sort((a, b) => a.d - b.d)[0];
@@ -341,7 +342,7 @@ function frontsAround(A, p) {
     if (!h) return '';
     if (h.d < 60) return `A ${n} is right over you.`;
     const c = nearCity(h.ll);
-    return `The closest ${n} is ${far(h.d)} ${bearingTo(p.lat, p.lon, ...h.ll)}${c ? `, near ${c}` : ''}.`;
+    return `The closest ${n} is ${far(h.d)} ${bearingTo(place.lat, place.lon, ...h.ll)}${c ? `, near ${c}` : ''}.`;
   };
   return {
     f:
@@ -349,9 +350,9 @@ function frontsAround(A, p) {
         ? 'No front within 600 miles of you.'
         : f.d < 25
           ? `A ${FRONT_NAMES[f.k]} is right over you.`
-          : `A ${FRONT_NAMES[f.k]} is ${far(f.d)} ${bearingTo(p.lat, p.lon, ...f.q)} of you.`,
-    c: [one(L, 'low'), one(H, 'high')].filter(Boolean).join(' '),
-    hi: H,
+          : `A ${FRONT_NAMES[f.k]} is ${far(f.d)} ${bearingTo(place.lat, place.lon, ...f.q)} of you.`,
+    c: [one(L, 'low'), one(hours, 'high')].filter(Boolean).join(' '),
+    hi: hours,
     lo: L
   };
 }

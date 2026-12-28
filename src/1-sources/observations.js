@@ -1,13 +1,13 @@
 // minutes: shown as measured, and still of use. Miles: near enough to show as it is, and near enough to help
 const stationId = s => (/^K.{3}$/.test(s) ? s.slice(1) : s);
 // Iowa State leaves off the K of the lower 48
-async function fetchReadingsNow(p) {
-  const k = placeKey(p),
-    o = state.obs[k] || {},
-    el = (state.data[k] || {}).el,
+async function fetchReadingsNow(place) {
+  const key = placeKey(place),
+    o = state.obs[key] || {},
+    el = (state.data[key] || {}).el,
     near =
       o.near ||
-      (await stationsNear(p))
+      (await stationsNear(place))
         .filter(s => s.mi <= STATION_REACH_MILES)
         .sort((a, b) => a.mi - b.mi)
         .slice(0, 8);
@@ -67,10 +67,10 @@ async function fetchReadingsNow(p) {
   return { near, L };
 }
 // what the closest station has measured so far today, for the hours that are over
-async function fetchReadingsEarlier(p) {
-  const k = placeKey(p),
-    D = state.data[k],
-    s = ((state.obs[k] || {}).L || [])
+async function fetchReadingsEarlier(place) {
+  const key = placeKey(place),
+    D = state.data[key],
+    s = ((state.obs[key] || {}).L || [])
       .filter(x => x.net && x.mi <= NEAR_STATION_MILES)
       .sort((a, b) => a.mi - b.mi)[0],
     d = inTimeZone(D.tz)(nowMs()).d;
@@ -86,11 +86,11 @@ async function fetchReadingsEarlier(p) {
     )
   };
 }
-async function fetchStationReport(p, ms) {
-  const k = placeKey(p),
+async function fetchStationReport(place, ms) {
+  const key = placeKey(place),
     st =
-      (state.stn[k] || {}).st ||
-      (await stationsNear(p))
+      (state.stn[key] || {}).st ||
+      (await stationsNear(place))
         .map(s => ({ id: s.id, mi: s.mi }))
         .filter(s => s.mi <= 45 && /^[KP]/.test(s.id))
         .slice(0, 4);

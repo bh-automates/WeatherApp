@@ -132,10 +132,10 @@ function cleanData(o) {
     try {
       if (!d || !Array.isArray(d.hours) || !(d.at > 0) || typeof d.tz != 'string') continue;
       inTimeZone(d.tz)(0);
-      const H = d.hours.filter(
+      const hours = d.hours.filter(
         x => x && x.ms > 0 && typeof x.t == 'number' && typeof x.d == 'string' && x.h >= 0
       );
-      if (H.length) r[k] = { ...d, hours: H };
+      if (hours.length) r[k] = { ...d, hours: hours };
     } catch {}
   }
   return r;

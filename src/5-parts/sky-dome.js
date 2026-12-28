@@ -168,7 +168,7 @@ const whereToLook = (az, face) => {
           ? `behind you, to the ${s}`
           : 'behind you';
 };
-function skyView(M, ms, at, tz, o = {}) {
+function skyView(model, ms, at, tz, o = {}) {
   // o: {t: which time, face: the way you face, in degrees}
   const T = darkTimes(ms, at, tz),
     i = Math.min(o.t || 0, T.length - 1),
@@ -181,8 +181,8 @@ function skyView(M, ms, at, tz, o = {}) {
       const a = z(x);
       return a.m ? clockText(a.h + a.m / 60) : hourLabel(a.h);
     };
-  const h = M && M.H.find(x => x.ms <= t && x.ms + 36e5 > t),
-    cn = M && T[i].now ? cloudNow(M) : null,
+  const h = model && model.H.find(x => x.ms <= t && x.ms + 36e5 > t),
+    cn = model && T[i].now ? cloudNow(model) : null,
     sky = cn ? cn.cov : h ? h.sky : null,
     br = S.moon.alt > 5 && S.moon.lit > 0.5,
     when = T[i].now ? 'right now' : 'at ' + ck(t);
@@ -203,7 +203,7 @@ function skyView(M, ms, at, tz, o = {}) {
         ? 'almost overhead'
         : `${c.mean > 42 ? 'high' : c.mean > 22 ? 'halfway up' : 'low'}, ${whereToLook(c.az, face)}`,
     w = DOME_DIRECTION_WORDS[face / 45],
-    CL = M && (T[i].now && cn ? cn : cloudsAt(M, t, sky, h && h.t)),
+    CL = model && (T[i].now && cn ? cn : cloudsAt(model, t, sky, h && h.t)),
     cl = CL && CL.S.length ? CL : null;
   if (o.head)
     return {
@@ -261,17 +261,19 @@ function domeMini(S, face, over = '') {
   );
 }
 // the Sky page: clouds, the Moon and the stars, a row each. on: which parts are switched on
-function skyRows(M, ms, at, tz, o, on, all) {
-  const K = skyView(M, ms, at, tz, { ...o, head: 1 }),
+function skyRows(model, ms, at, tz, o, on, all) {
+  const K = skyView(model, ms, at, tz, { ...o, head: 1 }),
     cov = t => {
-      const x = M.H.find(x => x.ms <= t && x.ms + 36e5 > t);
+      const x = model.H.find(x => x.ms <= t && x.ms + 36e5 > t);
       return x && x.sky != null ? Math.round(x.sky) : null;
     },
     later = cov(K.next),
     sk = K.sky == null ? null : Math.round(K.sky);
   return {
     clouds: () =>
-      on('clouds') ? drawSafely(cloudCard, M, later == null ? '' : `${later}% at ${K.ck(K.next)}`, all) : '',
+      on('clouds')
+        ? drawSafely(cloudCard, model, later == null ? '' : `${later}% at ${K.ck(K.next)}`, all)
+        : '',
     moon: () => {
       const P = ['moon', 'orbit', 'cal'].filter(on);
       if (!P.length) return '';
@@ -311,7 +313,7 @@ function skyRows(M, ms, at, tz, o, on, all) {
               `${K.now ? 'Right now' : 'At ' + K.ck(K.t)}${sk == null ? '' : `, ${sk}% cloud`}`,
               `Facing ${K.w}`
             ],
-            body: () => `<div id="stars">${skyView(M, ms, at, tz, { ...o, bare: 1 })}</div>`
+            body: () => `<div id="stars">${skyView(model, ms, at, tz, { ...o, bare: 1 })}</div>`
           })
         : ''
   };
