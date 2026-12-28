@@ -73,7 +73,7 @@ function model(src,ms,amt={rain:1,snow:1},air,obs){ // src: {hours,tz,lat,lon}; 
   const days=dates.map((d,k)=>{const a=all.filter(x=>x.d==d);if(!a.length)return null;const dy=a.filter(x=>x.h>=7&&x.h<20),nt=a.filter(x=>x.h>=20).concat(all.filter(x=>x.d==nextDate(d)&&x.h<7));
     const live=k?dy:dy.filter(x=>x.ms+36e5>ms),w=k?a:a.filter(x=>x.ms+36e5>ms),ww=w.length?w:a;
     return {d,snow:sumIn(w,'snow'),rain:sumIn(w,'rain'),hi:max(a.map(x=>x.t).concat(!k&&src.seen?src.seen.hi:[])),lo:min(a.map(x=>x.t).concat(!k&&src.seen?src.seen.lo:[])),dew:max(ww.map(x=>x.dew)),wind:max(ww.map(x=>x.wind)),gust:max(ww.map(x=>x.gust)),dir:mode(ww.map(x=>x.dir)),
-      uv:uvOf(k?a:w),popD:live.length?max(live.map(x=>x.pop)):null,popN:nt.length?max(nt.map(x=>x.pop)):null,
+      uv:uvOf(k?a:w),popD:live.length?max(live.map(x=>x.pop)):null,popN:nt.length?max(nt.map(x=>x.pop)):null,skyD:live.length?avg(live.map(x=>x.sky)):null,skyN:nt.length?avg(nt.map(x=>x.sky)):null,
       per:P.map((p,pi)=>{const night=pi==3,dd=night?nextDate(d):d,q=all.filter(x=>x.d==dd&&x.h>=p[2]&&x.h<p[3]&&(k||pi!=curP||x.ms+36e5>ms)),past=k==0&&!night&&nh>=p[3];if(!q.length)return past?{past,empty:1}:null;
         const tx=(p[4]=='high'?max:min)(q.map(x=>x.t)),top=q.find(x=>x.t===tx),nx=all[all.indexOf(q[q.length-1])+1],hs=Array.from({length:p[3]-p[2]},(_,i)=>all.find(x=>x.d==dd&&x.h==p[2]+i));return {past,t:tx==null?null:Math.round(tx),tx,at:tx==null?null:top.h,ln:[...hs,nx].map(x=>x?x.t:null),wind:max(q.map(x=>x.wind)),dir:mode(q.map(x=>x.dir)),sky:avg(q.map(x=>x.sky)),pop:max(q.map(x=>x.pop)),rain:sumIn(q,'rain'),snow:sumIn(q,'snow'),uv:night?null:max(q.map(x=>x.uv)),night,dark:pi>1}})}});
   const n24=H.slice(0,24),pk=n24.reduce((a,b)=>b.pop>a.pop?b:a);
@@ -140,11 +140,13 @@ function hill(M,x,up,h,fill){const L=Array(25).fill(null);(M.src.early||[]).forE
   const K=L.map((t,k)=>t==null?null:[k,t]).filter(Boolean);if(K.length<3)return '';let V=K.map(q=>q[1]);for(let r=0;r<2;r++)V=V.map((v,i)=>((V[i-1]??v)+2*v+(V[i+1]??v))/4);
   const a=min(V),w=max(V)-a,y=v=>h-up(w<.01?x.hi:x.lo+(v-a)/w*(x.hi-x.lo)),P=K.map(([k],i)=>[k/24*100,y(V[i])]),z=P[P.length-1];if(P[0][0]>0)P.unshift([0,P[0][1]]);if(z[0]<100)P.push([100,z[1]]);
   return `<svg class="hil" viewBox="0 0 100 ${h}" preserveAspectRatio="none" aria-hidden="true"><path fill="${fill}" d="M0 ${h}L${P.map(q=>q.map(n=>n.toFixed(1)).join(' ')).join('L')}L100 ${h}Z"/></svg>`}
+// the sky of a day and of its night, as two icons under Day and Night: the average cloud cover of the same hours as the chance of rain above them
+const skyPair=x=>{const one=(s,night)=>s==null?'<span class="none">–</span>':skyI(s,night,22);return `<div class="sky2">${one(x.skyD,false)}${one(x.skyN,true)}</div>`};
 function five(M,under=''){ // under: what goes right below the days
   const D=M.days.slice(0,5).filter(Boolean),want=KINDS.filter(k=>M.amt[k]),K=want.filter(k=>D.some(x=>x[k]&&x[k].v>=AMT[k].min)),ns=K.length?'':noAmt(D,want),hi=max(D.map(x=>x.hi)),lo=min(D.map(x=>x.lo)),sp=Math.max(hi-lo,1),sun=D.some(x=>x.uv!=null);
   return `<section id="five"><h2>5 days</h2><div class="cols">${D.map((x,i)=>{const b=band(x.hi),up=t=>69+(t-lo)/sp*62,h=Math.round(up(x.hi));
    return `<div class="c"><b>${i?day(x.d):'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOn(b[2])}">${hill(M,x,up,h,deep(b[2]))}<strong>${dgs(x.hi)}</strong>${foot(x,b[2])}</div></div>${sun?x.uv==null?'<span class="uvt no">–</span>':uvTag(x.uv):''}
-   <div class="rn"><i class="r${rainLvl(x.popD||0)}"><em>Day</em>${x.popD==null?'–':x.popD+'%'}</i><i class="r${rainLvl(x.popN||0)}"><em>Night</em>${x.popN==null?'–':x.popN+'%'}</i></div>${K.map(k=>amtRow(k,x[k])).join('')}
+   <div class="rn"><i class="r${rainLvl(x.popD||0)}"><em>Day</em>${x.popD==null?'–':x.popD+'%'}</i><i class="r${rainLvl(x.popN||0)}"><em>Night</em>${x.popN==null?'–':x.popN+'%'}</i></div>${K.map(k=>amtRow(k,x[k])).join('')}${skyPair(x)}
    <small>${arrowI(x.dir,x.wind,14)}${val(x.wind)}${x.gust>=x.wind+10&&x.gust>=20?`<u> to ${x.gust}</u>`:''}</small></div>`}).join('')}</div>${under}${ns}</section>`}
 // how the hours of a part run, as a soft shape behind its number: up for a warm-up, down for a cool-down. The part under way keeps its whole shape, the hours gone by included, so a day has no step in it. lo and sp: the bottom of the picture and how many degrees tall it is
 const swing=d=>{const a=d.per.flatMap(p=>p&&p.ln||[]),l=min(a);return l==null?[null,null]:[l,max(a)-l]};
