@@ -1,15 +1,6 @@
 // ---- the weather map: highs, lows, fronts, lines of equal pressure, satellite clouds and measured wind ----
 const CAN='Toronto 43.65 -79.38|Montreal 45.5 -73.57|Winnipeg 49.9 -97.14|Regina 50.45 -104.62|Calgary 51.05 -114.07|Vancouver 49.28 -123.12|Thunder Bay 48.38 -89.25|Sudbury 46.49 -81.01|Quebec City 46.81 -71.21|Halifax 44.65 -63.58|Monterrey 25.69 -100.32|Hermosillo 29.07 -110.96|Chihuahua 28.63 -106.07'.split('|').map(x=>{const a=x.split(' ');return {lon:+a.pop(),lat:+a.pop(),n:a.join(' ')}});
 const nearCity=([a,o])=>{const c=CITY.concat(CAN).map(c=>[c.n,AWAY(a,o,c.lat,c.lon)]).sort((x,y)=>x[1]-y[1])[0];return c[1]<220?c[0]:''};
-// the Weather Prediction Center's analysis, drawn by its forecasters every three hours and sent as text: pressures in millibars, places in tenths of a degree
-const codLL=s=>s.length>=6?[+s.slice(0,3)/10,-s.slice(3)/10]:[+s.slice(0,2),-s.slice(2)];
-function codRead(t,issued){
-  const v=t.match(/VALID (\d\d)(\d\d)(\d\d)Z/);if(!v)return null;const y=new Date(issued).getUTCFullYear()-(v[1]=='12'&&new Date(issued).getUTCMonth()==0?1:0),R=[];
-  for(const l of t.slice(t.indexOf('VALID')).split(/\r?\n/)){if(/^[A-Z]/.test(l))R.push(l.trim());else if(/^\s*\d/.test(l)&&R.length)R[R.length-1]+=' '+l.trim()}
-  const hl=k=>{const a=(R.find(x=>x.startsWith(k))||'').split(/\s+/).slice(1),o=[];for(let i=0;i+1<a.length;i+=2)if(/^\d{3,4}$/.test(a[i])&&/^\d{4,7}$/.test(a[i+1]))o.push({p:+a[i],ll:codLL(a[i+1])});return o};
-  const o={ms:Date.UTC(y,v[1]-1,+v[2],+v[3]),H:hl('HIGHS'),L:hl('LOWS'),F:R.filter(x=>/^(COLD|WARM|STNRY|OCFNT|TROF)/.test(x)).map(x=>{const a=x.split(/\s+/);return {k:a[0],P:a.slice(1).filter(s=>/^\d{4,7}$/.test(s)).map(codLL)}}).filter(f=>f.P.length>1)};return o.H.length+o.L.length?o:null}
-// the next days, from the same office's national forecast chart. No pressures on these
-const FKIND=s=>/cold/i.test(s)?'COLD':/warm/i.test(s)?'WARM':/station/i.test(s)?'STNRY':/occl/i.test(s)?'OCFNT':'TROF';
 // ---- drawing ----
 const wmProj=(W,H,at,near)=>{const span=near?21:61,zf=Math.log2(W*360/(span*256)),z=Math.max(4,Math.min(near?7:6,Math.ceil(zf+.35))),s=2**(zf-z),c=near?merc(at.lat,at.lon,z):merc(38.6,-96,z);return {W,H,z,s,c,near,k:W>500?1.4:near?1.15:1,xy:([a,o])=>{const q=merc(a,o,z);return [(q[0]-c[0])*s+W/2,(q[1]-c[1])*s+H/2]}}};
 const smoothP=(P,n=7)=>{const o=[];for(let i=0;i<P.length-1;i++){const a=P[i-1]||P[i],b=P[i],c=P[i+1],d=P[i+2]||c;for(let k=0;k<n;k++){const t=k/n,f=j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t**3);o.push([f(0),f(1)])}}o.push(P[P.length-1]);return o};

@@ -88,12 +88,6 @@ function dayIcons(M,o){
 function weekIcons(M,o){
   if(!actsOn(o).length)return null;return dayActs(M,o).map((L,i)=>{const x=M.days[i];if(!x)return '';const n=i?day(x.d):'Today',t=L.length?`${n}: ${L.map(([a,r])=>`${a.s.toLowerCase()} ${r.a==0?'now ':''}${span2(r)}`).join(', ')}`:'';
     return `<td class="ga">${t?`<button data-say="${t}" aria-label="Good to do, ${t}"${L.length>6?' class="mny"':''}>${L.map(([a,,g],k)=>`<span class="${g?'du':''}${L.length>8&&k>6?' xt':''}">${actI(a,19)}</span>`).join('')}${L.length>8?`<em class="mr">+${L.length-7}</em>`:''}</button>`:`<em>${M.H.some(h=>h.d==x.d&&h.wind!=null&&h.pop!=null)?'None':'–'}</em>`}</td>`})}
-// snow on the ground: what stations and volunteers nearby measured each morning, and a computer forecast of how it changes from there
-const inchOf=v=>/^T/.test(v)?0:/^\d/.test(v)?parseFloat(v):null;
-function stationsFrom(j,p){ // the middle one of the five nearest that have measured in the last three days; a missed day keeps the reading before it
-  const C=(j.data||[]).filter(s=>s.meta&&s.meta.ll).map(s=>({mi:Math.hypot((s.meta.ll[0]-p.lon)*Math.cos(p.lat*Math.PI/180),s.meta.ll[1]-p.lat)*69,v:s.data.map(d=>inchOf(String(Array.isArray(d)?d[0]:d)))})).filter(s=>s.mi<=16&&s.v.slice(-3).some(x=>x!=null)).sort((a,b)=>a.mi-b.mi).slice(0,5);if(!C.length)return null;
-  const last=Math.max(...C.map(s=>s.v.reduce((a,x,i)=>x==null?a:i,0)));C.forEach(s=>{let k=null;s.v=s.v.map(x=>x==null?k:k=x)});
-  return {n:C.length,last,v:C[0].v.map((_,i)=>{const a=C.map(s=>s.v[i]).filter(x=>x!=null).sort((x,y)=>x-y);return a.length?(a[(a.length-1)>>1]+a[a.length>>1])/2:null})}}
 // inches at a time, and the deepest in the days before it. Measured where there are stations, carried on by the forecast's change
 function groundAt(g,ms,back){
   const F=t=>g.v?g.v[Math.round((t-g.t)/36e5)]??null:null,ref=g.s?g.s0+g.s.last*864e5:0,base=g.s?g.s.v[g.s.last]:null,f0=g.s?F(ref):null;

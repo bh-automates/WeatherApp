@@ -4,9 +4,6 @@ const prN=mb=>CELS?String(Math.round(mb)):(mb*.02953).toFixed(2),prU=()=>CELS?' 
 const AWAY=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 7918*Math.asin(Math.sqrt(x))};
 const WAYTO=(a,b,c,d)=>{const r=Math.PI/180,y=Math.sin((d-b)*r)*Math.cos(c*r),x=Math.cos(a*r)*Math.sin(c*r)-Math.sin(a*r)*Math.cos(c*r)*Math.cos((d-b)*r);return WAYS[Math.round(((Math.atan2(y,x)/r+360)%360)/45)%8]};
 function metAt(m,ms,f='p'){if(!m)return null;const x=(ms-m.t)/36e5,H=m.h,i=H.findIndex(h=>h>=x);if(i<0||x<-1)return null;if(i==0||H[i]==x)return m[f][i];const a=m[f][i-1],b=m[f][i];return a==null||b==null||H[i]-H[i-1]>7?null:a+(b-a)*(x-H[i-1])/(H[i]-H[i-1])}
-// ---- the nearest airport station's last seven hours: pressure, cloud heights, visibility, dew point ----
-const layersOf=o=>{const L=(o.cloudLayers||[]).filter(c=>c.amount),R=o.rawMessage||'';if(L.length)return L.filter(c=>/FEW|SCT|BKN|OVC|VV/.test(c.amount)&&c.base&&c.base.value!=null).map(c=>({a:c.amount,f:Math.round(c.base.value*3.28084/100)*100}));
-  const m=[...R.replace(/ RMK.*/,'').matchAll(/\b(FEW|SCT|BKN|OVC|VV)(\d{3})/g)].map(x=>({a:x[1],f:+x[2]*100}));return m.length?m:/\b(CLR|SKC)\b/.test(R)?[]:null};
 // ---- what is normal for the date, and the records, from the closest station with at least 50 years behind it at about the same height ----
 const stnName=n=>n.toLowerCase().replace(/\b(intl|international|regional|rgnl|muni|municipal)\b ?/g,'').replace(/\b(ap|arpt)\b.*/,'airport').replace(/\bafb\b/,'air base').replace(/\s+\d.*$/,'').replace(/\s+/g,' ').trim().replace(/\b[a-z]/g,c=>c.toUpperCase()).replace(/Airport|Air Base/,x=>x.toLowerCase());
 // ---- pressure: the line as measured, the forecast from here on (moved up or down to meet the measurement), and which way it is going ----

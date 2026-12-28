@@ -24,11 +24,6 @@ SHUT=S.shut;
 if(S.at>=S.places.length)S.at=0;
 const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,cl:S.cl,al:S.al,look:S.look,amt:S.amt,bands:S.bands,wb:S.wb,sb:S.sb,home:S.home,first:S.first,ed:S.ed,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,shut:S.shut,act7:S.act7,own:S.own,job:S.job,done:S.done,air:S.air,gnd:S.gnd,obs:S.obs,past:S.past,met:S.met,stn:S.stn,norm:S.norm,spc:S.spc,grid:S.grid,warn:S.warn,fk:4});
 const nowMs=()=>SNAP?SNAP.now:Date.now();
-// ---- a forecast kept on this device is checked before it is used. One the app can't read is left out, and asked for again ----
-function cleanData(o){const r={};if(!o||typeof o!='object')return r;
-  for(const k in o){const d=o[k];try{if(!d||!Array.isArray(d.hours)||!(d.at>0)||typeof d.tz!='string')continue;zoned(d.tz)(0);
-    const H=d.hours.filter(x=>x&&x.ms>0&&typeof x.t=='number'&&typeof x.d=='string'&&x.h>=0);if(H.length)r[k]={...d,hours:H}}catch{}}
-  return r}
 const LATE=6e3;
  // after this long without an answer, the page says it is still waiting
 async function refresh(){

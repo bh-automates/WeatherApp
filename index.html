@@ -320,9 +320,17 @@ function pressGrid(S){
   let b=box(S);b=box(S.filter(s=>Math.abs(at(b,s.a,s.o)-s.p)<5));return Array.from({length:GY},(_,j)=>Array.from({length:GX},(_,i)=>{const v=at(b,22+j,-127+i);return isNaN(v)?null:+v.toFixed(1)}))}
 const satPic=V=>{const m=v=>v/(256*2**V.z)*40075016.686-20037508.343,x0=V.c[0]-V.W/2/V.s,x1=V.c[0]+V.W/2/V.s,y0=V.c[1]-V.H/2/V.s,y1=V.c[1]+V.H/2/V.s,b=[m(x0),-m(y1),m(x1),-m(y0)].map(v=>v.toFixed(0)).join(),k=V.W>500?1.5:2;return `<img class="satp" alt="" data-u="https://nowcoast.noaa.gov/geoserver/satellite/wms?service=WMS&amp;version=1.1.1&amp;request=GetMap&amp;layers=goes_longwave_imagery&amp;styles=&amp;srs=EPSG:3857&amp;bbox=${b}&amp;width=${Math.round(V.W*k)}&amp;height=${Math.round(V.H*k)}&amp;transparent=true&amp;format=image/png&amp;t=${Math.floor(nowMs()/6e5)}" style="left:0;top:0;width:${V.W}px;height:${V.H}px">`};
 
+// ---- official warnings from the National Weather Service ----
+const LEVEL=e=>/warning|emergency/i.test(e)?'w3':/watch/i.test(e)?'w2':'w1',HEADS={WHAT:'What',HAZARD:'What',WHERE:'Where',WHEN:'When',IMPACTS:'What it means',IMPACT:'What it means','ADDITIONAL DETAILS':'More'};
+const WEEK=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function alertFrom(p){ // the service's text comes as "* WHAT...Heavy snow." blocks with hard line breaks
+  const parts=[];for(const b of String(p.description||'').replace(/\r/g,'').split(/\n\s*\n/)){const t=b.replace(/\s*\n\s*/g,' ').trim();if(!t)continue;const m=t.match(/^\*?\s*([A-Z][A-Z \/]{2,30}?)\.\.\.\s*(.+)$/);if(m)parts.push([HEADS[m[1]]||m[1][0]+m[1].slice(1).toLowerCase(),m[2]]);else parts.push(['',t.replace(/^\*\s*/,'')])}
+  const todo=String(p.instruction||'').split(/\n\s*\n/).map(x=>x.replace(/\s*\n\s*/g,' ').trim()).filter(Boolean).join('\n');if(todo)parts.push(['What to do',todo]);
+  const end=Date.parse(p.ends||'')||0;return {event:String(p.event||'Weather alert'),ends:end,off:end||Date.parse(p.expires||'')||0,from:Date.parse(p.onset||p.effective||'')||0,office:String(p.senderName||'').replace(/^NWS\s*/,''),sev:['Extreme','Severe','Moderate','Minor'].indexOf(p.severity),parts}}
+const alertList=j=>{const L=(j.features||[]).map(f=>f.properties||{}).filter(p=>(!p.status||p.status=='Actual')&&p.messageType!='Cancel'&&!/^\s*The [^.]{3,70} (has been (replaced|cancell?ed)|is no longer in effect|has expired)/i.test(p.description||'')).map(alertFrom),r=a=>+LEVEL(a.event)[1];return L.filter((a,i)=>L.findIndex(b=>b.event==a.event&&b.ends==a.ends)==i).sort((a,b)=>r(b)-r(a)||(a.sev<0?9:a.sev)-(b.sev<0?9:b.sev)||a.ends-b.ends)};
+
 // ---- weather.gov: turn a grid forecast into one record per hour, in the place's own time ----
 const span=v=>{const [s,d]=v.split('/'),m=d.match(/P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/);return [Date.parse(s),((+m[1]||0)*24+(+m[2]||0)+(+m[3]||0)/60)*36e5]};
-const CARD=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 function zoned(tz){const f=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
   return ms=>{const p={};f.formatToParts(ms).forEach(x=>p[x.type]=x.value);return {d:`${p.year}-${p.month}-${p.day}`,h:+p.hour%24,m:+p.minute}}}
 function hoursFrom(grid,tz){
@@ -342,6 +350,39 @@ function hoursFrom(grid,tz){
   const rain=x=>x.qp==null?null:x.kind=='snow'||(!x.kind&&x.t<=33)?0:+Math.max(0,x.qp-(x.snow||0)/10).toFixed(4);
   return [...map.values()].filter(x=>x.t!=null).sort((a,b)=>a.ms-b.ms).map(x=>{const q=z(x.ms);return {ms:x.ms,d:q.d,h:q.h,t:x.t,dew:x.dew??null,feels:x.feels??null,hum:x.hum??null,sky:x.sky??null,pop:x.pop??null,wind:x.wind??null,wx:x.wx??null,gust:x.gust??null,dir:x.dir||null,snow:x.snow??null,sb:x.sb??null,rain:rain(x),rb:x.rb??null,kind:x.kind||null}});
 }
+// ---- a forecast kept on this device is checked before it is used. One the app can't read is left out, and asked for again ----
+function cleanData(o){const r={};if(!o||typeof o!='object')return r;
+  for(const k in o){const d=o[k];try{if(!d||!Array.isArray(d.hours)||!(d.at>0)||typeof d.tz!='string')continue;zoned(d.tz)(0);
+    const H=d.hours.filter(x=>x&&x.ms>0&&typeof x.t=='number'&&typeof x.d=='string'&&x.h>=0);if(H.length)r[k]={...d,hours:H}}catch{}}
+  return r}
+
+// ---- the nearest airport station's last seven hours: pressure, cloud heights, visibility, dew point ----
+const layersOf=o=>{const L=(o.cloudLayers||[]).filter(c=>c.amount),R=o.rawMessage||'';if(L.length)return L.filter(c=>/FEW|SCT|BKN|OVC|VV/.test(c.amount)&&c.base&&c.base.value!=null).map(c=>({a:c.amount,f:Math.round(c.base.value*3.28084/100)*100}));
+  const m=[...R.replace(/ RMK.*/,'').matchAll(/\b(FEW|SCT|BKN|OVC|VV)(\d{3})/g)].map(x=>({a:x[1],f:+x[2]*100}));return m.length?m:/\b(CLR|SKC)\b/.test(R)?[]:null};
+
+// the real picture, without the faint speckle around each radar. The service colors each strength; anything from about 11 dBZ up is kept
+// (2 = steady rain or heavier, 1 = light), and a dot counts only if it has neighbors, fewer for the stronger ones
+const echo=(R,G,B)=>Math.min(R,G,B)<60||R>235?2:G>=120&&G-R>=45?1:0;
+function clean(p){const on=new Uint8Array(65536);for(let i=0;i<65536;i++)on[i]=p[4*i+3]?echo(p[4*i],p[4*i+1],p[4*i+2]):0;for(let i=0;i<65536;i++){const x=i&255,y=i>>8;let ok=on[i]>0;if(ok&&x>0&&x<255&&y>0&&y<255){let n=0;for(const a of[-257,-256,-255,-1,1,255,256,257])if(on[i+a])n++;ok=n>=(on[i]==2?2:4)}if(!ok)p[4*i+3]=0}}
+
+// snow on the ground: what stations and volunteers nearby measured each morning, and a computer forecast of how it changes from there
+const inchOf=v=>/^T/.test(v)?0:/^\d/.test(v)?parseFloat(v):null;
+function stationsFrom(j,p){ // the middle one of the five nearest that have measured in the last three days; a missed day keeps the reading before it
+  const C=(j.data||[]).filter(s=>s.meta&&s.meta.ll).map(s=>({mi:Math.hypot((s.meta.ll[0]-p.lon)*Math.cos(p.lat*Math.PI/180),s.meta.ll[1]-p.lat)*69,v:s.data.map(d=>inchOf(String(Array.isArray(d)?d[0]:d)))})).filter(s=>s.mi<=16&&s.v.slice(-3).some(x=>x!=null)).sort((a,b)=>a.mi-b.mi).slice(0,5);if(!C.length)return null;
+  const last=Math.max(...C.map(s=>s.v.reduce((a,x,i)=>x==null?a:i,0)));C.forEach(s=>{let k=null;s.v=s.v.map(x=>x==null?k:k=x)});
+  return {n:C.length,last,v:C[0].v.map((_,i)=>{const a=C.map(s=>s.v[i]).filter(x=>x!=null).sort((x,y)=>x-y);return a.length?(a[(a.length-1)>>1]+a[a.length>>1])/2:null})}}
+
+// the Weather Prediction Center's analysis, drawn by its forecasters every three hours and sent as text: pressures in millibars, places in tenths of a degree
+const codLL=s=>s.length>=6?[+s.slice(0,3)/10,-s.slice(3)/10]:[+s.slice(0,2),-s.slice(2)];
+function codRead(t,issued){
+  const v=t.match(/VALID (\d\d)(\d\d)(\d\d)Z/);if(!v)return null;const y=new Date(issued).getUTCFullYear()-(v[1]=='12'&&new Date(issued).getUTCMonth()==0?1:0),R=[];
+  for(const l of t.slice(t.indexOf('VALID')).split(/\r?\n/)){if(/^[A-Z]/.test(l))R.push(l.trim());else if(/^\s*\d/.test(l)&&R.length)R[R.length-1]+=' '+l.trim()}
+  const hl=k=>{const a=(R.find(x=>x.startsWith(k))||'').split(/\s+/).slice(1),o=[];for(let i=0;i+1<a.length;i+=2)if(/^\d{3,4}$/.test(a[i])&&/^\d{4,7}$/.test(a[i+1]))o.push({p:+a[i],ll:codLL(a[i+1])});return o};
+  const o={ms:Date.UTC(y,v[1]-1,+v[2],+v[3]),H:hl('HIGHS'),L:hl('LOWS'),F:R.filter(x=>/^(COLD|WARM|STNRY|OCFNT|TROF)/.test(x)).map(x=>{const a=x.split(/\s+/);return {k:a[0],P:a.slice(1).filter(s=>/^\d{4,7}$/.test(s)).map(codLL)}}).filter(f=>f.P.length>1)};return o.H.length+o.L.length?o:null}
+// the next days, from the same office's national forecast chart. No pressures on these
+const FKIND=s=>/cold/i.test(s)?'COLD':/warm/i.test(s)?'WARM':/station/i.test(s)?'STNRY':/occl/i.test(s)?'OCFNT':'TROF';
+
+const CARD=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 
 // ---- meaning of the numbers: the default temperature bands, until someone sets their own ----
 const BASE=[[-99,'Subzero','#44546a'],[10.01,'Freezing','#4472c4'],[20.01,'Cold','#5b9bd5'],[30.01,'Chilly','#00a3dd'],[40.01,'Brisk','#92d050'],[50.01,'Refreshing','#00a14a'],[65.01,'Warmer','#ffc000'],[75.01,'Hot','#ed7d31'],[82.01,'Sweltering','#c00000'],[100,'Scorching','#7a0000']];
@@ -676,10 +717,6 @@ let feedNo=0;
 function feed(root){const no=++feedNo,L=[...root.querySelectorAll('.map [data-u]:not([data-ok])')],rank=e=>e.closest('.fr')?(e.closest('.fr').classList.contains('on')?1:2):0;next=()=>{let b=0;L.forEach((e,i)=>{if(rank(e)<rank(L[b]))b=i});return L.splice(b,1)[0]};
   const one=async(e,n=0)=>{const u=(e.dataset.u.startsWith('http')?'':IEM)+e.dataset.u+(n?(e.dataset.u.includes('?')?'&':'?')+'r='+n:'');try{if(e.tagName=='CANVAS')await paintNow(e,u);else await new Promise((ok,bad)=>{e.onload=ok;e.onerror=bad;e.src=u});e.dataset.ok=1;const f=e.closest('.fr');if(f&&!f.querySelector('[data-u]:not([data-ok])'))f.classList.add('full')}catch{if(no!=feedNo)return;if(n<4){await new Promise(r=>setTimeout(r,500*2**n));return one(e,n+1)}e.style.visibility='hidden';const f=e.closest('.fr');if(f)f.classList.add('gap')}};
   const run=async()=>{while(L.length&&no==feedNo)await one(next())};for(let i=0;i<10;i++)run()}
-// the real picture, without the faint speckle around each radar. The service colors each strength; anything from about 11 dBZ up is kept
-// (2 = steady rain or heavier, 1 = light), and a dot counts only if it has neighbors, fewer for the stronger ones
-const echo=(R,G,B)=>Math.min(R,G,B)<60||R>235?2:G>=120&&G-R>=45?1:0;
-function clean(p){const on=new Uint8Array(65536);for(let i=0;i<65536;i++)on[i]=p[4*i+3]?echo(p[4*i],p[4*i+1],p[4*i+2]):0;for(let i=0;i<65536;i++){const x=i&255,y=i>>8;let ok=on[i]>0;if(ok&&x>0&&x<255&&y>0&&y<255){let n=0;for(const a of[-257,-256,-255,-1,1,255,256,257])if(on[i+a])n++;ok=n>=(on[i]==2?2:4)}if(!ok)p[4*i+3]=0}}
 async function paintNow(c,u){const r=await fetch(u);if(!r.ok)throw 0;const b=await createImageBitmap(await r.blob()),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0);const d=x.getImageData(0,0,256,256);clean(d.data);x.putImageData(d,0,0)}
 const legend=f=>f.now?'<p class="leg"><i class="ln"></i>Rain or snow<span>light to heavy</span></p>':'<p class="leg"><i class="ls"></i>Snow<i class="lr"></i>Rain<i class="li0"></i>Ice or mix<span>darker is heavier</span></p>';
 const merc=(lat,lon,z)=>{const n=2**z*256;return [(lon+180)/360*n,(1-Math.asinh(Math.tan(lat*R1))/Math.PI)/2*n]};
@@ -709,14 +746,6 @@ function weatherMap(M,at,W,H,o){
   <div class="sg lay" role="group" aria-label="Show">${[['fronts','Fronts'],['clouds','Clouds'],['wind','Wind']].map(([k,n])=>`<button data-wl="${k}" class="${lay==k?'on':''}" aria-pressed="${lay==k}"${fc&&k!='fronts'?' disabled':''}>${n}</button>`).join('')}</div>
   <p class="arn">${T.c}</p>${wind?`<div class="fk0">${WCL.map(c=>`<span><i class="${c[1]}"></i>${c[2]}</span>`).join('')}</div>`:frontKey(new Set(A.F.map(f=>f.k)))}<p class="cap">${wait||more}${fc?' Clouds and wind are for now only.':''}</p></section>`}
 const radarAbout=tz=>{const f=RD.F[1],q=f&&zoned(tz)(f.run);return `<b>Radar:</b> the first picture is real radar, without the faintest flurries. The rest are a computer forecast${q?` made at ${q.m?clock(q.h+q.m/60):hr(q.h)}`:''} of what radar will show, so treat the edges as a guess.</p><p><b>Weather map:</b> H is high pressure, which usually brings settled weather. L is low pressure, which brings cloud, wind and rain or snow. Fronts are where two kinds of air meet, and the weather often changes as one passes. Forecasters at the Weather Prediction Center redraw the map every three hours, and it arrives about an hour and a half after the time on it. The thin lines and the wind come from airport readings across the country.`};
-// ---- official warnings from the National Weather Service ----
-const LEVEL=e=>/warning|emergency/i.test(e)?'w3':/watch/i.test(e)?'w2':'w1',HEADS={WHAT:'What',HAZARD:'What',WHERE:'Where',WHEN:'When',IMPACTS:'What it means',IMPACT:'What it means','ADDITIONAL DETAILS':'More'};
-const WEEK=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-function alertFrom(p){ // the service's text comes as "* WHAT...Heavy snow." blocks with hard line breaks
-  const parts=[];for(const b of String(p.description||'').replace(/\r/g,'').split(/\n\s*\n/)){const t=b.replace(/\s*\n\s*/g,' ').trim();if(!t)continue;const m=t.match(/^\*?\s*([A-Z][A-Z \/]{2,30}?)\.\.\.\s*(.+)$/);if(m)parts.push([HEADS[m[1]]||m[1][0]+m[1].slice(1).toLowerCase(),m[2]]);else parts.push(['',t.replace(/^\*\s*/,'')])}
-  const todo=String(p.instruction||'').split(/\n\s*\n/).map(x=>x.replace(/\s*\n\s*/g,' ').trim()).filter(Boolean).join('\n');if(todo)parts.push(['What to do',todo]);
-  const end=Date.parse(p.ends||'')||0;return {event:String(p.event||'Weather alert'),ends:end,off:end||Date.parse(p.expires||'')||0,from:Date.parse(p.onset||p.effective||'')||0,office:String(p.senderName||'').replace(/^NWS\s*/,''),sev:['Extreme','Severe','Moderate','Minor'].indexOf(p.severity),parts}}
-const alertList=j=>{const L=(j.features||[]).map(f=>f.properties||{}).filter(p=>(!p.status||p.status=='Actual')&&p.messageType!='Cancel'&&!/^\s*The [^.]{3,70} (has been (replaced|cancell?ed)|is no longer in effect|has expired)/i.test(p.description||'')).map(alertFrom),r=a=>+LEVEL(a.event)[1];return L.filter((a,i)=>L.findIndex(b=>b.event==a.event&&b.ends==a.ends)==i).sort((a,b)=>r(b)-r(a)||(a.sev<0?9:a.sev)-(b.sev<0?9:b.sev)||a.ends-b.ends)};
 const endWords=(a,ms,tz,brief)=>{if(a.brief)return a.brief+(brief?'':'.');if(!a.ends)return brief?'In effect now':'No end time given.';const z=zoned(tz),q=z(a.ends),n=z(ms),t=q.m?clock(q.h+q.m/60):hr(q.h),w=WEEK[new Date(q.d+'T12:00Z').getUTCDay()];return `Until ${t}${q.d==n.d?' today':' '+(brief?w.slice(0,3):w)}${brief?'':'.'}`};
 const alertBar=(A,ms,tz)=>!A.length?'':`<button class="alert ${LEVEL(A[0].event)}" data-do="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19Z"/><path d="M12 9.5v5M12 17.2v.3"/></svg><span><b>${esc(A[0].event)}</b><small>${endWords(A[0],ms,tz,1)}${A.length>1?`, and ${A.length-1} more`:''}</small></span><em>Details</em></button>`;
 const alertSheet=(A,ms,tz)=>`<div class="sheet"><h2>Weather warnings<button class="ib" data-do="close" aria-label="Close warnings">${I.x}</button></h2>${CELS&&A.some(a=>a.parts.some(p=>/\bdegrees?\b|°|below zero|wind chill|heat ind|temperature/i.test(p[1])))?'<p>These are weather.gov’s own words, so temperatures in them are in Fahrenheit.</p>':''}${A.map(a=>`<div class="fold al ${LEVEL(a.event)}"><h3>${esc(a.event)}</h3><p>${endWords(a,ms,tz)} ${a.air?'This is the app’s own heads-up, from a computer forecast for the area around you.':`From the National Weather Service${a.office?', '+esc(a.office):''}.`}</p>${a.parts.map(([h,t])=>`${h?`<h4>${esc(h)}</h4>`:''}<div>${esc(t)}</div>`).join('')}</div>`).join('')}</div>`;
@@ -811,12 +840,6 @@ function dayIcons(M,o){
 function weekIcons(M,o){
   if(!actsOn(o).length)return null;return dayActs(M,o).map((L,i)=>{const x=M.days[i];if(!x)return '';const n=i?day(x.d):'Today',t=L.length?`${n}: ${L.map(([a,r])=>`${a.s.toLowerCase()} ${r.a==0?'now ':''}${span2(r)}`).join(', ')}`:'';
     return `<td class="ga">${t?`<button data-say="${t}" aria-label="Good to do, ${t}"${L.length>6?' class="mny"':''}>${L.map(([a,,g],k)=>`<span class="${g?'du':''}${L.length>8&&k>6?' xt':''}">${actI(a,19)}</span>`).join('')}${L.length>8?`<em class="mr">+${L.length-7}</em>`:''}</button>`:`<em>${M.H.some(h=>h.d==x.d&&h.wind!=null&&h.pop!=null)?'None':'–'}</em>`}</td>`})}
-// snow on the ground: what stations and volunteers nearby measured each morning, and a computer forecast of how it changes from there
-const inchOf=v=>/^T/.test(v)?0:/^\d/.test(v)?parseFloat(v):null;
-function stationsFrom(j,p){ // the middle one of the five nearest that have measured in the last three days; a missed day keeps the reading before it
-  const C=(j.data||[]).filter(s=>s.meta&&s.meta.ll).map(s=>({mi:Math.hypot((s.meta.ll[0]-p.lon)*Math.cos(p.lat*Math.PI/180),s.meta.ll[1]-p.lat)*69,v:s.data.map(d=>inchOf(String(Array.isArray(d)?d[0]:d)))})).filter(s=>s.mi<=16&&s.v.slice(-3).some(x=>x!=null)).sort((a,b)=>a.mi-b.mi).slice(0,5);if(!C.length)return null;
-  const last=Math.max(...C.map(s=>s.v.reduce((a,x,i)=>x==null?a:i,0)));C.forEach(s=>{let k=null;s.v=s.v.map(x=>x==null?k:k=x)});
-  return {n:C.length,last,v:C[0].v.map((_,i)=>{const a=C.map(s=>s.v[i]).filter(x=>x!=null).sort((x,y)=>x-y);return a.length?(a[(a.length-1)>>1]+a[a.length>>1])/2:null})}}
 // inches at a time, and the deepest in the days before it. Measured where there are stations, carried on by the forecast's change
 function groundAt(g,ms,back){
   const F=t=>g.v?g.v[Math.round((t-g.t)/36e5)]??null:null,ref=g.s?g.s0+g.s.last*864e5:0,base=g.s?g.s.v[g.s.last]:null,f0=g.s?F(ref):null;
@@ -1214,9 +1237,6 @@ const prN=mb=>CELS?String(Math.round(mb)):(mb*.02953).toFixed(2),prU=()=>CELS?' 
 const AWAY=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 7918*Math.asin(Math.sqrt(x))};
 const WAYTO=(a,b,c,d)=>{const r=Math.PI/180,y=Math.sin((d-b)*r)*Math.cos(c*r),x=Math.cos(a*r)*Math.sin(c*r)-Math.sin(a*r)*Math.cos(c*r)*Math.cos((d-b)*r);return WAYS[Math.round(((Math.atan2(y,x)/r+360)%360)/45)%8]};
 function metAt(m,ms,f='p'){if(!m)return null;const x=(ms-m.t)/36e5,H=m.h,i=H.findIndex(h=>h>=x);if(i<0||x<-1)return null;if(i==0||H[i]==x)return m[f][i];const a=m[f][i-1],b=m[f][i];return a==null||b==null||H[i]-H[i-1]>7?null:a+(b-a)*(x-H[i-1])/(H[i]-H[i-1])}
-// ---- the nearest airport station's last seven hours: pressure, cloud heights, visibility, dew point ----
-const layersOf=o=>{const L=(o.cloudLayers||[]).filter(c=>c.amount),R=o.rawMessage||'';if(L.length)return L.filter(c=>/FEW|SCT|BKN|OVC|VV/.test(c.amount)&&c.base&&c.base.value!=null).map(c=>({a:c.amount,f:Math.round(c.base.value*3.28084/100)*100}));
-  const m=[...R.replace(/ RMK.*/,'').matchAll(/\b(FEW|SCT|BKN|OVC|VV)(\d{3})/g)].map(x=>({a:x[1],f:+x[2]*100}));return m.length?m:/\b(CLR|SKC)\b/.test(R)?[]:null};
 // ---- what is normal for the date, and the records, from the closest station with at least 50 years behind it at about the same height ----
 const stnName=n=>n.toLowerCase().replace(/\b(intl|international|regional|rgnl|muni|municipal)\b ?/g,'').replace(/\b(ap|arpt)\b.*/,'airport').replace(/\bafb\b/,'air base').replace(/\s+\d.*$/,'').replace(/\s+/g,' ').trim().replace(/\b[a-z]/g,c=>c.toUpperCase()).replace(/Airport|Air Base/,x=>x.toLowerCase());
 // ---- pressure: the line as measured, the forecast from here on (moved up or down to meet the measurement), and which way it is going ----
@@ -1365,15 +1385,6 @@ function cloudCard(M,ahead,all){ // ahead: the cloud cover later on, in words
 // ---- the weather map: highs, lows, fronts, lines of equal pressure, satellite clouds and measured wind ----
 const CAN='Toronto 43.65 -79.38|Montreal 45.5 -73.57|Winnipeg 49.9 -97.14|Regina 50.45 -104.62|Calgary 51.05 -114.07|Vancouver 49.28 -123.12|Thunder Bay 48.38 -89.25|Sudbury 46.49 -81.01|Quebec City 46.81 -71.21|Halifax 44.65 -63.58|Monterrey 25.69 -100.32|Hermosillo 29.07 -110.96|Chihuahua 28.63 -106.07'.split('|').map(x=>{const a=x.split(' ');return {lon:+a.pop(),lat:+a.pop(),n:a.join(' ')}});
 const nearCity=([a,o])=>{const c=CITY.concat(CAN).map(c=>[c.n,AWAY(a,o,c.lat,c.lon)]).sort((x,y)=>x[1]-y[1])[0];return c[1]<220?c[0]:''};
-// the Weather Prediction Center's analysis, drawn by its forecasters every three hours and sent as text: pressures in millibars, places in tenths of a degree
-const codLL=s=>s.length>=6?[+s.slice(0,3)/10,-s.slice(3)/10]:[+s.slice(0,2),-s.slice(2)];
-function codRead(t,issued){
-  const v=t.match(/VALID (\d\d)(\d\d)(\d\d)Z/);if(!v)return null;const y=new Date(issued).getUTCFullYear()-(v[1]=='12'&&new Date(issued).getUTCMonth()==0?1:0),R=[];
-  for(const l of t.slice(t.indexOf('VALID')).split(/\r?\n/)){if(/^[A-Z]/.test(l))R.push(l.trim());else if(/^\s*\d/.test(l)&&R.length)R[R.length-1]+=' '+l.trim()}
-  const hl=k=>{const a=(R.find(x=>x.startsWith(k))||'').split(/\s+/).slice(1),o=[];for(let i=0;i+1<a.length;i+=2)if(/^\d{3,4}$/.test(a[i])&&/^\d{4,7}$/.test(a[i+1]))o.push({p:+a[i],ll:codLL(a[i+1])});return o};
-  const o={ms:Date.UTC(y,v[1]-1,+v[2],+v[3]),H:hl('HIGHS'),L:hl('LOWS'),F:R.filter(x=>/^(COLD|WARM|STNRY|OCFNT|TROF)/.test(x)).map(x=>{const a=x.split(/\s+/);return {k:a[0],P:a.slice(1).filter(s=>/^\d{4,7}$/.test(s)).map(codLL)}}).filter(f=>f.P.length>1)};return o.H.length+o.L.length?o:null}
-// the next days, from the same office's national forecast chart. No pressures on these
-const FKIND=s=>/cold/i.test(s)?'COLD':/warm/i.test(s)?'WARM':/station/i.test(s)?'STNRY':/occl/i.test(s)?'OCFNT':'TROF';
 // ---- drawing ----
 const wmProj=(W,H,at,near)=>{const span=near?21:61,zf=Math.log2(W*360/(span*256)),z=Math.max(4,Math.min(near?7:6,Math.ceil(zf+.35))),s=2**(zf-z),c=near?merc(at.lat,at.lon,z):merc(38.6,-96,z);return {W,H,z,s,c,near,k:W>500?1.4:near?1.15:1,xy:([a,o])=>{const q=merc(a,o,z);return [(q[0]-c[0])*s+W/2,(q[1]-c[1])*s+H/2]}}};
 const smoothP=(P,n=7)=>{const o=[];for(let i=0;i<P.length-1;i++){const a=P[i-1]||P[i],b=P[i],c=P[i+1],d=P[i+2]||c;for(let k=0;k<n;k++){const t=k/n,f=j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t**3);o.push([f(0),f(1)])}}o.push(P[P.length-1]);return o};
@@ -1694,11 +1705,6 @@ SHUT=S.shut;
 if(S.at>=S.places.length)S.at=0;
 const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,cl:S.cl,al:S.al,look:S.look,amt:S.amt,bands:S.bands,wb:S.wb,sb:S.sb,home:S.home,first:S.first,ed:S.ed,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,shut:S.shut,act7:S.act7,own:S.own,job:S.job,done:S.done,air:S.air,gnd:S.gnd,obs:S.obs,past:S.past,met:S.met,stn:S.stn,norm:S.norm,spc:S.spc,grid:S.grid,warn:S.warn,fk:4});
 const nowMs=()=>SNAP?SNAP.now:Date.now();
-// ---- a forecast kept on this device is checked before it is used. One the app can't read is left out, and asked for again ----
-function cleanData(o){const r={};if(!o||typeof o!='object')return r;
-  for(const k in o){const d=o[k];try{if(!d||!Array.isArray(d.hours)||!(d.at>0)||typeof d.tz!='string')continue;zoned(d.tz)(0);
-    const H=d.hours.filter(x=>x&&x.ms>0&&typeof x.t=='number'&&typeof x.d=='string'&&x.h>=0);if(H.length)r[k]={...d,hours:H}}catch{}}
-  return r}
 const LATE=6e3;
  // after this long without an answer, the page says it is still waiting
 async function refresh(){
