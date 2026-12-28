@@ -3,41 +3,12 @@
 const prN=mb=>CELS?String(Math.round(mb)):(mb*.02953).toFixed(2),prU=()=>CELS?' mb':' in',prS=mb=>prN(mb)+prU();
 const AWAY=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 7918*Math.asin(Math.sqrt(x))};
 const WAYTO=(a,b,c,d)=>{const r=Math.PI/180,y=Math.sin((d-b)*r)*Math.cos(c*r),x=Math.cos(a*r)*Math.sin(c*r)-Math.sin(a*r)*Math.cos(c*r)*Math.cos((d-b)*r);return WAYS[Math.round(((Math.atan2(y,x)/r+360)%360)/45)%8]};
-// ---- pressure and cloud ahead, from NOAA's computer models through Open-Meteo: sea-level pressure, cloud at three heights, and the rain or snow of the hour that follows.
-// By the hour for a week, from the hour it is now. Asked for to a tenth of a degree. (Until December 2026 this came from MET Norway, which asks apps not to call it straight from a browser) ----
-async function metFor(p,ms){const h=(await get(`https://api.open-meteo.com/v1/forecast?latitude=${near1(p.lat)}&longitude=${near1(p.lon)}&hourly=pressure_msl,cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation&models=gfs_seamless&forecast_days=8&timezone=GMT`)).hourly,T=h.time.map(x=>Date.parse(x+'Z'));
-  let i0=0;while(i0+1<T.length&&T[i0+1]<=ms)i0++;const t=T[i0],o={t,h:[],p:[],lo:[],md:[],hi:[],r:[]};if(!(t>0))throw new Error('no times');
-  for(let i=i0;i<T.length;i++){o.h.push(Math.round((T[i]-t)/36e5));o.p.push(h.pressure_msl[i]??null);o.lo.push(h.cloud_cover_low[i]??null);o.md.push(h.cloud_cover_mid[i]??null);o.hi.push(h.cloud_cover_high[i]??null);o.r.push(h.precipitation[i+1]??0)}
-  if(!o.p.some(v=>v!=null))throw new Error('no pressure');return o}
 function metAt(m,ms,f='p'){if(!m)return null;const x=(ms-m.t)/36e5,H=m.h,i=H.findIndex(h=>h>=x);if(i<0||x<-1)return null;if(i==0||H[i]==x)return m[f][i];const a=m[f][i-1],b=m[f][i];return a==null||b==null||H[i]-H[i-1]>7?null:a+(b-a)*(x-H[i-1])/(H[i]-H[i-1])}
 // ---- the nearest airport station's last seven hours: pressure, cloud heights, visibility, dew point ----
 const layersOf=o=>{const L=(o.cloudLayers||[]).filter(c=>c.amount),R=o.rawMessage||'';if(L.length)return L.filter(c=>/FEW|SCT|BKN|OVC|VV/.test(c.amount)&&c.base&&c.base.value!=null).map(c=>({a:c.amount,f:Math.round(c.base.value*3.28084/100)*100}));
   const m=[...R.replace(/ RMK.*/,'').matchAll(/\b(FEW|SCT|BKN|OVC|VV)(\d{3})/g)].map(x=>({a:x[1],f:+x[2]*100}));return m.length?m:/\b(CLR|SKC)\b/.test(R)?[]:null};
-async function stnFor(p,ms){
-  const k=id(p),st=(S.stn[k]||{}).st||(await stationsNear(p)).map(s=>({id:s.id,mi:s.mi})).filter(s=>s.mi<=45&&/^[KP]/.test(s.id)).slice(0,4);let bad=0;
-  for(const s of st){try{
-    const O=(await get(`https://api.weather.gov/stations/${s.id}/observations?start=${new Date(ms-7*36e5).toISOString().slice(0,19)}Z`,12e3,2)).features.map(f=>f.properties).map(o=>({...o,ms:Date.parse(o.timestamp)})).sort((a,b)=>b.ms-a.ms),v=(o,f)=>o[f]&&o[f].value!=null?o[f].value:null,first=f=>{const o=O.find(o=>v(o,f)!=null);return o&&ms-o.ms<9e6?v(o,f):null};
-    // pressure as at sea level where the station gives it, so it matches the map and the forecast. Otherwise the altimeter setting, which is close
-    const line=f=>O.filter(o=>v(o,f)>85e3).map(o=>[o.ms,+(v(o,f)/100).toFixed(1)]).reverse(),A=line('seaLevelPressure'),B=line('barometricPressure'),P=A.length>3&&ms-A[A.length-1][0]<8e6?A:B;if(P.length<2||ms-P[P.length-1][0]>9e6)continue;
-    const c=O.find(o=>ms-o.ms<9e6&&layersOf(o)),raw=O.find(o=>o.rawMessage&&ms-o.ms<6e6);
-    return {st,v:{mi:s.mi,ms:O[0].ms,p:P,cl:c?layersOf(c):null,cms:c?c.ms:0,raw:raw?raw.rawMessage.replace(/ RMK.*/,''):'',vis:first('visibility'),dew:first('dewpoint'),hum:first('relativeHumidity')}}}catch(e){if(!e.stop)bad++}}
-  if(bad)throw new Error('station');return {st,v:null}}
 // ---- what is normal for the date, and the records, from the closest station with at least 50 years behind it at about the same height ----
 const stnName=n=>n.toLowerCase().replace(/\b(intl|international|regional|rgnl|muni|municipal)\b ?/g,'').replace(/\b(ap|arpt)\b.*/,'airport').replace(/\bafb\b/,'air base').replace(/\s+\d.*$/,'').replace(/\s+/g,' ').trim().replace(/\b[a-z]/g,c=>c.toUpperCase()).replace(/Airport|Air Base/,x=>x.toLowerCase());
-async function normFor(p){
-  const k=id(p),D=S.data[k],d=zoned(D.tz)(nowMs()).d,md=d.slice(5),ask=(u,o)=>get(`https://data.rcc-acis.org/${u}?params=${encodeURIComponent(JSON.stringify(o))}`,3e4,2),el=D.el==null?null:D.el*3.28084;
-  let L=(S.norm[k]||{}).st;if(!L){const la=near1(p.lat),lo=near1(p.lon),w=.9/Math.cos(la*Math.PI/180);
-    L=((await ask('StnMeta',{bbox:[lo-w,la-.9,lo+w,la+.9].map(x=>x.toFixed(1)).join(','),elems:[{name:'maxt'}],meta:['name','ll','elev','sids','valid_daterange']})).meta||[]).filter(m=>m.ll&&m.valid_daterange&&m.valid_daterange[0][0]&&+d.slice(0,4)-+m.valid_daterange[0][0].slice(0,4)>=50&&Date.parse(d)-Date.parse(m.valid_daterange[0][1])<120*864e5&&(el==null||m.elev==null||Math.abs(m.elev-el)<=700))
-      .map(m=>({s:m.sids[0],n:stnName(m.name),mi:Math.round(AWAY(p.lat,p.lon,m.ll[1],m.ll[0])),y:+m.valid_daterange[0][0].slice(0,4)})).filter(m=>m.mi<=60).sort((a,b)=>a.mi-b.mi).slice(0,5)}
-  for(let i=0;i<L.length;i++){const s=L[i],el2=(n,x)=>['maxt','mint'].map(q=>({name:q,interval:'dly',...x(q)})),n=(await ask('StnData',{sid:s.s,date:d,elems:el2(0,()=>({normal:'1'})),meta:['name']})).data[0].slice(1).map(v=>parseFloat(v));if(n.some(v=>!Number.isFinite(v)))continue;
-    const r=(await ask('StnData',{sid:s.s,sdate:'por',edate:'por',elems:el2(0,q=>({smry:[{reduce:q=='maxt'?'max':'min',add:'date'}],smry_only:1,groupby:['year',md,md]})),meta:['name']})).smry.map(x=>{while(Array.isArray(x&&x[0]))x=x[0];return x||[]}),R=r.map(x=>[parseFloat(x[0]),+String(x[1]).slice(0,4)]);if(R.some(x=>!Number.isFinite(x[0])))continue;
-    return {st:[s,...L.filter(x=>x!=s)],v:{d,n:s.n,mi:s.mi,y:s.y,nh:Math.round(n[0]),nl:Math.round(n[1]),rh:R[0],rl:R[1]}}}
-  return {st:L,v:{d,none:1}}}
-// ---- the Storm Prediction Center's outlook for severe storms, for the lower 48 ----
-const SPC={TSTM:['Storms possible','Thunder, but severe weather is unlikely'],MRGL:['Low risk','Level 1 of 5'],SLGT:['Some risk','Level 2 of 5'],ENH:['Raised risk','Level 3 of 5'],MDT:['High risk','Level 4 of 5'],HIGH:['Very high risk','Level 5 of 5']};
-const VEC='https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/';
-async function spcFor(p){const L=((await get(`${VEC}SPC_wx_outlks/MapServer/1/query?geometry=${near1(p.lon)},${near1(p.lat)}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=dn,label,expire&returnGeometry=false&f=json`)).features);if(!L)throw new Error('no outlook');
-  const a=L.map(f=>f.attributes).filter(a=>SPC[a.label]).sort((a,b)=>b.dn-a.dn)[0];return {v:{l:a?a.label:'',to:a&&/^\d{12}$/.test(a.expire)?Date.parse(a.expire.replace(/(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5Z')):0}}}
 // ---- pressure: the line as measured, the forecast from here on (moved up or down to meet the measurement), and which way it is going ----
 function pressOf(M){
   if(M.pz!==undefined)return M.pz;const ms=M.ms,P=M.stn?M.stn.p:[],has=P.length>1&&ms-P[P.length-1][0]<9e6,now=has?P[P.length-1]:[ms,metAt(M.met,ms)];if(now[1]==null)return M.pz=null;

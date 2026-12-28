@@ -88,21 +88,12 @@ function dayIcons(M,o){
 function weekIcons(M,o){
   if(!actsOn(o).length)return null;return dayActs(M,o).map((L,i)=>{const x=M.days[i];if(!x)return '';const n=i?day(x.d):'Today',t=L.length?`${n}: ${L.map(([a,r])=>`${a.s.toLowerCase()} ${r.a==0?'now ':''}${span2(r)}`).join(', ')}`:'';
     return `<td class="ga">${t?`<button data-say="${t}" aria-label="Good to do, ${t}"${L.length>6?' class="mny"':''}>${L.map(([a,,g],k)=>`<span class="${g?'du':''}${L.length>8&&k>6?' xt':''}">${actI(a,19)}</span>`).join('')}${L.length>8?`<em class="mr">+${L.length-7}</em>`:''}</button>`:`<em>${M.H.some(h=>h.d==x.d&&h.wind!=null&&h.pop!=null)?'None':'–'}</em>`}</td>`})}
-// ---- the air and the snow on the ground come from other services, each on its own, so neither can hold up the forecast ----
-const near1=v=>+(+v).toFixed(1);
-// the U.S. air quality index by the hour, about four days ahead, for a square about 28 miles wide. Asked for to a tenth of a degree
-async function airFor(p){const h=(await get(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${near1(p.lat)}&longitude=${near1(p.lon)}&hourly=us_aqi,uv_index&forecast_days=7&timezone=GMT`)).hourly,t=Date.parse(h.time[0]+'Z');if(!t||!h.us_aqi.some(x=>x!=null))throw new Error('no air');return {t,v:h.us_aqi.map(x=>x==null?null:Math.round(x)),uv:(h.uv_index||[]).map(x=>x==null?null:+x.toFixed(1))}}
 // snow on the ground: what stations and volunteers nearby measured each morning, and a computer forecast of how it changes from there
 const inchOf=v=>/^T/.test(v)?0:/^\d/.test(v)?parseFloat(v):null;
 function stationsFrom(j,p){ // the middle one of the five nearest that have measured in the last three days; a missed day keeps the reading before it
   const C=(j.data||[]).filter(s=>s.meta&&s.meta.ll).map(s=>({mi:Math.hypot((s.meta.ll[0]-p.lon)*Math.cos(p.lat*Math.PI/180),s.meta.ll[1]-p.lat)*69,v:s.data.map(d=>inchOf(String(Array.isArray(d)?d[0]:d)))})).filter(s=>s.mi<=16&&s.v.slice(-3).some(x=>x!=null)).sort((a,b)=>a.mi-b.mi).slice(0,5);if(!C.length)return null;
   const last=Math.max(...C.map(s=>s.v.reduce((a,x,i)=>x==null?a:i,0)));C.forEach(s=>{let k=null;s.v=s.v.map(x=>x==null?k:k=x)});
   return {n:C.length,last,v:C[0].v.map((_,i)=>{const a=C.map(s=>s.v[i]).filter(x=>x!=null).sort((x,y)=>x-y);return a.length?(a[(a.length-1)>>1]+a[a.length>>1])/2:null})}}
-async function snowFor(p,ms){
-  const la=+(+p.lat).toFixed(2),lo=+(+p.lon).toFixed(2),D=k=>new Date(ms+k*864e5).toISOString().slice(0,10),w=.2/Math.cos(la*Math.PI/180),q={bbox:[lo-w,la-.2,lo+w,la+.2].map(x=>x.toFixed(2)).join(','),sdate:D(-6),edate:D(0),elems:[{name:'snwd'}],meta:['ll']};
-  const [m,s]=await Promise.all([get(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=snow_depth&models=ecmwf_ifs025&past_days=6&forecast_days=7&timezone=GMT`).catch(()=>null),get('https://data.rcc-acis.org/MultiStnData?params='+encodeURIComponent(JSON.stringify(q)),45e3,1).catch(()=>null)]);
-  const h=m&&m.hourly,v=h&&h.snow_depth.some(x=>x!=null)?h.snow_depth.map(x=>x==null?null:+(x*39.3701).toFixed(1)):null,st=s&&stationsFrom(s,p);if(!v&&!st)throw new Error('no snow');
-  return {t:h?Date.parse(h.time[0]+'Z'):0,v,s:st,s0:Date.parse(D(-6)+'T13:00Z')}}
 // inches at a time, and the deepest in the days before it. Measured where there are stations, carried on by the forecast's change
 function groundAt(g,ms,back){
   const F=t=>g.v?g.v[Math.round((t-g.t)/36e5)]??null:null,ref=g.s?g.s0+g.s.last*864e5:0,base=g.s?g.s.v[g.s.last]:null,f0=g.s?F(ref):null;

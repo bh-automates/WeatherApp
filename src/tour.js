@@ -12,7 +12,8 @@ const TOUR=[
   ['Seven days in quarters','Each box has the high or the low, an arrow for the way the wind blows, and the chance of rain or snow. The shape behind it is the warm-up or cool-down.',366,w=>seven(w.m)],
   ['Radar','See the rain or snow around you now, then step through the next 6 hours or press play.',366,()=>'<img src="tour-radar.webp" width="366" alt="">'],
   ['Tonight’s sky','Turn it to the way you face to find the Moon, the planets and the constellations.',380,w=>(skyView(w.m,w.ms,w.at,w.tz,{t:0,face:180}).match(/<svg class="nsky"[^]*?<\/svg>/)||[''])[0]]];
-let tourHtml='';const tourOn=q=>[...q.querySelectorAll('.tn i')].findIndex(x=>x.classList.contains('on'));
+let tourHtml='';
+const tourOn=q=>[...q.querySelectorAll('.tn i')].findIndex(x=>x.classList.contains('on'));
 function tour(){ // the pictures are looks, not controls, so nothing in them can be tapped or reached
   if(!tourHtml||tourHtml.c!==CELS){const w=sampleWeek(),h=TOUR.map(([t,s,W,f])=>`<figure class="ts"><div class="shot" aria-hidden="true" inert><div class="si" style="width:${W}px">${(safe(f,w)||'').replace(/<section id="\w+"/g,'<section')}</div></div><i>Sample</i><figcaption><h2>${t}</h2><p>${s}</p></figcaption></figure>`).join('');tourHtml={c:CELS,h}}
   const A=(by,l,d)=>`<button data-tour="${by}" aria-label="${l}"${by<0?' disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`;

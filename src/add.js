@@ -1,6 +1,7 @@
 // ---- the pop-up for adding your own: the ready-made list, one form for making, copying and changing, the icons, and sharing ----
 const BK=`<svg ${'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'}><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>`;
-let STK=[],AD=1,FM=null,SR=null,GT=null; // where Back goes, the side showing (1 for jobs), the item in the form, what to share, what someone sent
+let STK=[],AD=1,FM=null,SR=null,GT=null;
+ // where Back goes, the side showing (1 for jobs), the item in the form, what to share, what someone sent
 const icoI=(k,z=26)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${ICO[k]||ICO.star}</svg>`,side_=j=>j?'job':'act',ownOf=j=>S.own[side_(j)];
 const topBar=(t,back=1)=>`<h2 class="bt">${back?`<button class="ib bk" data-own="back" aria-label="Back">${BK}</button>`:''}<span>${t}</span><button class="ib" data-do="close" aria-label="Close">${I.x}</button></h2>`;
 const itemRow=(ic,n,say,main,end)=>`<div class="rw"><button class="rb" data-own="${main}">${icoI(ic)}<span><b>${n}</b><small>${say}</small></span></button>${end}</div>`;
@@ -33,7 +34,8 @@ function ownBack(n=1){let p=null;while(n-->0&&STK.length)p=STK.pop();if(p)ownSho
 // the same page again, after something on it changed
 function ownStay(){const p=sheetAt(),f=document.activeElement,k=f&&f.dataset&&(f.dataset.own?`[data-own="${f.dataset.own}"]`:f.dataset.of?`[data-of="${f.dataset.of}"]`:'');ownShow(p.sh,p.y,p.open);if(k){const n=dlg().querySelector(k);if(n)n.focus({preventScroll:true})}}
 // ---- keeping them ----
-let ownN=0;const newKey=()=>'u'+Date.now().toString(36)+(ownN++).toString(36)+Math.floor(Math.random()*1296).toString(36);
+let ownN=0;
+const newKey=()=>'u'+Date.now().toString(36)+(ownN++).toString(36)+Math.floor(Math.random()*1296).toString(36);
 function ownPut(o){S.own=setOwn(o);S.act=cleanAct(S.act);S.job=cleanJob(S.job);save();shown='';draw();checkSides()}
 function ownAdd(L){let n=0;const o={act:S.own.act.slice(),job:S.own.job.slice()};for(const [t,x] of L)if(o[t].length<MAXOWN){o[t].push({...x,k:newKey()});n++}ownPut(o);return n}
 const FULL=`That’s ${MAXOWN}, which is as many as it can hold. Remove one first`,addedSay=j=>j?S.job.show?'Added. It shows when the weather calls for it':'Added. House and yard jobs are switched off right now':S.act.show?'Added. It shows on days that suit it':'Added. Activity icons are switched off right now';

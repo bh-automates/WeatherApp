@@ -25,7 +25,8 @@ const wholeBands=()=>TEMP.map((b,i)=>[i?Math.ceil(b[0]):-99,b[1],b[2]]);
 const rainLvl=p=>p>=60?3:p>=35?2:p>=10?1:0;
 // ---- wind and cloud bands: four steps each, and the number where the second, third and fourth start. The defaults, until someone sets their own.
 // Wind in mph: the wind ring of the clock darkens with each step, and two arrows show over the first number. Cloud in percent of the sky: the cloud ring, every sky icon and its word ----
-const WIND0=[8,11,18],SKY0=[25,45,75];let WINDB=WIND0,SKYB=SKY0;
+const WIND0=[8,11,18],SKY0=[25,45,75];
+let WINDB=WIND0,SKYB=SKY0;
 const stepOf=(B,v)=>v>=B[2]?3:v>=B[1]?2:v>=B[0]?1:0,windLvl=w=>stepOf(WINDB,w),skyLvl=s=>stepOf(SKYB,s);
 // a saved set of starts is kept only as three whole numbers that rise, from 1 to hi
 const cleanStarts=(a,hi)=>Array.isArray(a)&&a.length==3&&a.every((v,i)=>Number.isInteger(v)&&v>=1&&v<=hi&&(!i||v>a[i-1]))?a.slice():null;

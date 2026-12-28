@@ -1,21 +1,6 @@
 // ---- the big number: the temperature right now, near you. Weather stations post anywhere from every 20 minutes to once an hour, so between readings the number is worked out:
 // each reading nearby is moved along by the forecast's change since it was taken, and the closest and newest count most. A reading under 15 minutes old from the closest station is shown as it is ----
-const FRESH=15*6e4,OLDEST=100*6e4,NEAR=12,REACH=25; // minutes: shown as measured, and still of use. Miles: near enough to show as it is, and near enough to help
-const stationId=s=>/^K.{3}$/.test(s)?s.slice(1):s; // Iowa State leaves off the K of the lower 48
-async function obsFor(p){
-  const k=id(p),o=S.obs[k]||{},el=(S.data[k]||{}).el,near=o.near||(await stationsNear(p)).filter(s=>s.mi<=REACH).sort((a,b)=>a.mi-b.mi).slice(0,8);
-  const use=near.filter(s=>el==null||s.el==null||Math.abs(el-s.el)<=200),L=[],now=nowMs(); // 650 feet up or down is other weather
-  let bad=0;if(!use.length)return {near,L};
-  // Iowa State passes the airports' reports on within minutes. weather.gov checks them first, which can take most of an hour, so it is the second place to ask
-  try{const D=(await get(IEM+'api/1/currents.json?'+use.map(s=>'station='+encodeURIComponent(stationId(s.id))).join('&'),8e3,1)).data;
-    for(const s of use){const x=D.filter(d=>d.station==stationId(s.id)&&/ASOS|AWOS/.test(d.network)&&d.tmpf!=null&&usable(Date.parse(d.utc_valid),now)).sort((a,b)=>Date.parse(b.utc_valid)-Date.parse(a.utc_valid))[0];if(x)L.push({id:s.id,mi:s.mi,t:x.tmpf,dw:x.dwpf??null,ms:Date.parse(x.utc_valid),net:x.network})}}catch{bad=1}
-  if(!L.length){let no=0;const Q=use.slice(0,4);await Promise.all(Q.map(async s=>{try{
-    const O=(await get(`https://api.weather.gov/stations/${s.id}/observations?start=${new Date(now-OLDEST).toISOString().slice(0,19)}Z`,8e3,2)).features.map(f=>f.properties).map(o=>({t:o.temperature||{},dw:(o.dewpoint||{}).value??null,ms:Date.parse(o.timestamp)})).filter(o=>o.t.value!=null&&!/^[XQ]$/.test(o.t.qualityControl)&&usable(o.ms,now)).sort((a,b)=>b.ms-a.ms)[0];
-    if(O)L.push({id:s.id,mi:s.mi,t:O.t.value*1.8+32,dw:O.dw==null?null:O.dw*1.8+32,ms:O.ms})}catch(e){if(!e.stop)no++}}));if(!L.length&&bad&&no==Q.length)throw new Error('stations')}
-  // a station that this answer skipped keeps the reading it had
-  for(const x of o.L||[])if(!L.some(y=>y.id==x.id)&&usable(x.ms,now)&&use.some(s=>s.id==x.id))L.push(x);
-  return {near,L};
-}
+const FRESH=15*6e4,OLDEST=100*6e4,NEAR=12,REACH=25;
 const usable=(ms,now)=>now-ms<=OLDEST&&now-ms>-6e5;
 // the forecast at any minute, straight from hour to hour. Hours that came with an older forecast are moved to join the new one, so a new forecast is never taken for a change in the weather
 function tempLine(src,key='t'){

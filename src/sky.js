@@ -1,6 +1,7 @@
 // ---- sun, moon, planets and stars: short versions of the standard formulas (Meeus; JPL's approximate planet orbits). Angles in degrees ----
 const R1=Math.PI/180,sn=x=>Math.sin(x*R1),cs=x=>Math.cos(x*R1),mod=(x,n=360)=>((x%n)+n)%n,near=x=>mod(x+180)-180;
-const cent=ms=>(ms/864e5+2440587.5-2451545+8e-4)/36525; // centuries since 2000, with about 70 s between clock time and orbit time
+const cent=ms=>(ms/864e5+2440587.5-2451545+8e-4)/36525;
+ // centuries since 2000, with about 70 s between clock time and orbit time
 const sunAt=T=>{const M=357.5291+35999.0503*T,C=(1.9146-.0048*T)*sn(M)+.02*sn(2*M)+.0003*sn(3*M);return {lon:mod(280.46646+36000.76983*T+C-.0057),lat:0,km:149597871*1.0001*(1-.0167*Math.cos((M+C)*R1))}};
 function moonAt(T){
   const L=218.3164477+481267.88123421*T,D=297.8501921+445267.1114034*T,M=357.5291092+35999.0502909*T,m=134.9633964+477198.8675055*T,F=93.272095+483202.0175233*T,e=1-.002516*T;

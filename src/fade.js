@@ -5,11 +5,6 @@ const KEEP=[1,.8,.65,.55,.45,.35,.25,.2,.1,0];
 const keepAt=h=>{h=Math.max(0,h);const i=Math.floor(h),a=KEEP[i]??0;return a+((KEEP[i+1]??0)-a)*(h-i)};
 // how far to move an hour that is h hours away. The part of a gap past 8 degrees is mostly a change that came early or late, and is gone in 3 hours
 const moveBy=(g,h)=>Math.sign(g)*(Math.min(Math.abs(g),8)*keepAt(h)+Math.max(0,Math.abs(g)-8)*Math.max(0,1-Math.max(0,h)/3));
-// what the closest station has measured so far today, for the hours that are over
-async function pastFor(p){
-  const k=id(p),D=S.data[k],s=((S.obs[k]||{}).L||[]).filter(x=>x.net&&x.mi<=NEAR).sort((a,b)=>a.mi-b.mi)[0],d=zoned(D.tz)(nowMs()).d;if(!s)return {d,L:[]};
-  const O=(await get(`${IEM}api/1/obhistory.json?station=${encodeURIComponent(stationId(s.id))}&network=${encodeURIComponent(s.net)}&date=${d}`,8e3,2)).data||[];
-  return {d,L:O.filter(o=>o.tmpf!=null).map(o=>[Date.parse(o.utc_valid),o.tmpf]).filter(o=>o[0]>0).sort((a,b)=>a[0]-b[0])}}
 // readings far off the forecast, or far off both of their neighbors, are left out
 const soundPast=(L,f)=>L.filter(([ms,t],i)=>{const g=f(ms),a=L[i-1],b=L[i+1];return (g==null||Math.abs(t-g)<=25)&&!(a&&b&&Math.abs(t-a[1])>12&&Math.abs(t-b[1])>12&&(t>a[1])==(t>b[1]))});
 const lineAt=(L,ms)=>{const i=L.findIndex(o=>o[0]>=ms);if(i<0){const l=L[L.length-1];return l&&ms-l[0]<=18e5?l[1]:null}const b=L[i],a=L[i-1];if(!a||b[0]==ms)return b[0]-ms<=18e5?b[1]:null;return b[0]-a[0]>9e6?null:a[1]+(b[1]-a[1])*(ms-a[0])/(b[0]-a[0])};

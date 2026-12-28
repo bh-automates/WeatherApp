@@ -124,7 +124,8 @@ function copyOf(job,k,so){
 // ---- a rule in one line, always written from the rule itself, so it stays true after a change ----
 const inOf=v=>v==1?'1 inch':v+' inches',hrsOf=n=>n%24?`${n} hour${n==1?'':'s'}`:`${n/24} day${n==24?'':'s'}`,degR=([a,b])=>a<=-40&&b>=120?'':a<=-40?`up to ${dgs(b)}`:b>=120?`${dgs(a)} or warmer`:`${dg(a)} to ${dgs(b)}`,andL=(L,w='and')=>L.length<3?L.join(` ${w} `):L.slice(0,-1).join(', ')+` ${w} `+L[L.length-1];
 const moSay=m=>m=='grow'?'in the growing season':m?m[0]==m[1]?'in '+MON[m[0]-1]:`${MON[m[0]-1]} to ${MON[m[1]-1]}`:'';
-const icy=x=>x.at=='a'?'':', or ice'; // ice needs salt before it, but leaves nothing to clear
+const icy=x=>x.at=='a'?'':', or ice';
+ // ice needs salt before it, but leaves nothing to clear
 const evWhat=x=>({rain:()=>x.vx?`${x.v} to ${inOf(x.vx)} of rain`:`${inOf(x.v)} of rain or more`,snow:()=>x.vx?`${x.v} to ${inOf(x.vx)} of snow${icy(x)}`:`${inOf(x.v)} of snow or more${icy(x)}`,wind:()=>`gusts of ${x.v} mph or more`,cold:()=>`${dgs(x.v)} or colder`,hot:()=>`${dgs(x.v)} or hotter`,storm:()=>'thunderstorms'})[x.e]();
 function goodSay(x){ // what sets a rule apart comes first
   const L=[];if(x.lit=='gold')L.push('near sunrise or sunset');if(x.lit=='night')L.push('after dark');if(x.snow!=null)L.push(`${inOf(x.snow)} of snow on the ground`);if(x.db&&x.da)L.push(`dry for ${hrsOf(x.db)} before and ${hrsOf(x.da)} after`);else if(x.db)L.push(`dry for ${hrsOf(x.db)} before`);else if(x.da)L.push(`dry for ${hrsOf(x.da)} after`);if(x.soon)L.push(`rain coming within ${hrsOf(x.soon*24)}`);
