@@ -19,8 +19,7 @@ The code is in `src/`, in the order the data moves. Each folder has one job and 
 | `src/7-shell/` | Saved settings, refreshing, taps, start-up | No equivalent |
 | `src/styles/` | How everything looks | Formatting |
 | `src/assets/` | Fonts, the Moon's face, the tour picture, the offline helper | |
-| `tools/check.py` | The saved checks | |
-| `build.py`, `docs/` | Joins `src/` into the page; how the app came to be | |
+| `tools/`, `docs/` | The saved checks and the screen comparison; how the app came to be | |
 | Top of the repo | What GitHub Pages serves. Built, never edited by hand | |
 
 ## Where to go for a change
@@ -49,6 +48,7 @@ The code is in `src/`, in the order the data moves. Each folder has one job and 
 | `python3 build.py --publish` | Builds, then copies the page to the top of the repo |
 | `python3 build.py --check` | Says whether the published files match `src/` |
 | `python3 tools/check.py` | Runs every check in a real browser with made-up services (about 4 minutes) |
+| `python3 tools/screens.py` | Records all 48 screens, and compares two records: proof that a change moved code without changing a screen |
 
 For any change: pull, change `src/`, build a draft and look at it, publish, run the checks, commit with one plain sentence that
 says what changed for the reader, push to `main`, and wait for GitHub's run of the same checks.
