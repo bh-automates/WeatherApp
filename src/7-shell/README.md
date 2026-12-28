@@ -13,6 +13,7 @@ The files run in number order while the page loads. `9-start.js` starts the app 
 | `3-radar-player.js` | Loads radar and map pictures and plays the frames |
 | `4-draw.js` | Draws the page, and shows a message with Try again if drawing fails |
 | `5-taps.js` | Holds, drags, swipes and moving between tabs |
+| `5-taps-on-buttons.js` | The table of what each button does, one row per kind of button, tried in order |
 | `6-look.js` | Light or dark, full screen, and the small pop-up notes |
 | `7-places.js` | Adding a place and using your location |
 | `8-share-and-install.js` | The share picture, share codes and the install prompt |

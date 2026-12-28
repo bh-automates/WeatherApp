@@ -31,7 +31,7 @@ The code is in `src/`, in the order the data moves. Each folder has one job and 
 | How a number is worked out | `4-model` |
 | How one part looks | `5-parts`, and its rules in `styles` |
 | What a tab, Settings or About holds | `6-pages` |
-| What is saved, when it refreshes, what a tap does | `7-shell` |
+| What is saved, when it refreshes | `7-shell`. What a button does is a row in `7-shell/5-taps-on-buttons.js` |
 | A new service | `1-sources` and `2-clean`. Read its terms first. Then add it to `ALLOWED` in `tools/check.py`, to `3-tables/services.js` and to the README |
 
 ## How the page is put together
@@ -55,5 +55,5 @@ says what changed for the reader, push to `main`, and wait for GitHub's run of t
 
 ## Known leftovers
 
-- Names inside functions are short, `observations.js` and `weather-map.js` in `1-sources` still tidy their own answers, and some long functions (`wireTaps`, `view`, `aboutOf`) do more than one job.
+- Names inside functions are short, `observations.js` and `weather-map.js` in `1-sources` still tidy their own answers, and some long functions (`view`, `aboutOf`) do more than one job.
 - `styles` is five files in a fixed order, not one per part: the order decides which rule wins.
