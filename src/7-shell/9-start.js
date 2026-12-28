@@ -1,15 +1,17 @@
-function startApp() {
-  if (PREVIEW_SNAPSHOT) {
-    const DEMO = PREVIEW_SNAPSHOT.place;
-    state.places = [DEMO];
-    state.at = 0;
-    state.data = {
-      [placeKey(DEMO)]: Object.assign(
-        { at: PREVIEW_SNAPSHOT.now, lat: DEMO.lat, lon: DEMO.lon },
-        PREVIEW_SNAPSHOT.src
-      )
-    };
-  }
+// the preview page shows one saved forecast instead of asking for one
+function loadPreviewSnapshot() {
+  const DEMO = PREVIEW_SNAPSHOT.place;
+  state.places = [DEMO];
+  state.at = 0;
+  state.data = {
+    [placeKey(DEMO)]: Object.assign(
+      { at: PREVIEW_SNAPSHOT.now, lat: DEMO.lat, lon: DEMO.lon },
+      PREVIEW_SNAPSHOT.src
+    )
+  };
+}
+// light or dark: set it now, and again whenever the device or the page changes it
+function followTheme() {
   applyTheme();
   const th = () => {
     applyTheme();
@@ -17,6 +19,9 @@ function startApp() {
   };
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', th);
   new MutationObserver(th).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+}
+// the tab to start on, and a tab named in the address (#24, #5, #7, #radar, #sky, #my)
+function openFirstTab() {
   state.tab = state.home && tabsShown().includes(MY_PAGE_TAB) ? MY_PAGE_TAB : tabsShown()[0];
   const link = () => {
     const i = ['24', '5', '7', 'radar', 'sky', 'my'].indexOf(location.hash.slice(1).toLowerCase());
@@ -24,14 +29,9 @@ function startApp() {
   };
   link();
   addEventListener('hashchange', link);
-  draw();
-  refresh();
-  ownLink();
-  addEventListener('hashchange', ownLink);
-  addEventListener('resize', draw);
-  wireSwipes(document.getElementById('app'));
-  wireDrags(settingsDialog());
-  wireHolds();
+}
+// once a minute, and whenever the app comes back to the front: ask again for whatever has grown old
+function startTimers() {
   const tick = () => {
     if (!placeNow()) return;
     const k = placeKey(placeNow()),
@@ -55,6 +55,9 @@ function startApp() {
     if (!document.hidden) tick();
   });
   addEventListener('online', () => refresh());
+}
+// the arrow keys walk the hours of the wheel, and Escape lets go
+function wireKeys() {
   document.addEventListener('keydown', e => {
     if (!e.target.closest || !e.target.closest('.wheel')) return;
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -71,6 +74,9 @@ function startApp() {
     redrawWheel();
     document.querySelector('.wheel').focus();
   });
+}
+// a number typed or a choice made in an editor
+function wireFormChanges() {
   document.addEventListener('change', e => {
     if (e.target.dataset && e.target.dataset.sn)
       stepTo(
@@ -86,6 +92,9 @@ function startApp() {
   document.addEventListener('input', e => {
     if (e.target.dataset && e.target.dataset.of && e.target.tagName != 'SELECT') formType(e.target);
   });
+}
+// the add-a-place form: look the town or zip code up, then add it or ask which one
+function wirePlaceSearch() {
   document.addEventListener('submit', async e => {
     e.preventDefault();
     const q = e.target.elements.q.value.trim(),
@@ -115,6 +124,9 @@ function startApp() {
         : 'The lookup didn’t answer. Try again in a moment.';
     }
   });
+}
+// the first tap goes full screen when that was asked for
+function wireFullScreenOnFirstTap() {
   document.addEventListener(
     'click',
     e => {
@@ -128,12 +140,18 @@ function startApp() {
     },
     true
   );
+}
+// when a sheet closes, the button that opened it gets the focus back
+function wireFocusAfterClose() {
   settingsDialog().addEventListener('close', () => {
     const b = document.querySelector(
       SHEET_NOW == 'info' ? '.inf' : /^edit/.test(SHEET_NOW) ? 'button.ed' : '.ib[data-do=settings]'
     );
     if (b) b.focus({ preventScroll: true });
   });
+}
+// every tap on a button: what the button carries says what to do
+function wireTaps() {
   document.addEventListener('click', e => {
     if (document.querySelector('.rs.sure') && !(e.target.closest && e.target.closest('.rs'))) {
       disarm();
@@ -338,7 +356,32 @@ function startApp() {
       else refresh();
     }
   });
+}
+// the offline helper, on the published site only
+function registerOfflineHelper() {
   if ('serviceWorker' in navigator && !PREVIEW_SNAPSHOT && location.protocol == 'https:')
     navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+// ---- start-up: everything above is wired here, in this order, and then the app runs ----
+function startApp() {
+  if (PREVIEW_SNAPSHOT) loadPreviewSnapshot();
+  followTheme();
+  openFirstTab();
+  draw();
+  refresh();
+  ownLink();
+  addEventListener('hashchange', ownLink);
+  addEventListener('resize', draw);
+  wireSwipes(document.getElementById('app'));
+  wireDrags(settingsDialog());
+  wireHolds();
+  startTimers();
+  wireKeys();
+  wireFormChanges();
+  wirePlaceSearch();
+  wireFullScreenOnFirstTap();
+  wireFocusAfterClose();
+  wireTaps();
+  registerOfflineHelper();
 }
 if (typeof document != 'undefined' && document.getElementById('app')) startApp();

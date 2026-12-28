@@ -55,5 +55,5 @@ says what changed for the reader, push to `main`, and wait for GitHub's run of t
 
 ## Known leftovers
 
-- Names inside functions are short, `observations.js` and `weather-map.js` in `1-sources` still tidy their own answers, and some long functions (`startApp`, `view`, `aboutOf`) do more than one job.
+- Names inside functions are short, `observations.js` and `weather-map.js` in `1-sources` still tidy their own answers, and some long functions (`wireTaps`, `view`, `aboutOf`) do more than one job.
 - `styles` is five files in a fixed order, not one per part: the order decides which rule wins.
