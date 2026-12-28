@@ -12,6 +12,10 @@ const inkOn=c=>own(c)<0?(ratio(c,'#1a1a1a')>=ratio(c,'#ffffff')?'#1a1a1a':'#fff'
 // a deeper shade of a band's color, for the hill inside its bar: clearly apart from the color, and dark enough for white numbers. With dark numbers a color too dark to deepen gets a lighter hill instead
 const mix=(c,to,k)=>'#'+rgb(c).map(v=>Math.round(v+(to-v)*k).toString(16).padStart(2,'0')).join('');
 function deep(c){const ink=inkOn(c)=='#fff'?'#ffffff':'#1a1a1a',go=to=>{let o=c;for(let k=.01;k<=.6;k+=.01){o=mix(c,to,k);if(ratio(o,c)>=1.27&&(ink=='#1a1a1a'||ratio(o,ink)>=4.5))break}return o},d=go(0);return ink=='#1a1a1a'&&ratio(d,ink)<4.5?go(255):d}
+// quieter ink for what comes second inside a bar: mixed toward the bar's color by k, or by less where it would stop being easy to read (m: the least contrast)
+const quiet=(ink,bg,k,m)=>{const to=rgb(bg),at=k=>'#'+rgb(ink).map((v,i)=>Math.round(v+(to[i]-v)*k).toString(16).padStart(2,'0')).join('');while(k>.005&&ratio(at(k),bg)<m)k-=.01;return at(Math.max(k,0))};
+// the foot of a bar: the low in bold, and the day's highest dew point beside it, softer, each under a quiet label. The degree sign hangs a little, so the labels sit over the digits
+const foot=(x,c)=>{const ink=inkOn(c)=='#fff'?'#ffffff':'#1a1a1a',bg=deep(c),l=`style="color:${quiet(ink,bg,.36,3.7)}"`;return `<div class="lw"><span><em ${l}>low</em><b>${dgs(x.lo)}</b></span><span style="color:${quiet(ink,bg,.24,4.1)}"><em ${l}>dew</em><b>${dgs(x.dew)}</b></span></div>`};
 // a band's color as text on the page: a color someone picked is darkened or lightened until it can be read
 function tint(b){const i=own(b[2]);if(i>=0)return `var(--t${i})`;const to=DARK?255:0;for(let k=0;k<1;k+=.05){const c=mix(b[2],to,k);if(ratio(c,DARK?'#1d2024':'#f3f4f5')>=4.5)return c}return DARK?'#ffffff':'#000000'}
 // bands someone changed: whole degrees, lowest first, plain words. Anything odd in the saved copy is ignored
@@ -138,10 +142,10 @@ function hill(M,x,up,h,fill){const L=Array(25).fill(null);(M.src.early||[]).forE
   return `<svg class="hil" viewBox="0 0 100 ${h}" preserveAspectRatio="none" aria-hidden="true"><path fill="${fill}" d="M0 ${h}L${P.map(q=>q.map(n=>n.toFixed(1)).join(' ')).join('L')}L100 ${h}Z"/></svg>`}
 function five(M,under=''){ // under: what goes right below the days
   const D=M.days.slice(0,5).filter(Boolean),want=KINDS.filter(k=>M.amt[k]),K=want.filter(k=>D.some(x=>x[k]&&x[k].v>=AMT[k].min)),ns=K.length?'':noAmt(D,want),hi=max(D.map(x=>x.hi)),lo=min(D.map(x=>x.lo)),sp=Math.max(hi-lo,1),sun=D.some(x=>x.uv!=null);
-  return `<section id="five"><h2>5 days</h2><div class="cols">${D.map((x,i)=>{const b=band(x.hi),up=t=>58+(t-lo)/sp*62,h=Math.round(up(x.hi));
-   return `<div class="c"><b>${i?day(x.d):'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOn(b[2])}">${hill(M,x,up,h,deep(b[2]))}<strong>${dgs(x.hi)}</strong><span>${dgs(x.lo)}</span></div></div>${sun?x.uv==null?'<span class="uvt no">–</span>':uvTag(x.uv):''}
+  return `<section id="five"><h2>5 days</h2><div class="cols">${D.map((x,i)=>{const b=band(x.hi),up=t=>69+(t-lo)/sp*62,h=Math.round(up(x.hi));
+   return `<div class="c"><b>${i?day(x.d):'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOn(b[2])}">${hill(M,x,up,h,deep(b[2]))}<strong>${dgs(x.hi)}</strong>${foot(x,b[2])}</div></div>${sun?x.uv==null?'<span class="uvt no">–</span>':uvTag(x.uv):''}
    <div class="rn"><i class="r${rainLvl(x.popD||0)}"><em>Day</em>${x.popD==null?'–':x.popD+'%'}</i><i class="r${rainLvl(x.popN||0)}"><em>Night</em>${x.popN==null?'–':x.popN+'%'}</i></div>${K.map(k=>amtRow(k,x[k])).join('')}
-   <small>${arrowI(x.dir,x.wind,14)}${val(x.wind)}${x.gust>=x.wind+10&&x.gust>=20?`<u> to ${x.gust}</u>`:''}</small><small>Dew ${dgs(x.dew)}</small></div>`}).join('')}</div>${under}${ns}</section>`}
+   <small>${arrowI(x.dir,x.wind,14)}${val(x.wind)}${x.gust>=x.wind+10&&x.gust>=20?`<u> to ${x.gust}</u>`:''}</small></div>`}).join('')}</div>${under}${ns}</section>`}
 // how the hours of a part run, as a soft shape behind its number: up for a warm-up, down for a cool-down. The part under way keeps its whole shape, the hours gone by included, so a day has no step in it. lo and sp: the bottom of the picture and how many degrees tall it is
 const swing=d=>{const a=d.per.flatMap(p=>p&&p.ln||[]),l=min(a);return l==null?[null,null]:[l,max(a)-l]};
 // a temperature's color for that shape: its band's own, blending into the next band from 2.5 degrees before the line between the two to 2.5 after it
