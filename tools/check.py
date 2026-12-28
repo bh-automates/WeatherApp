@@ -21,7 +21,7 @@ What is checked:
   9. odd answers from weather.gov and from the other services cause no errors
  10. wind and cloud bands can be changed in Settings, are kept, and can be put back with two taps on Reset
  11. taps: tabs, the wheel, folds, Settings, places, holding to edit, dragging to reorder, swiping, sharing, the tour,
-     the radar's frames and views
+     a storm warning, house jobs, your own activities, installing, the radar's frames and views
  12. every tab opens whole at every hour of the day
 """
 import contextlib
@@ -81,10 +81,11 @@ def open_meteo(url):
 class Net:
     """Answers every request the page makes. `mode` says how the services behave."""
 
-    def __init__(self, mode='ok', grid=None, others=None, radar=False):
+    def __init__(self, mode='ok', grid=None, others=None, radar=False, alerts=None):
         self.mode = mode                   # ok | down | 503 | junk
         self.grid = grid or forecast()     # what weather.gov's forecast holds
         self.others = others               # None: sensible answers. Anything else: every service but the forecast answers this
+        self.alerts = alerts or {'features': []}   # what weather.gov says about warnings for the place
         self.radar = radar                 # True: the radar service says when its pictures were made, so the radar has frames to step through
         self.cell = '114,76'               # the address weather.gov gives for the place
         self.retired = set()               # addresses weather.gov no longer knows
@@ -108,7 +109,7 @@ class Net:
             if '/gridpoints/' in u:
                 return route.fulfill(status=404, body='x') if u.rsplit('/', 1)[1] in self.retired else route.fulfill(json={'properties': self.grid})
             if '/alerts/' in u:
-                return route.fulfill(json={'features': []})
+                return route.fulfill(json=self.alerts)
             if '/points/' in u and not u.endswith('/stations'):
                 return route.fulfill(json=points(self.cell))
         if self.others is not None:
@@ -429,6 +430,66 @@ class Checks:
             s1 = js("tourOn(settingsDialog())")
             close()
             self.ok('the tour opens from Settings and its arrow shows the next picture', s0 == ('tour', 0) and s1 == 1 and not pg.errors, f'{s0} then {s1}, errors {pg.errors}')
+
+        # a second page with a storm warning out, for the warning sheet, the house jobs, your own activities and installing
+        stamp = lambda h: (NOW + dt.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%M:%S+00:00')
+        warning = {'features': [{'id': 'w1', 'properties': {
+            'id': 'w1', 'event': 'Winter Storm Warning', 'status': 'Actual', 'messageType': 'Alert', 'severity': 'Severe', 'sent': stamp(-1),
+            'effective': stamp(-1), 'onset': stamp(0), 'expires': stamp(6), 'ends': stamp(12), 'headline': 'Winter Storm Warning until tomorrow',
+            'description': '* WHAT...Heavy snow. Total snow of 6 to 9 inches.\n\n* WHERE...Ramsey County.\n\n* WHEN...Until noon tomorrow.',
+            'instruction': 'Slow down.', 'senderName': 'NWS Twin Cities MN'}}]}
+        wp = self.page(Net(alerts=warning))
+        wp.set_default_timeout(5000)
+        self.settle(wp)
+        wsaved = lambda: json.loads(wp.evaluate(f"localStorage.getItem('{KEY}')"))
+
+        with part('a storm warning shows in a bar, and a tap on it opens the warning in full'):
+            bar = wp.evaluate("(document.querySelector('#app [data-do=alerts]')||{}).textContent||''")
+            wp.click('#app [data-do=alerts]')
+            wp.wait_for_timeout(250)
+            sheet = wp.evaluate("[settingsDialog().open,settingsDialog().getAttribute('aria-label'),settingsDialog().innerText]")
+            wp.evaluate("settingsDialog().close()")
+            self.ok('a storm warning shows in a bar, and a tap on it opens the warning in full',
+                    'Winter Storm Warning' in bar and sheet[0] and sheet[1] == 'Weather warnings' and 'Heavy snow' in sheet[2] and not wp.errors,
+                    f'bar {bar[:60]!r}, sheet {sheet[:2]} {sheet[2][:80]!r}, errors {wp.errors}')
+
+        with part('a house job is ticked off, the tick is kept, and Undo brings it back'):
+            jobs = wp.evaluate("[...document.querySelectorAll('#app [data-job]')].map(b=>b.dataset.job)")
+            job = [j for j in jobs if j != 'undo'][0]
+            wp.click(f'#app [data-job="{job}"]')
+            wp.wait_for_timeout(300)
+            ticked = [k for k in wsaved()['done'] if k.endswith('|' + job)], wp.evaluate("[...document.querySelectorAll('#app [data-job]')].map(b=>b.dataset.job)")
+            wp.click('#app [data-job="undo"]')
+            wp.wait_for_timeout(300)
+            undone = wsaved()['done'], wp.evaluate("[...document.querySelectorAll('#app [data-job]')].map(b=>b.dataset.job)")
+            self.ok('a house job is ticked off, the tick is kept, and Undo brings it back',
+                    len(ticked[0]) == 1 and job not in ticked[1] and 'undo' in ticked[1] and undone[0] == {} and job in undone[1] and not wp.errors,
+                    f'jobs {jobs}, after the tick {ticked}, after Undo {undone}, errors {wp.errors}')
+
+        with part('a ready-made activity is added from Add more, and it is kept'):
+            wp.click('.ib[data-do=settings]')
+            wp.wait_for_timeout(250)
+            wp.evaluate("document.querySelectorAll('#set details').forEach(d=>d.open=true)")
+            wp.click('#set [data-own="more:0"]')
+            wp.wait_for_timeout(300)
+            page = wp.evaluate("SHEET_NOW")
+            wp.click('#set [data-own="add:golf"]')
+            wp.wait_for_timeout(300)
+            own = wp.evaluate("state.own.act.map(a=>a.n)"), [a.get('n') for a in wsaved()['own']['act']]
+            self.ok('a ready-made activity is added from Add more, and it is kept', page == 'more' and own[0] == ['Golf'] and own[1] == ['Golf'] and not wp.errors,
+                    f'page {page}, activities {own}, errors {wp.errors}')
+
+        with part('Install as an app asks the phone to install it'):
+            wp.evaluate("settingsDialog().close()")
+            wp.evaluate("""const e=new Event('beforeinstallprompt');e.prompt=()=>{window._asked=1;return Promise.resolve()};
+                           e.userChoice=Promise.resolve({outcome:'accepted'});window.dispatchEvent(e)""")
+            wp.click('.ib[data-do=settings]')
+            wp.wait_for_timeout(250)
+            wp.evaluate("document.querySelectorAll('#set details').forEach(d=>d.open=true)")
+            wp.click('#set [data-do=install]')
+            wp.wait_for_timeout(300)
+            self.ok('Install as an app asks the phone to install it', wp.evaluate("window._asked") == 1 and not wp.errors, f'asked {wp.evaluate("window._asked||0")}, errors {wp.errors}')
+        wp.context.close()
 
         # radar: step to a frame, play and stop, and switch between the radar and the weather map
         with part('the radar steps to a frame, plays and stops, and switches to the weather map and back'):
