@@ -1865,29 +1865,6 @@ function tourFit(){ // each picture is drawn at its own size, then shrunk to its
 const welcome=()=>`<main class="wel"><p class="who"><b>Weather</b> from weather.gov. No ads, no account.</p>${tour()}<div class="wf"><h3>Start with your place</h3>${FORM}${LOC}<div class="msg" role="status"></div>${installed()?'':'<button class="lnk" data-do="install">Install as an app</button>'}</div></main>`;
 const aboutRow=()=>SNAP?'':`<div class="fold"><h3>About this app</h3><button class="wide" data-do="tour">Take the tour</button>${installed()?'':'<button class="wide" data-do="install">Install as an app</button>'}<div class="msg" role="status"></div></div>`;
 
-// the pictures come a few at a time, the one on screen first, and any that fails is asked for again. A gap could look like dry weather, so it is said out loud
-let feedNo=0;
-function feed(root){const no=++feedNo,L=[...root.querySelectorAll('.map [data-u]:not([data-ok])')],rank=e=>e.closest('.fr')?(e.closest('.fr').classList.contains('on')?1:2):0;next=()=>{let b=0;L.forEach((e,i)=>{if(rank(e)<rank(L[b]))b=i});return L.splice(b,1)[0]};
-  const one=async(e,n=0)=>{const u=(e.dataset.u.startsWith('http')?'':IEM)+e.dataset.u+(n?(e.dataset.u.includes('?')?'&':'?')+'r='+n:'');try{if(e.tagName=='CANVAS')await paintNow(e,u);else await new Promise((ok,bad)=>{e.onload=ok;e.onerror=bad;e.src=u});e.dataset.ok=1;const f=e.closest('.fr');if(f&&!f.querySelector('[data-u]:not([data-ok])'))f.classList.add('full')}catch{if(no!=feedNo)return;if(n<4){await new Promise(r=>setTimeout(r,500*2**n));return one(e,n+1)}e.style.visibility='hidden';const f=e.closest('.fr');if(f)f.classList.add('gap')}};
-  const run=async()=>{while(L.length&&no==feedNo)await one(next())};for(let i=0;i<10;i++)run()}
-
-// ---- sharing: the items themselves, packed into a link or a code. No places, and nothing kept anywhere else ----
-const packOwn=L=>{const b=new TextEncoder().encode(JSON.stringify(L.map(([t,x])=>{const {k,...y}=x;return [t,y]})));let s='';b.forEach(c=>s+=String.fromCharCode(c));return 'W1'+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
-function unpackOwn(t){ // takes a whole link or just its code. Gives null for anything that isn't one
-  t=String(t).slice(0,60000);const m=/(?:#add=|^\s*)(W1[A-Za-z0-9_-]+)\s*$/.exec(t.replace(/\s+/g,''));if(!m)return null;
-  try{const s=atob(m[1].slice(2).replace(/-/g,'+').replace(/_/g,'/')),a=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(s,c=>c.charCodeAt(0))));if(!Array.isArray(a))return null;
-    const L=a.slice(0,2*MAXOWN).map(e=>{if(!Array.isArray(e))return null;const t=e[0]==='job'?'job':e[0]==='act'?'act':'',x=t&&cleanItem(e[1],t=='job');return x&&[t,x]}).filter(Boolean);return L.length?L:null}catch{return null}}
-
-// installing: Chrome and Edge hand over their own question to show on a tap. Elsewhere the steps are said in words
-let ask=null;
-if(window.addEventListener){addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e});
-addEventListener('appinstalled',()=>{ask=null;toast('Installed. Open it from its own icon.')})}
-const installed=()=>navigator.standalone===true||!isFull()&&['fullscreen','standalone','minimal-ui'].some(m=>matchMedia(`(display-mode:${m})`).matches);
-async function install(m){
-  if(ask){const a=ask;ask=null;try{await a.prompt()}catch{}return}
-  const u=navigator.userAgent;m.textContent=/iPhone|iPad|iPod/.test(u)||/Macintosh/.test(u)&&navigator.maxTouchPoints>1?'Tap Share, then Add to Home Screen.':/Android/.test(u)?'Open your browser’s menu, then tap Add to Home screen.':'In Chrome or Edge, open the menu and look for Install. In Chrome it is under Cast, save, and share.';
-}
-
 // ---- the app ----
 const SNAP=window.SNAP||null,KEY='bh-weather-v1';
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
@@ -1910,6 +1887,16 @@ SHUT=S.shut;
 if(S.at>=S.places.length)S.at=0;
 const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,cl:S.cl,al:S.al,look:S.look,amt:S.amt,bands:S.bands,wb:S.wb,sb:S.sb,home:S.home,first:S.first,ed:S.ed,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,shut:S.shut,act7:S.act7,own:S.own,job:S.job,done:S.done,air:S.air,gnd:S.gnd,obs:S.obs,past:S.past,met:S.met,stn:S.stn,norm:S.norm,spc:S.spc,grid:S.grid,warn:S.warn,fk:4});
 const nowMs=()=>SNAP?SNAP.now:Date.now();
+const pastNow=()=>SNAP?null:S.past[id(here())];
+const airNow=()=>{const a=S.air[id(here())];return a&&a.v&&nowMs()-a.at<24*36e5?a:null},gndNow=()=>{const g=S.gnd[id(here())];return g&&(g.v||g.s)&&nowMs()-g.at<36*36e5?g:null};
+const alerts=()=>{const a=here()&&S.al[id(here())],L=a?a.L.filter(x=>!x.off||x.off>nowMs()):[],w=M&&S.warn.air&&!L.some(x=>/air quality|smoke/i.test(x.event))&&airAlert(M),z=M&&S.warn.ice&&!L.some(x=>/freezing (rain|drizzle)|ice storm/i.test(x.event))&&iceAlert(M);return L.concat(z||[],w||[])},alOld=()=>{const a=S.al[id(here())];return !a||!(nowMs()-a.at<=15*6e4)},unsure=()=>{const k=here()&&id(here());return !!k&&alOld()&&!!((S.al[k]||{}).err||alLate==k)};
+let M=null;
+// what the other services gave, as long as it is fresh enough to stand for now
+function extras(p){
+  const k=id(p),ms=nowMs(),ok=(o,h)=>{const a=o[k];return !SNAP&&a&&ms-(a.at||0)<h*36e5?a:null},s=ok(S.stn,2),c=ok(S.spc,6),a=airNow();
+  M.ms=ms;M.met=ok(S.met,12);M.stn=s&&s.v&&ms-s.v.ms<3*36e5?s.v:null;M.norm=!SNAP&&S.norm[k]?S.norm[k].v:null;M.spc=c&&c.v;M.uv=a&&a.uv&&a.uv.length?{t:a.t,v:a.uv}:null;M.metErr=!M.met&&!!(S.met[k]||{}).err;M.stnErr=!M.stn&&!!(S.stn[k]||{}).err;
+  M.smoke=((S.al[k]||{}).L||[]).some(x=>/air quality|smoke|dust|fire weather/i.test(x.event)&&(!x.off||x.off>ms))}
+
 const LATE=6e3;
  // after this long without an answer, the page says it is still waiting
 async function refresh(){
@@ -1936,9 +1923,12 @@ function checkSides(){const p=here();if(!p||SNAP)return;const k0=id(p),D0=S.data
   if(D0&&uses('norm')){const v=(S.norm[k0]||{}).v;side(S.norm,p,v&&v.d==zoned(D0.tz)(nowMs()).d?864e5:0,normFor)}
   if(uses('nums')&&covers(p))side(S.spc,p,36e5,spcFor);
   side(S.air,p,36e5,airFor);if(S.data[id(p)]){side(S.obs,p,4.5*6e4,obsFor);if(((S.obs[k0]||{}).L||[]).length)side(S.past,p,(S.past[k0]||{}).d==zoned(D0.tz)(nowMs()).d?20*6e4:0,pastFor)}if(skiable(p)||thaws(p))side(S.gnd,p,6*36e5,snowFor)}
-const pastNow=()=>SNAP?null:S.past[id(here())];
-const airNow=()=>{const a=S.air[id(here())];return a&&a.v&&nowMs()-a.at<24*36e5?a:null},gndNow=()=>{const g=S.gnd[id(here())];return g&&(g.v||g.s)&&nowMs()-g.at<36*36e5?g:null};
-const alerts=()=>{const a=here()&&S.al[id(here())],L=a?a.L.filter(x=>!x.off||x.off>nowMs()):[],w=M&&S.warn.air&&!L.some(x=>/air quality|smoke/i.test(x.event))&&airAlert(M),z=M&&S.warn.ice&&!L.some(x=>/freezing (rain|drizzle)|ice storm/i.test(x.event))&&iceAlert(M);return L.concat(z||[],w||[])},alOld=()=>{const a=S.al[id(here())];return !a||!(nowMs()-a.at<=15*6e4)},unsure=()=>{const k=here()&&id(here());return !!k&&alOld()&&!!((S.al[k]||{}).err||alLate==k)};
+
+// the pictures come a few at a time, the one on screen first, and any that fails is asked for again. A gap could look like dry weather, so it is said out loud
+let feedNo=0;
+function feed(root){const no=++feedNo,L=[...root.querySelectorAll('.map [data-u]:not([data-ok])')],rank=e=>e.closest('.fr')?(e.closest('.fr').classList.contains('on')?1:2):0;next=()=>{let b=0;L.forEach((e,i)=>{if(rank(e)<rank(L[b]))b=i});return L.splice(b,1)[0]};
+  const one=async(e,n=0)=>{const u=(e.dataset.u.startsWith('http')?'':IEM)+e.dataset.u+(n?(e.dataset.u.includes('?')?'&':'?')+'r='+n:'');try{if(e.tagName=='CANVAS')await paintNow(e,u);else await new Promise((ok,bad)=>{e.onload=ok;e.onerror=bad;e.src=u});e.dataset.ok=1;const f=e.closest('.fr');if(f&&!f.querySelector('[data-u]:not([data-ok])'))f.classList.add('full')}catch{if(no!=feedNo)return;if(n<4){await new Promise(r=>setTimeout(r,500*2**n));return one(e,n+1)}e.style.visibility='hidden';const f=e.closest('.fr');if(f)f.classList.add('gap')}};
+  const run=async()=>{while(L.length&&no==feedNo)await one(next())};for(let i=0;i<10;i++)run()}
 // ---- radar: fetched only when its tab is open, and again every ten minutes while it is. On My page it counts as open ----
 const RD={F:[],at:0,busy:false,err:false};
 let play=0;
@@ -1960,12 +1950,9 @@ async function loadAirports(force){
 const frontsOk=()=>WM.now&&nowMs()-WM.now.ms<10*36e5?WM.now:null;
 const halt=()=>{clearInterval(play);play=0};
 function frame(i){S.frame=i;const m=document.querySelector('.map'),f=RD.F[i];if(!m||!f)return;m.querySelectorAll('.fr').forEach((x,k)=>x.classList.toggle('on',k==i));m.querySelector('.tag').textContent=radarTag(f,M.src.tz);document.querySelector('.leg').outerHTML=legend(f);document.querySelectorAll('[data-frame]').forEach((b,k)=>b.classList.toggle('on',k==i));shown=view()}
-let M=null;
-// what the other services gave, as long as it is fresh enough to stand for now
-function extras(p){
-  const k=id(p),ms=nowMs(),ok=(o,h)=>{const a=o[k];return !SNAP&&a&&ms-(a.at||0)<h*36e5?a:null},s=ok(S.stn,2),c=ok(S.spc,6),a=airNow();
-  M.ms=ms;M.met=ok(S.met,12);M.stn=s&&s.v&&ms-s.v.ms<3*36e5?s.v:null;M.norm=!SNAP&&S.norm[k]?S.norm[k].v:null;M.spc=c&&c.v;M.uv=a&&a.uv&&a.uv.length?{t:a.t,v:a.uv}:null;M.metErr=!M.met&&!!(S.met[k]||{}).err;M.stnErr=!M.stn&&!!(S.stn[k]||{}).err;
-  M.smoke=((S.al[k]||{}).L||[]).some(x=>/air quality|smoke|dust|fire weather/i.test(x.event)&&(!x.off||x.off>ms))}
+// on My page the radar pictures wait until you scroll near them
+function feedSoon(el){const m=document.querySelector('.map');if(io){io.disconnect();io=null}if(!m)return;if(S.tab!=MY||!window.IntersectionObserver)return feed(el);io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){io.disconnect();feed(el)}},{rootMargin:'500px'});io.observe(m)}
+
 // ---- one of three arrangements, sized to fill the screen: upright phone, sideways (phone, tablet, small window) and wide computer ----
 const shape=()=>innerWidth>=1250&&innerHeight>=560?'desk':innerWidth>=560&&innerWidth>innerHeight*1.2?'side':'phone';
 const G={H:844,W:390};
@@ -1976,8 +1963,6 @@ function fit(){
   R.style.setProperty('--z',z.toFixed(3));R.style.setProperty('--H',H.toFixed(1)+'px');R.style.setProperty('--wh',Math.min((H-16)/1.02,W*.455).toFixed(1)+'px');
 }
 let shown='',tabNow=-1,io=null;
-// on My page the radar pictures wait until you scroll near them
-function feedSoon(el){const m=document.querySelector('.map');if(io){io.disconnect();io=null}if(!m)return;if(S.tab!=MY||!window.IntersectionObserver)return feed(el);io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){io.disconnect();feed(el)}},{rootMargin:'500px'});io.observe(m)}
 // ---- the page must never stay blank. If a forecast can't be drawn, it is dropped from this device and asked for again;
 // if the new one can't be drawn either, the page says so. Places and settings are never touched ----
 let mendAt=0;
@@ -2022,6 +2007,8 @@ function flip(k){
   else if(a=='tab'){const n=tog(S.noTab,+b);if(n.length>5){toast('Keep at least one tab');return}S.noTab=n;if(S.home&&n.includes(MY))S.home=false;if(n.includes(S.tab))go(tabs()[0])}
   save();draw();paint();if(wantsRadar())loadRadar();
 }
+const rim=()=>{shown='';S.selMs=S.sel==null?0:M.n24[S.sel].ms;document.getElementById('wh').innerHTML=wheel(M,S.sel)};
+
 // the button on a page opens only when it is held for 2 seconds, so a scroll or a stray tap never does. A keyboard or a screen reader presses it as usual
 const HOLD=2000;
 function openEdit(p){SH='edit:'+p;paint();if(!dlg().open)dlg().showModal();dlg().querySelector('.sheet').scrollTop=0}
@@ -2043,6 +2030,21 @@ function drags(q){
   const end=()=>{if(!row)return;row.classList.remove('mvg');const L=[...row.parentElement.children].map(x=>x.dataset.id);row=null;reorder(L)};
   q.addEventListener('pointerup',end);q.addEventListener('pointercancel',end);
 }
+// the heatmap boxes are small, so a tap anywhere on them takes the nearest one, and marks that part of that day on all four
+let hOff;
+const heatTap=(m,e)=>{const B=[...m.querySelectorAll('[data-hb]')],far=b=>{const r=b.getBoundingClientRect();return (r.x+r.width/2-e.clientX)**2+(r.y+r.height/2-e.clientY)**2},b=B.includes(e.target)?e.target:B.reduce((a,x)=>far(x)<far(a)?x:a);
+  const un=()=>document.querySelectorAll('.hm .on').forEach(x=>x.classList.remove('on'));un();clearTimeout(hOff);B.forEach(x=>x.classList.toggle('on',x.dataset.hb==b.dataset.hb));toast(b.dataset.say);const o=document.querySelector('.toast'),y=m.getBoundingClientRect().top;if(o&&y>120)o.style.bottom=innerHeight-y+6+'px';hOff=setTimeout(un,TOAST)};
+// ---- tabs: tap one, or swipe sideways. A swipe has to be quick and mostly level, so scrolling and taps on the wheel stay as they are,
+// and one that starts at the very edge is left to the phone's own back gesture ----
+function go(i,from=0){if(!(i>=0&&i<TABS.length)||i===S.tab)return;halt();S.tab=i;S.sel=S.undo=null;S.moon=S.dark=S.frame=S.wday=0;draw();if(wantsRadar())loadRadar();scrollTo(0,0);const m=document.querySelector('main');if(from&&m&&m.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches)m.animate([{transform:`translateX(${from*48}px)`,opacity:.3},{transform:'none',opacity:1}],{duration:170,easing:'ease-out'})}
+let sw=null;
+function swipes(el){
+  el.addEventListener('touchstart',e=>{const t=e.touches[0],edge=28;sw=e.touches.length==1&&M&&!dlg().open&&shape()!='desk'&&!(window.visualViewport&&visualViewport.scale>1.05)&&t.clientX>edge&&t.clientX<innerWidth-edge?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
+  el.addEventListener('touchmove',e=>{if(sw&&e.touches.length>1)sw=null},{passive:true});
+  el.addEventListener('touchcancel',()=>{sw=null},{passive:true});
+  el.addEventListener('touchend',e=>{if(!sw)return;const t=e.changedTouches[0],x=t.clientX-sw.x,y=t.clientY-sw.y,ms=Date.now()-sw.at;sw=null;if(Math.abs(x)>50&&Math.abs(x)>2*Math.abs(y)&&ms<800){if(armed&&here())goFull(true);const V=tabs();go(V[V.indexOf(S.tab)+(x<0?1:-1)],x<0?1:-1)}},{passive:true});
+}
+
 // ---- light or dark: as the device says, unless you picked one ----
 function theme(){
   const t=document.documentElement.dataset.theme||new URLSearchParams(location.search).get('theme')||(S.look=='auto'?'':S.look);DARK=t?t=='dark':matchMedia('(prefers-color-scheme:dark)').matches;
@@ -2052,6 +2054,10 @@ function theme(){
 const canFull=()=>!!document.fullscreenEnabled,isFull=()=>!!document.fullscreenElement,home=()=>navigator.standalone===true||matchMedia('(display-mode: fullscreen)').matches&&!isFull();
 let armed=!SNAP&&S.full&&canFull()&&!home();
 function goFull(on,say){armed=false;const no=()=>{if(say)toast('This browser didn’t allow full screen')};try{const p=on?document.documentElement.requestFullscreen({navigationUI:'hide'}):document.exitFullscreen();if(p&&p.catch)p.catch(no)}catch{no()}}
+const dlg=()=>document.getElementById('set');
+const TOAST=4500;
+const toast=t=>{document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;(dlg().open?dlg():document.body).append(d);setTimeout(()=>d.remove(),TOAST)};
+
 function add(p){const i=S.places.findIndex(x=>id(x)==id(p));if(i>=0)S.at=i;else{S.places=S.places.concat({zip:p.zip,name:p.name,lat:p.lat,lon:p.lon});S.at=S.places.length-1}S.sel=null;save();dlg().close();refresh()}
 // ---- my location: asked for only when tapped. Rounded to about half a mile, kept on this device, and sent only to weather.gov. The radar asks for the pictures around it ----
 const where=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(g=>ok({lat:+g.coords.latitude.toFixed(2),lon:+g.coords.longitude.toFixed(2)}),no,{timeout:15e3,maximumAge:6e5}):no({code:2}));
@@ -2063,14 +2069,22 @@ async function locate(m){
   try{const q={me:1,zip:'',name:'',...await where()},i=S.places.findIndex(x=>x.me);if(i>=0)S.places[i]=q;else S.places=S.places.concat(q);S.at=S.places.indexOf(q);S.sel=null;S.err=false;save();dlg().close();S.busy?draw():refresh()}
   catch(e){m.textContent=e&&e.code==1?'Your browser is blocking location for this page. Allow it in the browser’s site settings, or type a zip code.':'Your location didn’t come through. Try again, or type a zip code.'}
 }
-const rim=()=>{shown='';S.selMs=S.sel==null?0:M.n24[S.sel].ms;document.getElementById('wh').innerHTML=wheel(M,S.sel)};
-const dlg=()=>document.getElementById('set');
-const TOAST=4500;
-// the heatmap boxes are small, so a tap anywhere on them takes the nearest one, and marks that part of that day on all four
-let hOff;
-const heatTap=(m,e)=>{const B=[...m.querySelectorAll('[data-hb]')],far=b=>{const r=b.getBoundingClientRect();return (r.x+r.width/2-e.clientX)**2+(r.y+r.height/2-e.clientY)**2},b=B.includes(e.target)?e.target:B.reduce((a,x)=>far(x)<far(a)?x:a);
-  const un=()=>document.querySelectorAll('.hm .on').forEach(x=>x.classList.remove('on'));un();clearTimeout(hOff);B.forEach(x=>x.classList.toggle('on',x.dataset.hb==b.dataset.hb));toast(b.dataset.say);const o=document.querySelector('.toast'),y=m.getBoundingClientRect().top;if(o&&y>120)o.style.bottom=innerHeight-y+6+'px';hOff=setTimeout(un,TOAST)};
-const toast=t=>{document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;(dlg().open?dlg():document.body).append(d);setTimeout(()=>d.remove(),TOAST)};
+
+// ---- sharing: the items themselves, packed into a link or a code. No places, and nothing kept anywhere else ----
+const packOwn=L=>{const b=new TextEncoder().encode(JSON.stringify(L.map(([t,x])=>{const {k,...y}=x;return [t,y]})));let s='';b.forEach(c=>s+=String.fromCharCode(c));return 'W1'+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+function unpackOwn(t){ // takes a whole link or just its code. Gives null for anything that isn't one
+  t=String(t).slice(0,60000);const m=/(?:#add=|^\s*)(W1[A-Za-z0-9_-]+)\s*$/.exec(t.replace(/\s+/g,''));if(!m)return null;
+  try{const s=atob(m[1].slice(2).replace(/-/g,'+').replace(/_/g,'/')),a=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(s,c=>c.charCodeAt(0))));if(!Array.isArray(a))return null;
+    const L=a.slice(0,2*MAXOWN).map(e=>{if(!Array.isArray(e))return null;const t=e[0]==='job'?'job':e[0]==='act'?'act':'',x=t&&cleanItem(e[1],t=='job');return x&&[t,x]}).filter(Boolean);return L.length?L:null}catch{return null}}
+// installing: Chrome and Edge hand over their own question to show on a tap. Elsewhere the steps are said in words
+let ask=null;
+if(window.addEventListener){addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e});
+addEventListener('appinstalled',()=>{ask=null;toast('Installed. Open it from its own icon.')})}
+const installed=()=>navigator.standalone===true||!isFull()&&['fullscreen','standalone','minimal-ui'].some(m=>matchMedia(`(display-mode:${m})`).matches);
+async function install(m){
+  if(ask){const a=ask;ask=null;try{await a.prompt()}catch{}return}
+  const u=navigator.userAgent;m.textContent=/iPhone|iPad|iPod/.test(u)||/Macintosh/.test(u)&&navigator.maxTouchPoints>1?'Tap Share, then Add to Home Screen.':/Android/.test(u)?'Open your browser’s menu, then tap Add to Home screen.':'In Chrome or Edge, open the menu and look for Install. In Chrome it is under Cast, save, and share.';
+}
 // ---- share: one picture with the sentence, the wheel and the 5 days. It is made of the app's own parts on a phone's width, in the app's own styles, so whatever changes on the pages changes here too ----
 function card(){
   const W=390,cls=document.documentElement.classList.contains('dark')?'phone dark':'phone',from=(M.obs?(M.obs.est?'Estimated from nearby stations now':'Measured now')+', then weather.gov’s forecast'+(M.src.adj?', adjusted to match':''):'Forecast from weather.gov');
@@ -2089,16 +2103,7 @@ async function share(){
     else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='weather.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);toast('Picture saved to your downloads')}
   }catch(e){if(e&&e.name=='AbortError')return;toast('That picture didn’t work. Try once more.')}
 }
-// ---- tabs: tap one, or swipe sideways. A swipe has to be quick and mostly level, so scrolling and taps on the wheel stay as they are,
-// and one that starts at the very edge is left to the phone's own back gesture ----
-function go(i,from=0){if(!(i>=0&&i<TABS.length)||i===S.tab)return;halt();S.tab=i;S.sel=S.undo=null;S.moon=S.dark=S.frame=S.wday=0;draw();if(wantsRadar())loadRadar();scrollTo(0,0);const m=document.querySelector('main');if(from&&m&&m.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches)m.animate([{transform:`translateX(${from*48}px)`,opacity:.3},{transform:'none',opacity:1}],{duration:170,easing:'ease-out'})}
-let sw=null;
-function swipes(el){
-  el.addEventListener('touchstart',e=>{const t=e.touches[0],edge=28;sw=e.touches.length==1&&M&&!dlg().open&&shape()!='desk'&&!(window.visualViewport&&visualViewport.scale>1.05)&&t.clientX>edge&&t.clientX<innerWidth-edge?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
-  el.addEventListener('touchmove',e=>{if(sw&&e.touches.length>1)sw=null},{passive:true});
-  el.addEventListener('touchcancel',()=>{sw=null},{passive:true});
-  el.addEventListener('touchend',e=>{if(!sw)return;const t=e.changedTouches[0],x=t.clientX-sw.x,y=t.clientY-sw.y,ms=Date.now()-sw.at;sw=null;if(Math.abs(x)>50&&Math.abs(x)>2*Math.abs(y)&&ms<800){if(armed&&here())goFull(true);const V=tabs();go(V[V.indexOf(S.tab)+(x<0?1:-1)],x<0?1:-1)}},{passive:true});
-}
+
 function boot(){
   if(SNAP){const DEMO=SNAP.place;S.places=[DEMO];S.at=0;S.data={[id(DEMO)]:Object.assign({at:SNAP.now,lat:DEMO.lat,lon:DEMO.lon},SNAP.src)}}
   theme();const th=()=>{theme();draw()};matchMedia('(prefers-color-scheme:dark)').addEventListener('change',th);new MutationObserver(th).observe(document.documentElement,{attributeFilter:['data-theme']});

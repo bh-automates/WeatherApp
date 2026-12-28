@@ -1,5 +1,0 @@
-// the pictures come a few at a time, the one on screen first, and any that fails is asked for again. A gap could look like dry weather, so it is said out loud
-let feedNo=0;
-function feed(root){const no=++feedNo,L=[...root.querySelectorAll('.map [data-u]:not([data-ok])')],rank=e=>e.closest('.fr')?(e.closest('.fr').classList.contains('on')?1:2):0;next=()=>{let b=0;L.forEach((e,i)=>{if(rank(e)<rank(L[b]))b=i});return L.splice(b,1)[0]};
-  const one=async(e,n=0)=>{const u=(e.dataset.u.startsWith('http')?'':IEM)+e.dataset.u+(n?(e.dataset.u.includes('?')?'&':'?')+'r='+n:'');try{if(e.tagName=='CANVAS')await paintNow(e,u);else await new Promise((ok,bad)=>{e.onload=ok;e.onerror=bad;e.src=u});e.dataset.ok=1;const f=e.closest('.fr');if(f&&!f.querySelector('[data-u]:not([data-ok])'))f.classList.add('full')}catch{if(no!=feedNo)return;if(n<4){await new Promise(r=>setTimeout(r,500*2**n));return one(e,n+1)}e.style.visibility='hidden';const f=e.closest('.fr');if(f)f.classList.add('gap')}};
-  const run=async()=>{while(L.length&&no==feedNo)await one(next())};for(let i=0;i<10;i++)run()}
