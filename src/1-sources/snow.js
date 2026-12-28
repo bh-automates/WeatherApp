@@ -20,12 +20,5 @@ async function fetchSnow(p, ms) {
       1
     ).catch(() => null)
   ]);
-  const h = m && m.hourly,
-    v =
-      h && h.snow_depth.some(x => x != null)
-        ? h.snow_depth.map(x => (x == null ? null : +(x * 39.3701).toFixed(1)))
-        : null,
-    st = s && stationsFrom(s, p);
-  if (!v && !st) throw new Error('no snow');
-  return { t: h ? Date.parse(h.time[0] + 'Z') : 0, v, s: st, s0: Date.parse(D(-6) + 'T13:00Z') };
+  return cleanSnow(m, s, p, D(-6));
 }

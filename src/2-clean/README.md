@@ -10,5 +10,10 @@
 | `alerts.js` | A list of alerts with their level and their sections |
 | `observations.js` | Cloud layers out of a station's report |
 | `radar.js` | Radar pixels with the noise removed |
-| `snow.js` | One snow reading chosen from the nearby stations |
+| `snow.js` | One snow reading chosen from the nearby stations, and the snow record |
+| `air.js` | The air quality index and UV by the hour |
+| `pressure-and-cloud.js` | Pressure, cloud at three heights and precipitation by the hour |
+| `storm-outlook.js` | The highest storm risk over the place |
+| `normals.js` | Long-record stations nearby, and a station's normals and records for the date |
+| `places.js` | Towns from the place search |
 | `weather-map.js` | Fronts read from the coded bulletin |

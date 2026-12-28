@@ -9,23 +9,10 @@ const STORM_RISK_WORDS = {
 };
 const NOAA_OUTLOOK_URL = 'https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/';
 async function fetchStormOutlook(p) {
-  const L = (
+  return cleanStormOutlook(
     await getJson(
       `${NOAA_OUTLOOK_URL}SPC_wx_outlks/MapServer/1/query?geometry=${roundToTenth(p.lon)},${roundToTenth(p.lat)}&geometryType=esriGeometryPoint` +
         `&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=dn,label,expire&returnGeometry=false&f=json`
     )
-  ).features;
-  if (!L) throw new Error('no outlook');
-  const a = L.map(f => f.attributes)
-    .filter(a => STORM_RISK_WORDS[a.label])
-    .sort((a, b) => b.dn - a.dn)[0];
-  return {
-    v: {
-      l: a ? a.label : '',
-      to:
-        a && /^\d{12}$/.test(a.expire)
-          ? Date.parse(a.expire.replace(/(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)/, '$1-$2-$3T$4:$5Z'))
-          : 0
-    }
-  };
+  );
 }

@@ -16,20 +16,5 @@ async function findPlaces(q) {
     r = await getJson(
       `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(town)}&count=20&language=en&format=json&countryCode=US`
     );
-  return (r.results || [])
-    .filter(
-      x =>
-        /^PPL/.test(x.feature_code) &&
-        (!st ||
-          x.admin1.toLowerCase().startsWith(st.toLowerCase()) ||
-          STATE_NAMES[st.toUpperCase()] == x.admin1)
-    )
-    .slice(0, 5)
-    .map(x => ({
-      zip: '',
-      name: `${x.name}, ${Object.keys(STATE_NAMES).find(k => STATE_NAMES[k] == x.admin1) || x.admin1}`,
-      county: x.admin2 || '',
-      lat: x.latitude,
-      lon: x.longitude
-    }));
+  return cleanPlaces(r, st);
 }

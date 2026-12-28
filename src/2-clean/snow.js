@@ -30,3 +30,15 @@ function stationsFrom(j, p) {
     })
   };
 }
+// snow on the ground as one record: the model's depth by the hour (m), the reading chosen from nearby stations
+// (s), and the first day the readings cover
+function cleanSnow(m, s, p, firstDay) {
+  const h = m && m.hourly,
+    v =
+      h && h.snow_depth.some(x => x != null)
+        ? h.snow_depth.map(x => (x == null ? null : +(x * 39.3701).toFixed(1)))
+        : null,
+    st = s && stationsFrom(s, p);
+  if (!v && !st) throw new Error('no snow');
+  return { t: h ? Date.parse(h.time[0] + 'Z') : 0, v, s: st, s0: Date.parse(firstDay + 'T13:00Z') };
+}
