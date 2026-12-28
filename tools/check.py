@@ -20,7 +20,8 @@ What is checked:
   8. a forecast that can't be drawn gives a message, not a blank page
   9. odd answers from weather.gov and from the other services cause no errors
  10. wind and cloud bands can be changed in Settings, are kept, and can be put back with two taps on Reset
- 11. taps: tabs, the wheel, folds, Settings, places, holding to edit, dragging to reorder, swiping, sharing, the tour
+ 11. taps: tabs, the wheel, folds, Settings, places, holding to edit, dragging to reorder, swiping, sharing, the tour,
+     the radar's frames and views
  12. every tab opens whole at every hour of the day
 """
 import contextlib
@@ -80,10 +81,11 @@ def open_meteo(url):
 class Net:
     """Answers every request the page makes. `mode` says how the services behave."""
 
-    def __init__(self, mode='ok', grid=None, others=None):
+    def __init__(self, mode='ok', grid=None, others=None, radar=False):
         self.mode = mode                   # ok | down | 503 | junk
         self.grid = grid or forecast()     # what weather.gov's forecast holds
         self.others = others               # None: sensible answers. Anything else: every service but the forecast answers this
+        self.radar = radar                 # True: the radar service says when its pictures were made, so the radar has frames to step through
         self.cell = '114,76'               # the address weather.gov gives for the place
         self.retired = set()               # addresses weather.gov no longer knows
         self.log = []                      # the requests since the last count
@@ -117,6 +119,9 @@ class Net:
             return route.fulfill(json=STATIONS)
         if host == 'api.weather.gov' and '/observations' in u:
             return route.fulfill(json={'features': []})
+        if self.radar and host == 'mesonet.agron.iastate.edu' and u.split('?')[0].endswith('.json'):
+            when = NOW.strftime('%Y-%m-%dT%H:%M:%SZ')
+            return route.fulfill(json={'model_init_utc': when, 'meta': {'valid': when}})
         if host and host.endswith('open-meteo.com'):
             return route.fulfill(json=open_meteo(u))
         return route.abort()               # the rest are treated as down: the app has to cope with that too
@@ -424,6 +429,38 @@ class Checks:
             s1 = js("tourOn(settingsDialog())")
             close()
             self.ok('the tour opens from Settings and its arrow shows the next picture', s0 == ('tour', 0) and s1 == 1 and not pg.errors, f'{s0} then {s1}, errors {pg.errors}')
+
+        # radar: step to a frame, play and stop, and switch between the radar and the weather map
+        with part('the radar steps to a frame, plays and stops, and switches to the weather map and back'):
+            rnet = Net(radar=True)
+            rp = self.page(rnet)
+            rp.set_default_timeout(5000)
+            self.settle(rp)
+            rp.evaluate("location.hash='#radar'")
+            rp.wait_for_timeout(1500)
+            frames = rp.evaluate("[...document.querySelectorAll('#app button[data-frame]')].map(b=>+b.dataset.frame)")
+            rp.click(f'#app button[data-frame="{frames[-1]}"]')
+            rp.wait_for_timeout(200)
+            stepped = rp.evaluate("state.frame")
+            rp.click('#app button[data-play]')
+            rp.wait_for_timeout(1000)
+            playing = bool(rp.evaluate("playTimer")), rp.evaluate("state.frame")
+            rp.click('#app button[data-play]')
+            rp.wait_for_timeout(200)
+            stopped = not rp.evaluate("playTimer")
+            views = rp.evaluate("[...document.querySelectorAll('#app button[data-rv]')].map(b=>b.dataset.rv)")
+            was = rp.evaluate("state.rv")
+            other = [v for v in views if v != was][0]
+            rp.click(f'#app button[data-rv="{other}"]')
+            rp.wait_for_timeout(500)
+            switched = rp.evaluate("state.rv")
+            rp.click(f'#app button[data-rv="{was}"]')
+            rp.wait_for_timeout(500)
+            back = rp.evaluate("state.rv")
+            self.ok('the radar steps to a frame, plays and stops, and switches to the weather map and back',
+                    len(frames) > 2 and stepped == frames[-1] and playing[0] and playing[1] != stepped and stopped and switched == other and back == was and not rp.errors,
+                    f'frames {frames}, stepped to {stepped}, playing {playing}, stopped {stopped}, views {views}: {was} > {switched} > {back}, errors {rp.errors}')
+            rp.context.close()
 
         # the refresh button asks weather.gov again
         with part('the refresh button asks for the forecast again'):
