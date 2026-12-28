@@ -1,4 +1,4 @@
-// ---- meaning of the numbers: the bands from the original Excel dashboard, until someone sets their own ----
+// ---- meaning of the numbers: the default temperature bands, until someone sets their own ----
 const BASE=[[-99,'Subzero','#44546a'],[10.01,'Freezing','#4472c4'],[20.01,'Cold','#5b9bd5'],[30.01,'Chilly','#00a3dd'],[40.01,'Brisk','#92d050'],[50.01,'Refreshing','#00a14a'],[65.01,'Warmer','#ffc000'],[75.01,'Hot','#ed7d31'],[82.01,'Sweltering','#c00000'],[100,'Scorching','#7a0000']];
 let TEMP=BASE,DARK=false,CELS=false;
 // Celsius is only for showing: the forecast, 'feels like', bands and colors all stay in Fahrenheit. weather.gov's temperatures are whole Fahrenheit degrees, so nothing is lost
@@ -23,7 +23,12 @@ function cleanBands(a){if(!Array.isArray(a)||a.length<2||a.length>12)return null
   return o.every((b,i)=>b[1]&&/^#[0-9a-f]{6}$/.test(b[2])&&Number.isFinite(b[0])&&(!i||b[0]>o[i-1][0]))?o:null}
 const wholeBands=()=>TEMP.map((b,i)=>[i?Math.ceil(b[0]):-99,b[1],b[2]]);
 const rainLvl=p=>p>=60?3:p>=35?2:p>=10?1:0;
-const skyLvl=s=>s>=75?3:s>=45?2:s>=25?1:0;
+// ---- wind and cloud bands: four steps each, and the number where the second, third and fourth start. The defaults, until someone sets their own.
+// Wind in mph: the wind ring of the clock darkens with each step, and two arrows show over the first number. Cloud in percent of the sky: the cloud ring, every sky icon and its word ----
+const WIND0=[8,11,18],SKY0=[25,45,75];let WINDB=WIND0,SKYB=SKY0;
+const stepOf=(B,v)=>v>=B[2]?3:v>=B[1]?2:v>=B[0]?1:0,windLvl=w=>stepOf(WINDB,w),skyLvl=s=>stepOf(SKYB,s);
+// a saved set of starts is kept only as three whole numbers that rise, from 1 to hi
+const cleanStarts=(a,hi)=>Array.isArray(a)&&a.length==3&&a.every((v,i)=>Number.isInteger(v)&&v>=1&&v<=hi&&(!i||v>a[i-1]))?a.slice():null;
 const SKY=['Clear','Open','Partly','Cloudy'];
 const DEG={N:0,NNE:22.5,NE:45,ENE:67.5,E:90,ESE:112.5,SE:135,SSE:157.5,S:180,SSW:202.5,SW:225,WSW:247.5,W:270,WNW:292.5,NW:315,NNW:337.5};
 // the four parts of a day. The afternoon ends with the season, by the month: 6 PM from September to February, 7 PM from March to May, 8 PM from June to August. The first two show their high, the last two their low
@@ -99,7 +104,7 @@ const foldSec=(k,t,body,sum='')=>{const open=!SHUT.includes(k);return `<div clas
 const AMT={rain:{min:.005,say:winch,ic:drop,name:'Rain',row:'rnw',box:'rbk',txt:'kr'},snow:{min:.02,say:inch,ic:flake,name:'Snow',row:'snw',box:'sbk',txt:'ks'}},KINDS=['rain','snow'];
 const P=(r,a)=>{const x=(a-90)*Math.PI/180;return [200+r*Math.cos(x),200+r*Math.sin(x)]};
 const seg=(r0,r1,a0,a1)=>{const [a,b]=P(r1,a0),[c,d]=P(r1,a1),[e,f]=P(r0,a1),[g,h]=P(r0,a0);return `M${a.toFixed(1)} ${b.toFixed(1)}A${r1} ${r1} 0 0 1 ${c.toFixed(1)} ${d.toFixed(1)}L${e.toFixed(1)} ${f.toFixed(1)}A${r0} ${r0} 0 0 0 ${g.toFixed(1)} ${h.toFixed(1)}Z`};
-const arrow=(x,y,dir,w,s=1)=>{if(!dir||w==null)return '';const k=`M0 5V-5M-3-1.8 0-5 3-1.8`;return `<g class="wi" transform="translate(${x} ${y}) rotate(${DEG[dir]+180}) scale(${s})">${w>8?`<path d="${k}" transform="translate(-2.6 0)"/><path d="${k}" transform="translate(2.6 0)"/>`:`<path d="${k}"/>`}</g>`};
+const arrow=(x,y,dir,w,s=1)=>{if(!dir||w==null)return '';const k=`M0 5V-5M-3-1.8 0-5 3-1.8`;return `<g class="wi" transform="translate(${x} ${y}) rotate(${DEG[dir]+180}) scale(${s})">${w>WINDB[0]?`<path d="${k}" transform="translate(-2.6 0)"/><path d="${k}" transform="translate(2.6 0)"/>`:`<path d="${k}"/>`}</g>`};
 const arrowI=(dir,w,s=16)=>!dir||w==null?'':`<svg class="ar" width="${s}" height="${s}" viewBox="-8 -8 16 16" role="img" aria-label="wind from ${dir}, ${w} mph">${arrow(0,0,dir,w)}</svg>`;
 function skyI(s,night,z=20){if(s==null)return '';const l=skyLvl(s),cl='M6 17h10a3.6 3.6 0 0 0 .4-7.2A5.2 5.2 0 0 0 6.6 11 3.1 3.1 0 0 0 6 17Z';
   const sunp=night?'<path class="mo" d="M15.5 13.2A6 6 0 0 1 8.6 4.6a6 6 0 1 0 6.9 8.6Z"/>':'<g class="su"><circle cx="11" cy="11" r="4"/><path d="M11 3.2v2M11 16.8v2M3.2 11h2M16.8 11h2M5.5 5.5l1.4 1.4M15.1 15.1l1.4 1.4M16.5 5.5l-1.4 1.4M6.9 15.1l-1.4 1.4"/></g>';
@@ -111,7 +116,7 @@ function wheel(M,sel){
   for(let i=0;i<24;i++){const x=M.n24[i];if(!x)continue;const a=(x.h-12)*15,m=a+7.5,g=.55,lit=x.h+.5>=M.sun[0]&&x.h+.5<M.sun[1],b=band(x.t);
     const box=(r,k,fill)=>`<path ${fill?`fill="${fill}"`:`class="${k}"`} d="${seg(...r,a+g,a+15-g)}"/>`,halo=c=>i?'':`;paint-order:stroke;stroke:${c};stroke-width:5px;stroke-linejoin:round`;
     const t=(r,txt,c,f,bg,st='')=>{const [X,Y]=P(r,m);return `<text x="${X.toFixed(1)}" y="${(Y+f*.35).toFixed(1)}" class="${c}" font-size="${f}" style="${st}${halo(bg)}">${txt}</text>`};
-    const rk='r'+rainLvl(x.pop),wk='wd'+(x.wind>=18?3:x.wind>=11?2:x.wind>=8?1:0),[X,Y]=P(187,m),[U,V]=P(96.5,m);
+    const rk='r'+rainLvl(x.pop),wk='wd'+windLvl(x.wind),[X,Y]=P(187,m),[U,V]=P(96.5,m);
     o+=`<g class="hr${sel===i?' sel':''}" data-i="${i}">`+
      (x.sky==null?box(R.sky,'r0'):box(R.sky,'s'+skyLvl(x.sky)))+(lit&&x.uv>=2.5?box(R.hour,'',uvB(x.uv)[3]):box(R.hour,lit?'day':'nite'))+box(R.rain,x.pop>=10?rk:'r0')+box(R.temp,'',b[2])+box(R.wind,wk)+(i?'':hand)+
      `<g transform="translate(${(X-8).toFixed(1)} ${(Y-8).toFixed(1)})">${skyI(x.sky,!lit,16)}</g>`+(lit&&x.uv>=2.5?t(165.5,hr(x.h,1),'hu',12,uvB(x.uv)[3],'fill:'+uvB(x.uv)[4]):t(165.5,hr(x.h,1),lit?'hd':'hn',12,lit?'var(--day)':'var(--nite)'))+

@@ -1,7 +1,7 @@
 # Weather
 https://bh-automates.github.io/WeatherApp/
 
-A weather page for your phone or computer, rebuilt from an Excel dashboard.
+A weather page for your phone or computer.
 
 - **First screen:** a tour of the screens, by swipe or with the arrows, with the box for your place under it (later in Settings, under About this app)
 - **24 hours:** a tappable wheel of the next 24 hours, with today's morning, afternoon, evening and overnight under it, then the air pressure and where it is heading, how today compares with normal and the records, and a fold of more numbers. On top, the best times outside today, tomorrow and this weekend, and the jobs around the house that the weather calls for, to tick off
@@ -23,6 +23,8 @@ Forecasts come from the National Weather Service (weather.gov). Places in the Un
 **Possible ice** is the app's own guess (`src/ice.js`), for the next 48 hours: at least 0.02 inches of rain, or 3 hours at 35 degrees or warmer with an inch of snow about, and then 32 degrees or colder within 12 hours of the last wet hour. Rain that has had 5 dry, breezy hours first is taken to have dried. Freezing rain counts by itself. It can't see the ground, so no ice warning doesn't mean the ground is clear, and an official freezing rain or ice storm alert takes its place.
 
 **Clouds.** No station reports the type. The app works it out from how high the cloud is (the nearest airport measures up to 12,000 feet) and how much of the sky it covers at each height (forecast), and says so when it can't tell two types apart.
+
+**Bands.** Settings has three sets of bands: temperature (words, colors and starting degrees), wind (the three speeds where the clock's wind ring darkens; two arrows show over the first) and cloud cover (the three percentages where Clear turns to Open, Partly and Cloudy, for the cloud ring, every sky icon and its word). Each is saved on your device as your own, or left at the defaults (`BASE`, `WIND0` and `SKY0` in `src/core.js`).
 
 **The shared picture.** The share button makes one picture of the sentence, the wheel and the 5 days (`card` in `src/app.js`). It is built from the app's own parts and styles at a phone's width, light or dark as the app is, so a change to the wheel or the bars shows in the picture too.
 

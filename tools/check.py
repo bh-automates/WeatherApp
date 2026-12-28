@@ -19,6 +19,7 @@ What is checked:
   7. damaged data saved on the device never leaves a blank page
   8. a forecast that can't be drawn gives a message, not a blank page
   9. odd answers from weather.gov and from the other services cause no errors
+ 10. wind and cloud bands can be changed in Settings, are kept, and can be put back
 """
 import datetime as dt, gzip, json, math, os, socket, subprocess, sys, time
 from urllib.parse import urlparse, parse_qs
@@ -246,7 +247,7 @@ class Checks:
         cases = {'not JSON at all': '{not json', 'hours is not a list': {'places': [PLACE], 'at': 0, 'data': {PK: {'hours': 'oops', 'tz': 'America/Chicago', 'at': now}}},
                  'a time zone that does not exist': {'places': [PLACE], 'at': 0, 'data': {PK: {'hours': [{'ms': now, 't': 20, 'd': '2026-12-28', 'h': 3}], 'tz': 'Nowhere/Zone', 'at': now}}},
                  'a place with no position': {'places': [{'name': 5}], 'at': 0},
-                 'settings of the wrong kind': {'places': [PLACE], 'at': 0, 'own': 'x', 'act': 3, 'job': 'q', 'bands': 'z', 'off': 7, 'ord': 'x', 'shut': 5, 'grid': 'x'}}
+                 'settings of the wrong kind': {'places': [PLACE], 'at': 0, 'own': 'x', 'act': 3, 'job': 'q', 'bands': 'z', 'off': 7, 'ord': 'x', 'shut': 5, 'grid': 'x', 'wb': 'x', 'sb': [90, 50, 10]}}
         junk = [7, 'x', [], {'at': now}, {'at': now, 'v': 'x', 'L': 'x', 'h': 5, 'p': {}, 's': 3, 'st': 'x', 'near': 5, 'd': 1, 't': 'x'},
                 {'at': now, 'v': [], 'L': [{}], 'h': [None], 'p': [None], 's': {'v': 'x'}, 'st': [{}], 'near': [{}], 't': now, 'lo': [1], 'hi': [1], 'md': [1], 'r': [1]}, None]
         for key in ('al', 'air', 'gnd', 'obs', 'past', 'met', 'stn', 'norm', 'spc', 'grid'):
@@ -318,6 +319,40 @@ class Checks:
         self.ok(f'odd answers from the other services cause no errors ({len(others)} kinds)', not bad, '; '.join(bad[:4]))
 
 
+    # ---- 10 ----
+    def bands(self):
+        pg = self.page(Net())
+        self.settle(pg, 2000)
+        saved = lambda: json.loads(pg.evaluate(f"localStorage.getItem('{KEY}')"))
+        pg.click('[data-do=settings]')
+        pg.evaluate("document.querySelector('details[data-k=wbands]').open=true;document.querySelector('details[data-k=sbands]').open=true")
+        pg.click('[data-do=wEd]')
+        pg.click('[data-st=w0][data-by="1"]')
+        pg.fill('[data-sn=w2]', '30')
+        pg.keyboard.press('Enter')
+        pg.click('[data-do=sEd]')
+        pg.fill('[data-sn=s0]', '10')
+        pg.keyboard.press('Tab')
+        pg.wait_for_timeout(200)
+        self.ok('wind and cloud bands change in Settings and are saved', saved().get('wb') == [9, 11, 30] and saved().get('sb') == [10, 45, 75] and not pg.errors,
+                f"wind {saved().get('wb')}, cloud {saved().get('sb')}, errors {pg.errors}")
+        pg.reload()
+        self.settle(pg, 1500)
+        live = pg.evaluate("[WINDB,SKYB,windLvl(9),windLvl(8),skyLvl(12),skyLvl(9)]")
+        self.ok('the changed bands are used after the app is opened again', live == [[9, 11, 30], [10, 45, 75], 1, 0, 1, 0] and not pg.errors, f'{live} errors {pg.errors}')
+        pg.click('[data-do=settings]')
+        pg.evaluate("document.querySelector('details[data-k=wbands]').open=true;document.querySelector('details[data-k=sbands]').open=true")
+        pg.click('[data-do=wEd]')
+        pg.click('[data-do=wReset]')
+        pg.click('[data-do=sEd]')
+        pg.click('[data-do=sReset]')
+        pg.wait_for_timeout(200)
+        s = saved()
+        self.ok('"Put back the default bands" puts them back', s.get('wb') is None and s.get('sb') is None and pg.evaluate("[WINDB,SKYB]") == [[8, 11, 18], [25, 45, 75]] and not pg.errors,
+                f"wind {s.get('wb')}, cloud {s.get('sb')}, errors {pg.errors}")
+        pg.context.close()
+
+
 def main():
     began = time.time()
     print('Checking the published app\n')
@@ -344,7 +379,8 @@ def main():
     try:
         time.sleep(1)
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            # no way out: a request that slips past the made-up services (one cut off as a page reloads, say) goes to a dead address, never to a real service
+            browser = p.chromium.launch(proxy={'server': 'http://127.0.0.1:9', 'bypass': '127.0.0.1'})
             c = Checks(browser, f'http://127.0.0.1:{port}/index.html')
             saved = c.first_open()
             old = c.services_down(saved)
@@ -352,6 +388,7 @@ def main():
             c.damaged_saved_data(saved)
             c.cannot_draw()
             c.odd_answers()
+            c.bands()
             print(f'\n  {c.n + 2} checks in {time.time() - began:.0f} seconds')
             browser.close()
             failed += c.failed
