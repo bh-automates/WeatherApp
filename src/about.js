@@ -33,7 +33,7 @@ function aboutOf(M,k,o){
 // the parts that show the hours ahead or today, so the readings correct them
 const TEMPS=['wheel','today','five','seven','temp','heat','doing','jobs'];
 // ---- where it all comes from: measured, forecast or worked out by the app. Only what the parts on show really use, so a page with fewer parts has a shorter list ----
-const SITE={moon:['NASA’s Scientific Visualization Studio','https://science.nasa.gov/svs/cgi-moon-kit/'],gov:['weather.gov','https://www.weather.gov/'],iem:['Iowa State University','https://mesonet.agron.iastate.edu/'],rcc:['Regional Climate Centers','https://www.rcc-acis.org/'],cams:['Copernicus (CAMS)','https://atmosphere.copernicus.eu/'],om:['Open-Meteo','https://open-meteo.com/'],met:['MET Norway','https://www.met.no/en'],by:['CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'],wpc:['Weather Prediction Center','https://www.wpc.ncep.noaa.gov/'],spc:['Storm Prediction Center','https://www.spc.noaa.gov/'],now:['nowCOAST','https://nowcoast.noaa.gov/'],hrrr:['HRRR','https://rapidrefresh.noaa.gov/hrrr/'],d3:['d3-celestial','https://github.com/ofrohn/d3-celestial']};
+const SITE={moon:['NASA’s Scientific Visualization Studio','https://science.nasa.gov/svs/cgi-moon-kit/'],gov:['weather.gov','https://www.weather.gov/'],iem:['Iowa State University','https://mesonet.agron.iastate.edu/'],rcc:['Regional Climate Centers','https://www.rcc-acis.org/'],cams:['Copernicus (CAMS)','https://atmosphere.copernicus.eu/'],om:['Open-Meteo','https://open-meteo.com/'],by:['CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'],wpc:['Weather Prediction Center','https://www.wpc.ncep.noaa.gov/'],spc:['Storm Prediction Center','https://www.spc.noaa.gov/'],now:['nowCOAST','https://nowcoast.noaa.gov/'],hrrr:['HRRR','https://rapidrefresh.noaa.gov/hrrr/'],d3:['d3-celestial','https://github.com/ofrohn/d3-celestial']};
 const siteA=k=>`<a href="${SITE[k][1]}" target="_blank" rel="noopener">${SITE[k][0]}</a>`,listAnd=L=>L.length<2?L.join(''):L.slice(0,-1).join(', ')+' and '+L[L.length-1];
 // K: the parts on show; o: the activity and warning choices. Gives [heading, [[what, where from], …]], leaving out what is empty
 function sourcesOf(M,K,o){
@@ -50,7 +50,7 @@ function sourcesOf(M,K,o){
    ['Forecast',[
     row([[act||on(...all,'temp','jobs'),'temperature'],[on('five','temp'),'dew point'],[act||on(...all,'pop','radar','jobs'),'chance of rain or snow'],[(M.amt.rain||M.amt.snow)&&on('today','five','amt')||on('jobs'),'rain and snow amounts'],[act||on('wheel','today','pop','seven','heat','clouds','sky'),'cloud cover'],[act||on(...all,'wind','jobs'),'wind'],[on('nums','five','wind'),'gusts'],[o.off>0,'official warnings']],`The National Weather Service, from ${A('gov')}.`),
     row([[on('wheel','today','uvd','five','uv','seven'),'UV'],[act||on('air','jobs')||o.airW,'air quality']],`${A('cams')}, through ${A('om')} (${A('by')}). One number for an area about 28 miles wide.`),
-    row([[on('baro','press'),'air pressure ahead'],[on('clouds','sky'),'cloud heights']],`Based on data from ${A('met')} (${A('by')}).`),
+    row([[on('baro','press'),'air pressure ahead'],[on('clouds','sky'),'cloud heights']],`NOAA’s computer models, through ${A('om')} (${A('by')}).`),
     row([[on('nums'),'severe storm risk']],`NOAA’s ${A('spc')}.`),
     row([[ski&&M.gnd.v,'snow on the ground in the days ahead']],`The European model (ECMWF), through ${A('om')} (${A('by')}).`),
     row([[on('radar'),'the later radar pictures']],`NOAA’s ${A('hrrr')} computer model, through ${A('iem')}.`),

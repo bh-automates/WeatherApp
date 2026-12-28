@@ -3,9 +3,11 @@
 const prN=mb=>CELS?String(Math.round(mb)):(mb*.02953).toFixed(2),prU=()=>CELS?' mb':' in',prS=mb=>prN(mb)+prU();
 const AWAY=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 7918*Math.asin(Math.sqrt(x))};
 const WAYTO=(a,b,c,d)=>{const r=Math.PI/180,y=Math.sin((d-b)*r)*Math.cos(c*r),x=Math.cos(a*r)*Math.sin(c*r)-Math.sin(a*r)*Math.cos(c*r)*Math.cos((d-b)*r);return WAYS[Math.round(((Math.atan2(y,x)/r+360)%360)/45)%8]};
-// ---- MET Norway's forecast: sea-level pressure, cloud at three heights. By the hour for about two and a half days, then every six. Asked for to a tenth of a degree ----
-async function metFor(p){const T=(await get(`https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${near1(p.lat)}&lon=${near1(p.lon)}`)).properties.timeseries,t=Date.parse(T[0].time),o={t,h:[],p:[],lo:[],md:[],hi:[],r:[]};
-  for(const x of T){const d=x.data.instant.details,n=x.data.next_1_hours||x.data.next_6_hours||{};o.h.push(Math.round((Date.parse(x.time)-t)/36e5));o.p.push(d.air_pressure_at_sea_level??null);o.lo.push(d.cloud_area_fraction_low??null);o.md.push(d.cloud_area_fraction_medium??null);o.hi.push(d.cloud_area_fraction_high??null);o.r.push((n.details||{}).precipitation_amount??0)}
+// ---- pressure and cloud ahead, from NOAA's computer models through Open-Meteo: sea-level pressure, cloud at three heights, and the rain or snow of the hour that follows.
+// By the hour for a week, from the hour it is now. Asked for to a tenth of a degree. (Until December 2026 this came from MET Norway, which asks apps not to call it straight from a browser) ----
+async function metFor(p,ms){const h=(await get(`https://api.open-meteo.com/v1/forecast?latitude=${near1(p.lat)}&longitude=${near1(p.lon)}&hourly=pressure_msl,cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation&models=gfs_seamless&forecast_days=8&timezone=GMT`)).hourly,T=h.time.map(x=>Date.parse(x+'Z'));
+  let i0=0;while(i0+1<T.length&&T[i0+1]<=ms)i0++;const t=T[i0],o={t,h:[],p:[],lo:[],md:[],hi:[],r:[]};if(!(t>0))throw new Error('no times');
+  for(let i=i0;i<T.length;i++){o.h.push(Math.round((T[i]-t)/36e5));o.p.push(h.pressure_msl[i]??null);o.lo.push(h.cloud_cover_low[i]??null);o.md.push(h.cloud_cover_mid[i]??null);o.hi.push(h.cloud_cover_high[i]??null);o.r.push(h.precipitation[i+1]??0)}
   if(!o.p.some(v=>v!=null))throw new Error('no pressure');return o}
 function metAt(m,ms,f='p'){if(!m)return null;const x=(ms-m.t)/36e5,H=m.h,i=H.findIndex(h=>h>=x);if(i<0||x<-1)return null;if(i==0||H[i]==x)return m[f][i];const a=m[f][i-1],b=m[f][i];return a==null||b==null||H[i]-H[i-1]>7?null:a+(b-a)*(x-H[i-1])/(H[i]-H[i-1])}
 // ---- the nearest airport station's last seven hours: pressure, cloud heights, visibility, dew point ----
