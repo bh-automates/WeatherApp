@@ -1,0 +1,29 @@
+# Runs the checks in tools/check.py after every push to main, so a change that breaks the app is noticed the same day.
+# A red X beside a commit on GitHub means a check failed: open the run to read which one, in plain words.
+# The checks use made-up weather services, so they never depend on a real one being up.
+name: Check the app
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install the browser the checks use
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install --with-deps chromium
+      - name: Check the app
+        run: python tools/check.py

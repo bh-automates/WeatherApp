@@ -1,0 +1,368 @@
+#!/usr/bin/env python3
+"""Checks that the published app still works, in a real browser, with made-up weather services.
+
+    python3 tools/check.py
+
+Needs Playwright once:  pip install playwright  &&  python3 -m playwright install chromium
+GitHub runs this by itself after every push (.github/workflows/check.yml).
+
+No real weather service is contacted. Every request the page makes is answered here, so each check can
+make the services work, fail, hang or answer nonsense, and then look at what the page shows.
+
+What is checked:
+  1. the published files match src/ (python3 build.py --check)
+  2. the page is not much bigger than it was
+  3. a first open shows a forecast on every tab, and only talks to the services listed in ALLOWED
+  4. the address of a place's forecast is kept, and asked for again when weather.gov retires it
+  5. services that are down: a clear message, and the saved forecast stays on screen
+  6. retries slow down during an outage
+  7. damaged data saved on the device never leaves a blank page
+  8. a forecast that can't be drawn gives a message, not a blank page
+  9. odd answers from weather.gov and from the other services cause no errors
+"""
+import datetime as dt, gzip, json, math, os, socket, subprocess, sys, time
+from urllib.parse import urlparse, parse_qs
+from playwright.sync_api import sync_playwright
+
+ROOT = os.environ.get('CHECK_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # CHECK_ROOT: check another copy of the repo
+KEY = 'bh-weather-v1'                      # where the app keeps its data on a device
+PLACE = {'lat': 45.07, 'lon': -93.08, 'name': 'Vadnais Heights, MN', 'zip': '55127'}
+PK = '45.07,-93.08'                        # how the app names that place in its saved data
+MAX_GZIP_KB = 260                          # the page was 190 KB over the wire in December 2026
+
+# Every service the app may contact. A new one belongs here, in the README's privacy paragraph and in the app's
+# "About this app", and its terms should allow calls straight from a browser (MET Norway's do not).
+ALLOWED = {'api.weather.gov', 'api.open-meteo.com', 'air-quality-api.open-meteo.com', 'geocoding-api.open-meteo.com',
+           'data.rcc-acis.org', 'mesonet.agron.iastate.edu', 'mapservices.weather.noaa.gov', 'nowcoast.noaa.gov'}
+
+NOW = dt.datetime.now(dt.timezone.utc).replace(minute=0, second=0, microsecond=0)
+
+
+def series(fn, step=1, hours=180, start=0, uom='wmoUnit:degC'):
+    """One weather.gov forecast field: a value for each block of `step` hours."""
+    stamp = lambda h: (NOW + dt.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%M:%S+00:00')
+    return {'uom': uom, 'values': [{'validTime': f'{stamp(start + i * step)}/PT{step}H', 'value': fn(i)} for i in range(hours // step)]}
+
+
+def forecast(**k):
+    """A week from weather.gov that warms from about 10 to 45 degrees F, with day and night."""
+    temp = lambda i: -9 + i * 0.085 + 6 * math.sin((i - 9) / 24 * 2 * math.pi)
+    return {'elevation': {'value': 280}, 'temperature': series(temp, **k), 'dewpoint': series(lambda i: -12, **k),
+            'skyCover': series(lambda i: (i * 5) % 100, **k), 'probabilityOfPrecipitation': series(lambda i: (i * 3) % 70, **k),
+            'windSpeed': series(lambda i: 10 + i % 9, uom='wmoUnit:km_h-1', **k), 'windGust': series(lambda i: 25, uom='wmoUnit:km_h-1', **k),
+            'windDirection': series(lambda i: (i * 20) % 360, **k), 'relativeHumidity': series(lambda i: 70, **k),
+            'snowfallAmount': series(lambda i: 10, step=6, uom='wmoUnit:mm', **{x: k[x] for x in k if x != 'step'}),
+            'quantitativePrecipitation': series(lambda i: 1, step=6, uom='wmoUnit:mm', **{x: k[x] for x in k if x != 'step'})}
+
+
+def points(cell):
+    return {'properties': {'forecastGridData': f'https://api.weather.gov/gridpoints/MPX/{cell}', 'timeZone': 'America/Chicago',
+                           'relativeLocation': {'properties': {'city': 'Vadnais Heights', 'state': 'MN'}}}}
+
+
+STATIONS = {'features': [{'properties': {'stationIdentifier': 'KANE', 'distance': {'value': 13000}, 'elevation': {'value': 275}}}]}
+
+
+def open_meteo(url):
+    """Open-Meteo answers with one list for each thing asked for in hourly=..."""
+    asked = parse_qs(urlparse(url).query).get('hourly', [''])[0].split(',')
+    day0 = NOW.replace(hour=0)
+    times = [(day0 + dt.timedelta(hours=i)).strftime('%Y-%m-%dT%H:%M') for i in range(8 * 24)]
+    value = {'pressure_msl': lambda i: 1016 + 6 * math.sin(i / 20), 'us_aqi': lambda i: 40, 'uv_index': lambda i: 2,
+             'snow_depth': lambda i: 0.1, 'precipitation': lambda i: 0}
+    return {'hourly': {'time': times, **{a: [round(value.get(a, lambda i: 40)(i), 1) for i in range(len(times))] for a in asked if a}}}
+
+
+class Net:
+    """Answers every request the page makes. `mode` says how the services behave."""
+
+    def __init__(self, mode='ok', grid=None, others=None):
+        self.mode = mode                   # ok | down | 503 | junk
+        self.grid = grid or forecast()     # what weather.gov's forecast holds
+        self.others = others               # None: sensible answers. Anything else: every service but the forecast answers this
+        self.cell = '114,76'               # the address weather.gov gives for the place
+        self.retired = set()               # addresses weather.gov no longer knows
+        self.log = []                      # the requests since the last count
+        self.hosts = set()                 # every service asked, from the start
+
+    def __call__(self, route, _request=None):
+        u = route.request.url
+        if u.startswith('http://127.0.0.1'):
+            return route.continue_()
+        self.log.append(u)
+        host = urlparse(u).hostname
+        self.hosts.add(host)
+        if self.mode == 'down':
+            return route.abort()
+        if self.mode == '503':
+            return route.fulfill(status=503, body='x')
+        if self.mode == 'junk':
+            return route.fulfill(json={})
+        if host == 'api.weather.gov':
+            if '/gridpoints/' in u:
+                return route.fulfill(status=404, body='x') if u.rsplit('/', 1)[1] in self.retired else route.fulfill(json={'properties': self.grid})
+            if '/alerts/' in u:
+                return route.fulfill(json={'features': []})
+            if '/points/' in u and not u.endswith('/stations'):
+                return route.fulfill(json=points(self.cell))
+        if self.others is not None:
+            if self.others == 500:
+                return route.fulfill(status=500, body='x')
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps(self.others))
+        if host == 'api.weather.gov' and u.endswith('/stations'):
+            return route.fulfill(json=STATIONS)
+        if host == 'api.weather.gov' and '/observations' in u:
+            return route.fulfill(json={'features': []})
+        if host and host.endswith('open-meteo.com'):
+            return route.fulfill(json=open_meteo(u))
+        return route.abort()               # the rest are treated as down: the app has to cope with that too
+
+    def count(self):
+        """How many of each kind of weather.gov request since the last count."""
+        c = {'points': 0, 'stations': 0, 'gridpoints': 0}
+        for u in self.log:
+            if '/points/' in u:
+                c['stations' if u.split('?')[0].endswith('/stations') else 'points'] += 1
+            elif '/gridpoints/' in u:
+                c['gridpoints'] += 1
+        self.log = []
+        return c
+
+
+class Checks:
+    def __init__(self, browser, base):
+        self.browser, self.base, self.failed, self.n = browser, base, [], 0
+
+    def page(self, net, saved=None, path='', clock=False):
+        """A fresh browser with `saved` as the app's data on the device (default: one place, nothing else)."""
+        ctx = self.browser.new_context(viewport={'width': 390, 'height': 844})
+        pg = ctx.new_page()
+        pg.errors = []
+        pg.on('pageerror', lambda e: pg.errors.append(str(e)[:160]))
+        pg.route('**/*', net)
+        if clock:
+            pg.clock.install()
+        if saved is None:
+            saved = {'places': [PLACE], 'at': 0}
+        text = saved if isinstance(saved, str) else json.dumps(saved)
+        pg.add_init_script(f"if(!sessionStorage.seeded){{sessionStorage.seeded=1;localStorage.setItem({json.dumps(KEY)},{json.dumps(text)})}}")
+        pg.goto(self.base + path)
+        return pg
+
+    def ok(self, name, good, detail=''):
+        self.n += 1
+        print(('  ok   ' if good else '  FAIL ') + name + ('' if good else f'\n         {detail}'))
+        if not good:
+            self.failed.append(name)
+
+    @staticmethod
+    def text(pg):
+        return pg.inner_text('#app')
+
+    def settle(self, pg, ms=2500):
+        pg.wait_for_timeout(ms)
+
+    def tabs(self, pg, which=('24', '5', '7', 'radar', 'sky', 'my'), wait=300):
+        """The length of the text on each tab: a blank tab has none."""
+        out = {}
+        for tab in which:
+            pg.evaluate(f"location.hash='#{tab}'")
+            pg.wait_for_timeout(wait)
+            out[tab] = len(self.text(pg))
+        return out
+
+    # ---- 3 and 4 ----
+    def first_open(self):
+        net = Net()
+        pg = self.page(net)
+        self.settle(pg)
+        seen = net.count()
+        t = self.text(pg)
+        self.ok('a first open shows the forecast', 'Vadnais Heights' in t and '°' in t and not pg.errors, f'errors {pg.errors}, text {t[:120]!r}')
+        self.ok('a first open asks weather.gov where the place is once, and for nearby stations once at most',
+                seen['points'] == 1 and seen['stations'] <= 1 and seen['gridpoints'] == 1, seen)
+        sizes = self.tabs(pg)
+        self.ok('every tab has something on it', min(sizes.values()) > 150 and not pg.errors, f'{sizes} errors {pg.errors}')
+        self.ok('the page only talks to the services in ALLOWED', net.hosts <= ALLOWED,
+                f'not in ALLOWED: {sorted(net.hosts - ALLOWED)}. Check its terms allow browser calls, then add it to ALLOWED, the README and About')
+        net.count()
+        pg.evaluate("location.hash=''")
+        pg.reload()
+        self.settle(pg)
+        seen = net.count()
+        self.ok('a second open uses the kept address: no lookup, one forecast request', seen['points'] == 0 and seen['gridpoints'] == 1, seen)
+        net.retired.add('114,76')
+        net.cell = '115,77'
+        pg.reload()
+        self.settle(pg, 3500)
+        kept = pg.evaluate(f"((JSON.parse(localStorage.getItem('{KEY}')).grid||{{}})['{PK}']||{{}}).u||''")
+        self.ok('an address weather.gov retired is asked for again, and the forecast still shows',
+                kept.endswith('115,77') and 'updated' in self.text(pg) and not pg.errors, f'kept {kept!r}, errors {pg.errors}')
+        saved = pg.evaluate(f"localStorage.getItem('{KEY}')")
+        pg.context.close()
+        return saved
+
+    # ---- 5 ----
+    def services_down(self, good_saved):
+        for mode in ('down', '503', 'junk'):
+            pg = self.page(Net(mode))
+            self.settle(pg, 4000)
+            t = self.text(pg)
+            self.ok(f'first open, services {mode}: a message and a Try again button', 'didn’t answer' in t and 'Try again' in t and not pg.errors,
+                    f'errors {pg.errors}, text {t[:120]!r}')
+            pg.context.close()
+        old = json.loads(good_saved)
+        old['data'][PK]['at'] -= 5 * 3600 * 1000          # the saved forecast is five hours old
+        old.get('grid', {}).pop(PK, None)
+        pg = self.page(Net('down'), saved=old)
+        self.settle(pg, 4000)
+        t = self.text(pg)
+        self.ok('services down with a forecast saved: it stays on screen, with a note', 'isn’t answering' in t and '°' in t and not pg.errors,
+                f'errors {pg.errors}, text {t[:160]!r}')
+        pg.context.close()
+        return old
+
+    # ---- 6 ----
+    def retry_pacing(self, old_saved):
+        net = Net('down')
+        pg = self.page(net, saved=old_saved, clock=True)
+        bursts, last = 0, -999
+        for second in range(0, 20 * 60, 5):               # twenty minutes on the page's clock, five seconds at a time
+            pg.clock.run_for(5000)
+            pg.wait_for_timeout(15)                       # real time, for the failed requests to come back
+            asked = [u for u in net.log if '/points/' in u.split('?')[0] and not u.split('?')[0].endswith('/stations') or '/gridpoints/' in u]
+            net.log = []
+            if asked:
+                if second - last > 30:
+                    bursts += 1
+                last = second
+        # at once, then after 1, 2, 5 and 10 minutes: five tries in twenty minutes. Before pacing it was one a minute
+        self.ok('during an outage the forecast is asked for less and less often', 3 <= bursts <= 6, f'{bursts} tries in 20 minutes (expected about 5)')
+        pg.context.close()
+
+    # ---- 7 ----
+    def damaged_saved_data(self, good_saved):
+        now = int(time.time() * 1000)
+        cases = {'not JSON at all': '{not json', 'hours is not a list': {'places': [PLACE], 'at': 0, 'data': {PK: {'hours': 'oops', 'tz': 'America/Chicago', 'at': now}}},
+                 'a time zone that does not exist': {'places': [PLACE], 'at': 0, 'data': {PK: {'hours': [{'ms': now, 't': 20, 'd': '2026-12-28', 'h': 3}], 'tz': 'Nowhere/Zone', 'at': now}}},
+                 'a place with no position': {'places': [{'name': 5}], 'at': 0},
+                 'settings of the wrong kind': {'places': [PLACE], 'at': 0, 'own': 'x', 'act': 3, 'job': 'q', 'bands': 'z', 'off': 7, 'ord': 'x', 'shut': 5, 'grid': 'x'}}
+        junk = [7, 'x', [], {'at': now}, {'at': now, 'v': 'x', 'L': 'x', 'h': 5, 'p': {}, 's': 3, 'st': 'x', 'near': 5, 'd': 1, 't': 'x'},
+                {'at': now, 'v': [], 'L': [{}], 'h': [None], 'p': [None], 's': {'v': 'x'}, 'st': [{}], 'near': [{}], 't': now, 'lo': [1], 'hi': [1], 'md': [1], 'r': [1]}, None]
+        for key in ('al', 'air', 'gnd', 'obs', 'past', 'met', 'stn', 'norm', 'spc', 'grid'):
+            for i, j in enumerate(junk):
+                s = json.loads(good_saved)
+                s[key] = {PK: j}
+                cases[f'saved "{key}" in odd shape {i + 1}'] = s
+        bad = []
+        pg = self.page(Net('down'))
+        for name, saved in cases.items():                 # one browser page: put the data in place, open the app again, look at two tabs
+            del pg.errors[:]
+            pg.evaluate("v=>{location.hash='';localStorage.setItem('%s',v)}" % KEY, saved if isinstance(saved, str) else json.dumps(saved))
+            pg.reload()
+            pg.wait_for_timeout(350)
+            sizes = self.tabs(pg, ('24', 'my'), 150)
+            if min(sizes.values()) < 40 or pg.errors:
+                bad.append(f'{name}: {sizes} {pg.errors[:1]}')
+        pg.context.close()
+        self.ok(f'damaged data saved on the device never leaves a blank page ({len(cases)} kinds)', not bad, '; '.join(bad[:4]))
+
+    # ---- 8 ----
+    def cannot_draw(self):
+        net = Net()
+        pg = self.page(net)
+        self.settle(pg)
+        pg.evaluate("window._view=view;let n=0;view=function(){if(n++<1)throw new Error('made to fail once');return _view()};shown='';draw()")
+        self.settle(pg, 2500)
+        self.ok('a forecast that fails to draw once is dropped, fetched again and shown', 'updated' in self.text(pg) and '°' in self.text(pg), self.text(pg)[:120])
+        pg.evaluate("view=function(){throw new Error('made to fail always')};shown='';mendAt=0;draw()")
+        self.settle(pg, 2500)
+        t = self.text(pg)
+        places = pg.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).places.length")
+        self.ok('a forecast that can never be drawn gives a message, and places are kept', 'can’t be shown' in t and 'Try again' in t and places == 1, t[:120])
+        pg.evaluate("view=_view")
+        pg.click('button[data-do=refresh]')
+        self.settle(pg, 2500)
+        self.ok('Try again brings the forecast back', '°' in self.text(pg) and 'can’t be shown' not in self.text(pg), self.text(pg)[:120])
+        pg.context.close()
+
+    # ---- 9 ----
+    def odd_answers(self):
+        f = forecast
+        cases = {'only three hours': f(hours=3), 'only temperatures': {'temperature': series(lambda i: -5)}, 'starts two days ahead': f(start=48),
+                 'ends in two hours': f(start=-30, hours=32), 'temperatures as text': {**f(), 'temperature': series(lambda i: '-5')},
+                 'weather words missing': {**f(), 'weather': series(lambda i: [{'weather': None, 'coverage': None}])},
+                 'no elevation': {k: v for k, v in f().items() if k != 'elevation'}, 'a field that cannot be read': {**f(), 'skyCover': {'uom': 'x', 'values': [{'validTime': 'garbage', 'value': 5}]}}}
+        bad = []
+        for name, grid in cases.items():
+            pg = self.page(Net(grid=grid))
+            self.settle(pg, 1000)
+            sizes = self.tabs(pg, wait=150)
+            if min(sizes.values()) < 40 or pg.errors:
+                bad.append(f'{name}: {sizes} {pg.errors[:1]}')
+            pg.context.close()
+        self.ok(f'odd forecasts from weather.gov cause no errors ({len(cases)} kinds)', not bad, '; '.join(bad[:4]))
+        others = {'an empty object': {}, 'an empty list': [], 'null': None, 'plain text': 'maintenance', 'a server error': 500,
+                  'empty lists inside': {'properties': {'timeseries': []}, 'data': [], 'features': [], 'hourly': {}, '@graph': [], 'results': [], 'meta': {}},
+                  'hollow items': {'data': [{}], 'features': [{}], 'hourly': {'time': ['2026-12-27T00:00'], 'us_aqi': [None], 'uv_index': [None], 'snow_depth': [None], 'pressure_msl': [None]}, '@graph': [{}], 'meta': [{}]},
+                  'empty fields': {'properties': None, 'data': None, 'features': [{'properties': None}], 'hourly': None, '@graph': None, 'meta': None},
+                  'wrong kinds': {'data': 'none', 'features': 'none', 'hourly': {'time': 'now', 'us_aqi': 5, 'uv_index': 'x', 'snow_depth': {}, 'pressure_msl': 'high'}, '@graph': 5, 'meta': {'valid': 7}}}
+        bad = []
+        for name, body in others.items():
+            pg = self.page(Net(others=body))
+            self.settle(pg, 1500)
+            sizes = self.tabs(pg, wait=150)
+            if min(sizes.values()) < 150 or pg.errors:
+                bad.append(f'{name}: {sizes} {pg.errors[:1]}')
+            pg.context.close()
+        self.ok(f'odd answers from the other services cause no errors ({len(others)} kinds)', not bad, '; '.join(bad[:4]))
+
+
+def main():
+    began = time.time()
+    print('Checking the published app\n')
+    failed = []
+    # 1
+    built = subprocess.run([sys.executable, 'build.py', '--check'], cwd=ROOT, capture_output=True, text=True)
+    good = built.returncode == 0
+    print(('  ok   ' if good else '  FAIL ') + 'the published files match src/' + ('' if good else '\n         ' + (built.stderr or built.stdout).strip()))
+    if not good:
+        failed.append('the published files match src/')
+    # 2
+    kb = len(gzip.compress(open(os.path.join(ROOT, 'index.html'), 'rb').read(), 9)) / 1024
+    good = kb <= MAX_GZIP_KB
+    print(('  ok   ' if good else '  FAIL ') + f'the page is {kb:.0f} KB over the wire (limit {MAX_GZIP_KB})' +
+          ('' if good else '\n         if the growth is wanted, raise MAX_GZIP_KB in tools/check.py'))
+    if not good:
+        failed.append('page size')
+    # the rest, in a browser
+    s = socket.socket()
+    s.bind(('127.0.0.1', 0))
+    port = s.getsockname()[1]
+    s.close()
+    server = subprocess.Popen([sys.executable, '-m', 'http.server', str(port), '--bind', '127.0.0.1', '-d', ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(1)
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            c = Checks(browser, f'http://127.0.0.1:{port}/index.html')
+            saved = c.first_open()
+            old = c.services_down(saved)
+            c.retry_pacing(old)
+            c.damaged_saved_data(saved)
+            c.cannot_draw()
+            c.odd_answers()
+            print(f'\n  {c.n + 2} checks in {time.time() - began:.0f} seconds')
+            browser.close()
+            failed += c.failed
+    finally:
+        server.terminate()
+    print()
+    if failed:
+        print(f'{len(failed)} check(s) failed: ' + '; '.join(failed))
+        sys.exit(1)
+    print('All checks passed')
+
+
+if __name__ == '__main__':
+    main()
