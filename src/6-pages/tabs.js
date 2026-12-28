@@ -94,12 +94,13 @@ function myPage(L, o) {
     : emptyPageNote(MY_PAGE_TAB).split('<button')[0];
 }
 let PT = null;
-function view() {
-  PT = null;
-  if (!placeNow()) return welcome();
-  const p = placeNow(),
-    src = state.data[placeKey(p)],
-    ob = src && readingsNow();
+// ---- one screen, built in steps: the forecast to show, the bar across the top, the pieces every tab shares, the
+// pieces of the forecast tabs, and then one layout for each screen shape. To change one tab on a phone, go to
+// phoneView; to change what a part is made of, go to tabPieces ----
+// the forecast now on screen: what is saved for this place, corrected by the readings nearby. A tapped hour stays
+// the same hour as time moves on
+function prepareModel(p, src) {
+  const ob = src && readingsNow();
   shownModel = src
     ? buildModel(adjusted(src, ob, pastNow(), nowMs()), nowMs(), state.amt, airForPlace(), ob)
     : null;
@@ -114,24 +115,25 @@ function view() {
     const i = shownModel.n24.findIndex(x => x.ms == state.selMs);
     state.sel = i < 0 ? null : i;
   } // a tapped hour stays the same hour as time moves on
-  const old = src && nowMs() - src.at > 3 * 36e5;
-  const L = screenShape(),
-    dt =
-      L == 'desk' && shownModel
-        ? `<div class="dt" role="group" aria-label="Views">${[
-            ['Forecast', tabsShown().find(i => i < 3) ?? -1],
-            ['Radar', 3],
-            ['Sky', 4],
-            ['My page', MY_PAGE_TAB]
-          ]
-            .sort((a, b) => (state.first ? (b[1] == MY_PAGE_TAB) - (a[1] == MY_PAGE_TAB) : 0))
-            .filter(([n, i]) => tabsShown().includes(i))
-            .map(
-              ([n, i]) =>
-                `<button data-tab="${i}" class="${state.tab == i || (state.tab < 3 && i < 3) ? 'on' : ''}">${n}</button>`
-            )
-            .join('')}</div>`
-        : '';
+}
+// the bar across the top: the place, when the forecast is from, the views on a wide screen, refresh, share, Settings
+function pageHead(p, src, L) {
+  const dt =
+    L == 'desk' && shownModel
+      ? `<div class="dt" role="group" aria-label="Views">${[
+          ['Forecast', tabsShown().find(i => i < 3) ?? -1],
+          ['Radar', 3],
+          ['Sky', 4],
+          ['My page', MY_PAGE_TAB]
+        ]
+          .sort((a, b) => (state.first ? (b[1] == MY_PAGE_TAB) - (a[1] == MY_PAGE_TAB) : 0))
+          .filter(([n, i]) => tabsShown().includes(i))
+          .map(
+            ([n, i]) =>
+              `<button data-tab="${i}" class="${state.tab == i || (state.tab < 3 && i < 3) ? 'on' : ''}">${n}</button>`
+          )
+          .join('')}</div>`
+      : '';
   const head =
     `<header><button class="pl" data-do="settings" aria-label="Change place">` +
     `<b>${p.me ? UI_ICONS.pin : ''}${escapeHtml(p.name || p.zip || 'Your location')}</b>` +
@@ -141,12 +143,19 @@ function view() {
     `data-do="share" aria-label="Share a picture">${UI_ICONS.sh}<span class="lb">Share</span></button>` +
     `<button class="ib" data-do="settings" aria-label="Settings">${UI_ICONS.se}<span ` +
     `class="lb">Settings</span></button></header>`;
-  if (!shownModel)
-    return (
-      head +
-      (`<main ` +
-        `class="load">${state.busy ? 'Getting the forecast from weather.gov…' : `<div>${state.err == 'far' ? 'weather.gov has no forecast for this spot. It covers the United States only.' : state.err ? 'weather.gov didn’t answer. Check your connection, then try again.' : 'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`)
-    );
+  return head;
+}
+// what shows until there is a forecast: that it is being fetched, or why it could not be
+function loadingPage(head) {
+  return (
+    head +
+    (`<main ` +
+      `class="load">${state.busy ? 'Getting the forecast from weather.gov…' : `<div>${state.err == 'far' ? 'weather.gov has no forecast for this spot. It covers the United States only.' : state.err ? 'weather.gov didn’t answer. Check your connection, then try again.' : 'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`)
+  );
+}
+// a note under the bar when the forecast is old, the service is not answering, or warnings cannot be checked
+function warningNote(p, src) {
+  const old = src && nowMs() - src.at > 3 * 36e5;
   const warn = PREVIEW_SNAPSHOT
     ? `<div class="warn">${escapeHtml(PREVIEW_SNAPSHOT.note)}</div>`
     : state.err
@@ -165,6 +174,11 @@ function view() {
                 : 'none are shown') +
               '.</div>'
             : '';
+  return warn;
+}
+// the pieces every tab can use: alerts and notes on top, the sentence, the wheel, the tab bar, the Moon and the sky rows
+function pageKit(p, src, L, head) {
+  const warn = warningNote(p, src);
   const bar = alertBar(alertsNow(), nowMs(), src.tz),
     sayI = p =>
       `<div class="say"><span>${shownModel.line}${drawSafely(adjNote, shownModel)}</span>${infoButton(p)}</div>`,
@@ -193,20 +207,24 @@ function view() {
       ),
     row = (k, P) =>
       `<section class="gds">${drawSafely(SR(P ? x => P.includes(x) : () => true)[k])}</section>`;
-  if (state.tab == MY_PAGE_TAB) {
-    const m = myPage(L, { W, moon, row }),
-      t =
-        head +
-        top +
-        sayI(MY_PAGE_TAB) +
-        (state.ed ? `<div class="edt">${editButton(MY_PAGE_TAB)}</div>` : '');
-    PT.parts.top = t;
-    PT.key += nav;
-    const T = `<div data-part="top" class="ct0">${PT.parts.top}</div>`;
-    return L == 'side'
-      ? nav + `<main class="my">${T}${m}</main>`
-      : T + `<main class="my">${m}</main>` + (L == 'desk' ? '' : nav);
-  }
+  return { L, head, top, nav, sayI, W, moon, SR, row };
+}
+// My page: the reader's own parts in their own order
+function myPageView(kit) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const m = myPage(L, { W, moon, row }),
+    t =
+      head + top + sayI(MY_PAGE_TAB) + (state.ed ? `<div class="edt">${editButton(MY_PAGE_TAB)}</div>` : '');
+  PT.parts.top = t;
+  PT.key += nav;
+  const T = `<div data-part="top" class="ct0">${PT.parts.top}</div>`;
+  return L == 'side'
+    ? nav + `<main class="my">${T}${m}</main>`
+    : T + `<main class="my">${m}</main>` + (L == 'desk' ? '' : nav);
+}
+// the pieces of the forecast, radar and sky tabs. Each is empty when its part is switched off
+function tabPieces(kit) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
   const p0 = partsOf(state.tab < 3 && L == 'desk' ? 0 : state.tab),
     some = p0.some(x => partOn(x[0])),
     end = state.tab == 3 ? '' : editButton(state.tab),
@@ -254,6 +272,12 @@ function view() {
       );
     },
     rd = () => (partOn('radar') ? inf(drawSafely(drawRadar, L)) : emptyPageNote(3));
+  return { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd };
+}
+// a wide screen: radar and sky fill the page; the three forecast tabs sit side by side as three columns
+function deskView(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
   if (L == 'desk' && state.tab > 2)
     return (
       head +
@@ -262,38 +286,45 @@ function view() {
         ? `<main class="radv">${rd()}</main>`
         : `<main class="skyv">${some ? sky() : emptyPageNote(4)}</main>${some ? `<div class="edb">${end}</div>` : ''}`)
     );
-  if (L == 'desk')
-    return (
-      head +
-      top +
-      say +
-      (gd && `<div class="band">${gd}</div>`) +
-      (some
-        ? `<main class="d3">${[
-            fv + cv(500, 84, 56),
-            sv + jb,
-            (wh && `<section><h2>Next 24 hours</h2>${wh}</section>`) + td
-          ]
-            .filter(Boolean)
-            .map(x => `<div>${x}</div>`)
-            .join('')}</main><div class="edb">${end}</div>`
-        : `<main>${emptyPageNote(0)}</main>`)
-    );
-  if (L == 'side')
-    return (
-      nav +
-      [
-        () =>
-          `<main class="v0">${wh}<div class="col">${head + top + say + (some ? gd + jb + td + end : emptyPageNote(0))}</div></main>`,
-        () =>
-          `<main ` +
-          `class="v1">${head + top}${some ? `<div class="two">${inf([fv, cv(380, 50, 42)].filter(Boolean).join(''))}</div>${end}` : emptyPageNote(1)}</main>`,
-        () => `<main class="v2">${head + top + (sv ? sv + end : emptyPageNote(2))}</main>`,
-        () => `<main class="radv">${head + top + rd()}</main>`,
-        () =>
-          `<main>${head + top}${some ? `<div class="skyv">${sky()}</div>${end}` : emptyPageNote(4)}</main>`
-      ][state.tab]()
-    );
+  return (
+    head +
+    top +
+    say +
+    (gd && `<div class="band">${gd}</div>`) +
+    (some
+      ? `<main class="d3">${[
+          fv + cv(500, 84, 56),
+          sv + jb,
+          (wh && `<section><h2>Next 24 hours</h2>${wh}</section>`) + td
+        ]
+          .filter(Boolean)
+          .map(x => `<div>${x}</div>`)
+          .join('')}</main><div class="edb">${end}</div>`
+      : `<main>${emptyPageNote(0)}</main>`)
+  );
+}
+// a phone on its side, or a narrow window: the tab bar first, then one layout for each tab
+function sideView(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
+  return (
+    nav +
+    [
+      () =>
+        `<main class="v0">${wh}<div class="col">${head + top + say + (some ? gd + jb + td + end : emptyPageNote(0))}</div></main>`,
+      () =>
+        `<main ` +
+        `class="v1">${head + top}${some ? `<div class="two">${inf([fv, cv(380, 50, 42)].filter(Boolean).join(''))}</div>${end}` : emptyPageNote(1)}</main>`,
+      () => `<main class="v2">${head + top + (sv ? sv + end : emptyPageNote(2))}</main>`,
+      () => `<main class="radv">${head + top + rd()}</main>`,
+      () => `<main>${head + top}${some ? `<div class="skyv">${sky()}</div>${end}` : emptyPageNote(4)}</main>`
+    ][state.tab]()
+  );
+}
+// a phone held upright: one layout for each tab, then the tab bar
+function phoneView(kit, pieces) {
+  const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
+  const { some, end, say, inf, gd, jb, wh, td, fv, cv, sv, sky, rd } = pieces;
   return (
     head +
     top +
@@ -307,4 +338,18 @@ function view() {
     ][state.tab]() +
     nav
   );
+}
+function view() {
+  PT = null;
+  if (!placeNow()) return welcome();
+  const p = placeNow(),
+    src = state.data[placeKey(p)];
+  prepareModel(p, src);
+  const L = screenShape(),
+    head = pageHead(p, src, L);
+  if (!shownModel) return loadingPage(head);
+  const kit = pageKit(p, src, L, head);
+  if (state.tab == MY_PAGE_TAB) return myPageView(kit);
+  const pieces = tabPieces(kit);
+  return L == 'desk' ? deskView(kit, pieces) : L == 'side' ? sideView(kit, pieces) : phoneView(kit, pieces);
 }

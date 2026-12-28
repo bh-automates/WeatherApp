@@ -6,7 +6,7 @@
 
 | File | What it arranges |
 | --- | --- |
-| `tabs.js` | Which parts each tab shows, and My page |
+| `tabs.js` | Which parts each tab shows. `view` builds a screen in steps, with one layout function for each screen shape (`phoneView`, `sideView`, `deskView`) and one for My page |
 | `settings.js` | The Settings sheet, its editors, and the functions that apply a change made there |
 | `own-items.js` | The pages for adding your own activities and jobs |
 | `places.js` | The add-a-place form |
