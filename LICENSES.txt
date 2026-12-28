@@ -34,3 +34,5 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 Part of Lucide comes from Feather (https://feathericons.com), under the MIT License (the same terms as the zip code list above):
 
 Copyright (c) 2013-present Cole Bemis
+
+The Moon's face (src/moon.webp) is made from the color map in the CGI Moon Kit (https://science.nasa.gov/svs/cgi-moon-kit/). Credit: NASA's Scientific Visualization Studio, by Ernie Wright (USRA) and Noah Petro (NASA/GSFC), from Lunar Reconnaissance Orbiter Camera data (NASA/GSFC/Arizona State University). NASA's images are generally not subject to copyright in the United States (https://www.nasa.gov/nasa-brand-center/images-and-media/). NASA does not endorse this app.
