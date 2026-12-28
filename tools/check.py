@@ -20,8 +20,10 @@ What is checked:
   8. a forecast that can't be drawn gives a message, not a blank page
   9. odd answers from weather.gov and from the other services cause no errors
  10. wind and cloud bands can be changed in Settings, are kept, and can be put back with two taps on Reset
- 11. every tab opens whole at every hour of the day
+ 11. taps: tabs, the wheel, folds, Settings, places, holding to edit, dragging to reorder, swiping, sharing, the tour
+ 12. every tab opens whole at every hour of the day
 """
+import contextlib
 import datetime as dt, gzip, json, math, os, socket, subprocess, sys, time
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
@@ -135,10 +137,10 @@ class Checks:
     def __init__(self, browser, base):
         self.browser, self.base, self.failed, self.n = browser, base, [], 0
 
-    def page(self, net, saved=None, path='', clock=False, fixed=None):
+    def page(self, net, saved=None, path='', clock=False, fixed=None, touch=False):
         """A fresh browser with `saved` as the app's data on the device (default: one place, nothing else).
         `fixed` holds the page's clock at one moment."""
-        ctx = self.browser.new_context(viewport={'width': 390, 'height': 844})
+        ctx = self.browser.new_context(viewport={'width': 390, 'height': 844}, has_touch=touch)
         pg = ctx.new_page()
         pg.errors = []
         pg.on('pageerror', lambda e: pg.errors.append(str(e)[:160]))
@@ -206,6 +208,232 @@ class Checks:
         saved = pg.evaluate(f"localStorage.getItem('{KEY}')")
         pg.context.close()
         return saved
+
+    # ---- taps ----
+    def taps(self):
+        """What a finger does: tabs, the wheel, folds, Settings, places, holding to edit, dragging to reorder, swiping,
+        sharing, the tour. Each is done the way a person does it, then the app's own record of it is read back."""
+        net = Net()
+        pg = self.page(net, touch=True)
+        pg.set_default_timeout(5000)
+        self.settle(pg)
+        js = pg.evaluate
+        saved = lambda: json.loads(js(f"localStorage.getItem('{KEY}')"))
+        sheet_open = lambda: js("settingsDialog().open")
+
+        def settings():
+            if not sheet_open():
+                pg.click('.ib[data-do=settings]')
+                pg.wait_for_timeout(200)
+
+        def close():
+            if sheet_open():
+                js("settingsDialog().close()")
+                pg.wait_for_timeout(100)
+
+        @contextlib.contextmanager
+        def part(name):
+            """One group of taps. If the page is so broken that the taps cannot even be made, that is a failure of this group, not a crash of the checks."""
+            try:
+                yield
+            except Exception as e:
+                self.ok(name, False, 'the taps could not be made: ' + str(e).splitlines()[0][:170])
+                try:
+                    close()
+                except Exception:
+                    pass
+
+        # tabs
+        with part('a tap on each tab opens it'):
+            went = []
+            for i in js("[...document.querySelectorAll('button[data-tab]')].map(b=>+b.dataset.tab)"):
+                pg.click(f'button[data-tab="{i}"]')
+                pg.wait_for_timeout(250)
+                went.append((i, js("state.tab"), len(self.text(pg))))
+            self.ok('a tap on each tab opens it', len(went) >= 5 and all(i == t and n > 150 for i, t, n in went) and not pg.errors, f'{went} errors {pg.errors}')
+            pg.click('button[data-tab="0"]')
+            pg.wait_for_timeout(250)
+
+        # the wheel: a tap picks an hour, a second tap lets go, and the arrow keys walk the hours
+        with part('the wheel: a tap picks an hour, a second tap lets go, arrow keys walk the hours, Escape lets go'):
+            hour = "document.querySelector('.hr[data-i=\"3\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));state.sel"
+            a, b = js(hour), js(hour)
+            pg.focus('.wheel')
+            pg.keyboard.press('ArrowRight')
+            c = js("state.sel")
+            pg.keyboard.press('ArrowRight')
+            d = js("state.sel")
+            pg.keyboard.press('Escape')
+            self.ok('the wheel: a tap picks an hour, a second tap lets go, arrow keys walk the hours, Escape lets go',
+                    [a, b, c, d, js("state.sel")] == [3, None, 0, 1, None] and not pg.errors, f'{[a, b, c, d]} errors {pg.errors}')
+
+        # a fold closes and opens, and is kept
+        with part('a tap on a heading folds it, the fold is kept, and a second tap opens it'):
+            fold = None
+            for tab in ('24', '5', '7', 'sky', 'my'):
+                js(f"location.hash='#{tab}'")
+                pg.wait_for_timeout(250)
+                fold = js("(document.querySelector('#app button[data-fold]')||{dataset:{}}).dataset.fold||null")
+                if fold:
+                    break
+            if fold:
+                was = fold in js("state.shut")
+                pg.click(f'#app button[data-fold="{fold}"]')
+                pg.wait_for_timeout(200)
+                flipped, kept = (fold in js("state.shut")) != was, (fold in saved().get('shut', [])) != was
+                pg.click(f'#app button[data-fold="{fold}"]')
+                pg.wait_for_timeout(200)
+                back = (fold in js("state.shut")) == was
+            self.ok('a tap on a heading folds it, the fold is kept, and a second tap opens it', bool(fold) and flipped and kept and back and not pg.errors,
+                    f'fold {fold}, errors {pg.errors}')
+            js("location.hash='#24'")
+            pg.wait_for_timeout(250)
+
+        # Settings: opens, a switch flips and flips back, light and dark by hand, closes on a tap outside
+        with part('Settings opens, a switch flips and flips back, dark and light can be set by hand, and a tap outside closes it'):
+            settings()
+            opened = sheet_open()
+            key = js("settingsDialog().querySelector('button[data-sw]').dataset.sw")
+            state_of = lambda: js(f"settingsDialog().querySelector('button[data-sw=\"{key}\"]').getAttribute('aria-checked')")
+            s0 = state_of()
+            pg.click(f'#set button[data-sw="{key}"]')
+            pg.wait_for_timeout(200)
+            s1 = state_of()
+            pg.click(f'#set button[data-sw="{key}"]')
+            pg.wait_for_timeout(200)
+            s2 = state_of()
+            looks = []
+            for v in ('dark', 'light', 'auto'):
+                pg.click(f'#set button[data-set=look][data-v={v}]')
+                pg.wait_for_timeout(200)
+                looks.append(js("IS_DARK"))
+            pg.mouse.click(5, 5)                              # outside the sheet
+            pg.wait_for_timeout(200)
+            self.ok('Settings opens, a switch flips and flips back, dark and light can be set by hand, and a tap outside closes it',
+                    opened and s0 != s1 and s2 == s0 and looks[:2] == [True, False] and not sheet_open() and not pg.errors,
+                    f'opened {opened}, switch {key} {s0}>{s1}>{s2}, dark {looks}, still open {sheet_open()}, errors {pg.errors}')
+
+        # places: add one by zip code, go back to the first, remove the new one with two taps
+        with part('a place is added by zip code, the first one is picked again, and a place is removed only on a second tap'):
+            settings()
+            pg.fill('#set form.add input[name=q]', '55082')
+            pg.keyboard.press('Enter')
+            pg.wait_for_timeout(1500)
+            added = js("state.places.length"), js("state.at")
+            settings()
+            pg.click('#set button[data-place="0"]')
+            pg.wait_for_timeout(600)
+            first = js("state.at")
+            settings()
+            pg.click('#set button[data-rm="1"]')
+            pg.wait_for_timeout(150)
+            armed = js("state.places.length"), js("settingsDialog().querySelector('button[data-rm=\"1\"]').textContent")
+            pg.click('#set button[data-rm="1"]')
+            pg.wait_for_timeout(400)
+            left = js("state.places.length"), len(saved()['places'])
+            close()
+            self.ok('a place is added by zip code, the first one is picked again, and a place is removed only on a second tap',
+                    added == (2, 1) and first == 0 and armed == (2, 'Tap to remove') and left == (1, 1) and not pg.errors,
+                    f'added {added}, back to {first}, after one tap {armed}, after two {left}, errors {pg.errors}')
+
+        # the i on a part opens its About, and Done closes it
+        with part('the i on a part opens About, and its button closes it'):
+            pg.click('#app .inf >> nth=0')
+            pg.wait_for_timeout(250)
+            info = sheet_open(), js("SHEET_NOW")
+            pg.click('#set [data-do=close] >> nth=0')
+            pg.wait_for_timeout(150)
+            self.ok('the i on a part opens About, and its button closes it', info == (True, 'info') and not sheet_open() and not pg.errors, f'{info} errors {pg.errors}')
+
+        # holding the edit button for two seconds opens the page's editor. A plain tap only says so
+        with part('a tap on the edit button only says to hold it, and holding it for two seconds opens the editor'):
+            js("location.hash='#my'")
+            pg.wait_for_timeout(300)
+            if not js("document.querySelectorAll('button.ed').length"):
+                js("state.ed=1;shownHtml='';draw()")
+            box = pg.locator('button.ed >> nth=0').bounding_box()
+            x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+            pg.mouse.click(x, y)
+            pg.wait_for_timeout(150)
+            tapped = sheet_open(), js("(document.querySelector('.toast')||{}).textContent||''")
+            pg.mouse.move(x, y)
+            pg.mouse.down()
+            pg.wait_for_timeout(2300)
+            pg.mouse.up()
+            pg.wait_for_timeout(250)
+            held = sheet_open(), js("SHEET_NOW")
+            self.ok('a tap on the edit button only says to hold it, and holding it for two seconds opens the editor',
+                    tapped[0] is False and 'Hold' in tapped[1] and held == (True, 'edit:5') and not pg.errors, f'tap {tapped}, hold {held}, errors {pg.errors}')
+
+        # in the editor of My page: drag the first part below the second, then move it back up with its button
+        with part('parts of My page are reordered by dragging, the order is kept, and the up button moves one back'):
+            order = lambda: js("[...settingsDialog().querySelectorAll('.er')].map(r=>r.dataset.id)")
+            o0 = order()
+            g = pg.locator('#set .er >> nth=0').locator('.gr').bounding_box()
+            r2 = pg.locator('#set .er >> nth=1').bounding_box()
+            pg.mouse.move(g['x'] + g['width'] / 2, g['y'] + g['height'] / 2)
+            pg.mouse.down()
+            for k in range(1, 7):
+                pg.mouse.move(g['x'] + g['width'] / 2, g['y'] + g['height'] / 2 + (r2['y'] + r2['height'] * 0.8 - g['y']) * k / 6)
+            pg.mouse.up()
+            pg.wait_for_timeout(300)
+            o1, kept = order(), saved().get('ord', [])[:2]
+            pg.click(f'#set button[data-up="{o0[0]}"]')
+            pg.wait_for_timeout(300)
+            o2 = order()
+            close()
+            self.ok('parts of My page are reordered by dragging, the order is kept, and the up button moves one back',
+                    len(o0) > 3 and o1[:2] == [o0[1], o0[0]] and kept == o1[:2] and o2 == o0 and not pg.errors,
+                    f'before {o0[:3]}, dragged {o1[:3]}, saved {kept}, after up {o2[:3]}, errors {pg.errors}')
+
+        # a swipe left goes to the next tab, a swipe right comes back
+        with part('a swipe left opens the next tab, a swipe right comes back, and a small move does nothing'):
+            js("location.hash='#24'")
+            pg.wait_for_timeout(300)
+            swipe = """(x0,x1)=>{const el=document.getElementById('app'),mk=(type,x)=>{const t=new Touch({identifier:1,target:el,clientX:x,clientY:400});
+                el.dispatchEvent(new TouchEvent(type,{touches:type=='touchend'?[]:[t],changedTouches:[t],bubbles:true}))};mk('touchstart',x0);mk('touchend',x1);return state.tab}"""
+            t0 = js("state.tab")
+            t1 = pg.evaluate(f"({swipe})(300,100)")
+            t2 = pg.evaluate(f"({swipe})(100,300)")
+            small = pg.evaluate(f"({swipe})(200,170)")           # too short to count
+            shown_tabs = js("tabsShown()")
+            self.ok('a swipe left opens the next tab, a swipe right comes back, and a small move does nothing',
+                    t1 == shown_tabs[shown_tabs.index(t0) + 1] and t2 == t0 and small == t0 and not pg.errors, f'{t0} > {t1} > {t2}, small {small}, errors {pg.errors}')
+
+        # share: one PNG picture goes to the phone's share sheet
+        with part('the share button hands one PNG picture to the share sheet'):
+            js("""Object.defineProperty(navigator,'canShare',{value:()=>true,configurable:true});
+                  Object.defineProperty(navigator,'share',{value:async d=>{window._shared={n:d.files.length,type:d.files[0].type,size:d.files[0].size,title:d.title}},configurable:true})""")
+            pg.click('[data-do=share] >> nth=0')
+            try:
+                pg.wait_for_function("window._shared", timeout=8000)
+            except Exception:
+                pass
+            sh = js("window._shared||null")
+            self.ok('the share button hands one PNG picture to the share sheet', bool(sh) and sh['n'] == 1 and sh['type'] == 'image/png' and sh['size'] > 20000 and not pg.errors,
+                    f'{sh}, note {js("(document.querySelector(\'.toast\')||{}).textContent||\'\'")!r}, errors {pg.errors}')
+
+        # the tour opens from Settings and its arrow goes to the next picture
+        with part('the tour opens from Settings and its arrow shows the next picture'):
+            settings()
+            pg.click('#set button[data-do=tour]')
+            pg.wait_for_timeout(300)
+            s0 = js("SHEET_NOW"), js("tourOn(settingsDialog())")
+            pg.click('#set button[data-tour="1"]')
+            pg.wait_for_timeout(400)
+            s1 = js("tourOn(settingsDialog())")
+            close()
+            self.ok('the tour opens from Settings and its arrow shows the next picture', s0 == ('tour', 0) and s1 == 1 and not pg.errors, f'{s0} then {s1}, errors {pg.errors}')
+
+        # the refresh button asks weather.gov again
+        with part('the refresh button asks for the forecast again'):
+            net.count()
+            pg.click('#app [data-do=refresh] >> nth=0')
+            pg.wait_for_timeout(1200)
+            seen = net.count()
+            self.ok('the refresh button asks for the forecast again', seen['gridpoints'] == 1 and not pg.errors, f'{seen} errors {pg.errors}')
+
+        pg.context.close()
 
     # ---- every hour of the day ----
     def every_hour(self):
@@ -426,6 +654,7 @@ def main():
             c.cannot_draw()
             c.odd_answers()
             c.bands()
+            c.taps()
             c.every_hour()
             print(f'\n  {c.n + 2} checks in {time.time() - began:.0f} seconds')
             browser.close()

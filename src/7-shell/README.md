@@ -2,7 +2,7 @@
 
 - **Reads:** what is saved on the device, the clock, and what the reader taps.
 - **Writes:** the saved settings (`state`), the forecast now on screen (`shownModel`), and the page itself.
-- **Checked by:** "damaged saved data", "a forecast that can't be drawn", "retries slow down" and "a second open uses the kept address" in `tools/check.py`.
+- **Checked by:** the twelve tap checks, "damaged saved data", "a forecast that can't be drawn", "retries slow down" and "a second open uses the kept address" in `tools/check.py`.
 
 The files run in number order while the page loads. `9-start.js` starts the app and stays last.
 
