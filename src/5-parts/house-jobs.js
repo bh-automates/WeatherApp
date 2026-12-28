@@ -1,17 +1,17 @@
-function ahead(M, o) {
+function drawBestTimesAhead(M, o) {
   const R = outRuns(M, o),
     A = dayActs(M, o),
     D = M.days.map(x => x && x.d),
     of = d => A[D.indexOf(d)] || [],
     tm = nextDate(M.nd),
-    ico = (d, L = of(d)) => (L.length ? `<i>${L.map(x => actB(M, d, x, 22)).join('')}</i>` : '');
+    ico = (d, L = of(d)) => (L.length ? `<i>${L.map(x => activityButton(M, d, x, 22)).join('')}</i>` : '');
   const row = (t, d) => {
     const r = runOn(R, d),
       L = of(d),
       y = r ? '' : whyNot(M, o, d);
     if (!r && !L.length && !y) return '';
     const b = !r && L.slice().sort((x, z) => z[1].e - z[1].a - (x[1].e - x[1].a))[0];
-    return `<div class="la${r || b ? '' : ' no'}"><b>${t}</b><span><strong>${r ? `${r.a == 0 ? 'Now' : 'Best'} ${span2(r)}, ${degs(M, r)}` : b ? `${b[0].n} ${spanN(b[1])}` : y}</strong>${b && y ? `<small>${y}</small>` : ''}${ico(d)}</span></div>`;
+    return `<div class="la${r || b ? '' : ' no'}"><b>${t}</b><span><strong>${r ? `${r.a == 0 ? 'Now' : 'Best'} ${windowText(r)}, ${degs(M, r)}` : b ? `${b[0].n} ${spanN(b[1])}` : y}</strong>${b && y ? `<small>${y}</small>` : ''}${ico(d)}</span></div>`;
   };
   const dark = !M.up && M.nh > 12,
     st = dark && of(M.nd).filter(([a]) => a.lit == 'night'),
@@ -40,7 +40,7 @@ function ahead(M, o) {
       const i = M.H.findIndex(x => x.d == d && x.pop >= 50 && x.h < 20),
         x = M.H[i];
       if (x && !(i && M.H[i - 1].pop >= 50))
-        return `${capitalize(x.kind == 'storms' ? 'storms' : x.kind || (x.t <= 33 ? 'snow' : 'rain'))} ${x.kind == 'storms' ? 'start' : 'starts'} ${say(d)} around ${hr(x.h)}.`;
+        return `${capitalize(x.kind == 'storms' ? 'storms' : x.kind || (x.t <= 33 ? 'snow' : 'rain'))} ${x.kind == 'storms' ? 'start' : 'starts'} ${say(d)} around ${hourLabel(x.h)}.`;
       const y = runOn(R, d) ? '' : whyNot(M, o, d);
       return y
         ? `${dayNameOf(d)}: ${y[0].toLowerCase() + y.slice(1)}.`
@@ -51,7 +51,7 @@ function ahead(M, o) {
         .filter(d => d && new_.includes(d))
         .map(d => {
           const r = runOn(R, d);
-          return r ? `${dayNameOf(d)} ${span2(r)}, ${degs(M, r)}` : '';
+          return r ? `${dayNameOf(d)} ${windowText(r)}, ${degs(M, r)}` : '';
         })
         .filter(Boolean)
         .join('. ');
@@ -97,13 +97,13 @@ function ahead(M, o) {
       'best',
       'Best times outside',
       `<div class="las">${h}</div>`,
-      t ? 'Today ' + spanN(t) : u ? 'Tomorrow ' + span2(u) : ''
+      t ? 'Today ' + spanN(t) : u ? 'Tomorrow ' + windowText(u) : ''
     )
   );
 }
-const jobI = (j, z = 26) =>
+const jobIcon = (j, z = 26) =>
   `<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${j.i}</svg>`;
-function house(M, o, done, undo) {
+function drawHouseJobs(M, o, done, undo) {
   if (o.show === false) return ''; // the one switch for all of them. The single switches and limits are kept while it is off
   const L = jobsLeft(M, o, done);
   if (!L.length && !undo) return '';
@@ -112,7 +112,7 @@ function house(M, o, done, undo) {
     'Around the house',
     L.map(
       j =>
-        `<div class="jb">${jobI(JOBS.find(x => x.k == j.k))}<span><b>${j.t}</b><strong>${j.by}</strong><small>${j.y}</small></span><button class="tick" data-job="${j.k}" aria-label="${j.t}: tick off"><i></i></button></div>`
+        `<div class="jb">${jobIcon(HOUSE_JOBS.find(x => x.k == j.k))}<span><b>${j.t}</b><strong>${j.by}</strong><small>${j.y}</small></span><button class="tick" data-job="${j.k}" aria-label="${j.t}: tick off"><i></i></button></div>`
     ).join('') +
       (undo ? `<p class="undo">${undo} is ticked off. <button data-job="undo">Undo</button></p>` : ''),
     L.length ? L.length + ' to do' : 'All done'

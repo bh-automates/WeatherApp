@@ -1,5 +1,6 @@
-// Stars to magnitude 4.3 and constellation lines, from d3-celestial (c) 2015 Olaf Frohn, BSD-3-Clause; see LICENSES.txt. Tenths of a degree and of a magnitude.
-const STARS = [
+// Stars to magnitude 4.3 and constellation lines, from d3-celestial (c) 2015 Olaf Frohn, BSD-3-Clause; see
+// LICENSES.txt. Tenths of a degree and of a magnitude.
+const STAR_POSITIONS = [
   1013, -167, -14, 960, -527, -6, 2139, 192, 0, 2199, -608, 0, 2792, 388, 0, 792, 460, 1, 786, -82, 2, 1148,
   52, 4, 244, -572, 4, 888, 74, 4, 2110, -604, 6, 2977, 89, 8, 690, 165, 9, 2013, -112, 10, 2474, -264, 11,
   1163, 280, 12, 3444, -296, 12, 1919, -597, 12, 3104, 453, 12, 2199, -608, 14, 1521, 120, 14, 1047, -290, 15,
@@ -96,7 +97,7 @@ const STARS = [
   3545, 433, 43, 147, -294, 43, 370, 85, 43, 563, 245, 43, 571, -376, 43, 664, 179, 43, 900, 459, 43, 1308,
   34, 43, 1639, 247, 43, 1742, -8, 43, 1880, -162, 43, 2151, -564, 43, 3044, -125, 43
 ];
-const NAMED = [
+const NAMED_STARS = [
   ['Achernar', 244, -572],
   ['Polaris', 380, 893],
   ['Aldebaran', 690, 165],
@@ -127,7 +128,7 @@ const NAMED = [
   ['Deneb', 3104, 453],
   ['Fomalhaut', 3444, -296]
 ];
-const CON = [
+const CONSTELLATIONS = [
   [
     'Andromeda',
     1,
@@ -714,8 +715,8 @@ const CON = [
   ],
   ['Vulpecula', 3, 2955, 210, [[2891, 214, 2922, 247, 2984, 241, 3003, 278, 3039, 278]]]
 ];
-const PH = ['New moon', 'First quarter', 'Full moon', 'Last quarter'];
-const PL = {
+const MOON_PHASE_NAMES = ['New moon', 'First quarter', 'Full moon', 'Last quarter'];
+const PLANET_ORBITS = {
   Venus: [
     0.72333566, 0.00677672, 3.39467605, 181.9790995, 131.60246718, 76.67984255, 58517.81538729, 0.00268329,
     -0.27769418
@@ -734,7 +735,7 @@ const PL = {
     -0.28867794
   ]
 };
-const WHY = [
+const MOON_EXPLANATIONS = [
   [22, 'The Moon is between us and the Sun, so its lit side faces away from us.'],
   [68, 'The Moon has swung a little to one side of the Sun. We see only the edge of its lit half.'],
   [
@@ -755,7 +756,7 @@ const WHY = [
   [361, 'The Moon is between us and the Sun, so its lit side faces away from us.']
 ];
 // ---- night sky ----
-const SEASON = [
+const SEASON_BY_MONTH = [
   'Winter',
   'Winter',
   'Spring',
@@ -769,7 +770,7 @@ const SEASON = [
   'Fall',
   'Winter'
 ];
-const FAME = [
+const FAMOUS_CONSTELLATIONS = [
   'Orion',
   'Ursa Major',
   'Cassiopeia',
@@ -795,7 +796,7 @@ const FAME = [
   'Aries',
   'Pisces'
 ];
-const AKA = {
+const CONSTELLATION_NICKNAMES = {
   'Ursa Major': 'home of the Big Dipper',
   'Ursa Minor': 'the Little Dipper',
   Taurus: 'the bull',

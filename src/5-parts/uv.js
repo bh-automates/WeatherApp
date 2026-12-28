@@ -10,10 +10,12 @@ function uvCard(M) {
       : '';
   const of = d =>
       [
-        ...new Map([...M.src.hours.map(x => ({ ...x, uv: uvAt(M, x) })), ...M.H].map(x => [x.ms, x])).values()
+        ...new Map(
+          [...M.src.hours.map(x => ({ ...x, uv: uvAtHour(M, x) })), ...M.H].map(x => [x.ms, x])
+        ).values()
       ].filter(x => x.d == d && x.uv != null && x.h + 1 > M.sun[0] && x.h <= M.sun[1]),
     left = of(M.nd).filter(x => x.ms + 36e5 > M.now.ms),
-    now = left.length > 0 && (M.nh < 12 || max(left.map(x => x.uv)) >= 0.5),
+    now = left.length > 0 && (M.nh < 12 || highest(left.map(x => x.uv)) >= 0.5),
     tm = nextDate(M.nd),
     L = of(now ? M.nd : tm);
   if (L.length < 6) return '';
@@ -34,15 +36,15 @@ function uvCard(M) {
     px = Math.min(Math.max(X(L.indexOf(pk)), 12), W - 12),
     at = (M.now.ms - L[0].ms) / 36e5 + M.nh - M.now.h;
   const say = gone
-      ? `<b>${b[1]} for the rest of today, up to ${R(nx.uv)}.</b> The highest was ${R(pk.uv)}, around ${hr(pk.h)}.`
-      : `<b>${b[1]} ${w}, up to ${R(nx.uv)} around ${hr(nx.h)}.</b>`,
+      ? `<b>${b[1]} for the rest of today, up to ${R(nx.uv)}.</b> The highest was ${R(pk.uv)}, around ${hourLabel(pk.h)}.`
+      : `<b>${b[1]} ${w}, up to ${R(nx.uv)} around ${hourLabel(nx.h)}.</b>`,
     do_ = hot.length
-      ? ` ${b[2]}. UV is 3 or more ${now && hot[0] === M.now ? 'now, until' : `from ${hr(hot[0].h)} to`} ${hr(hot[hot.length - 1].h + 1)}.`
+      ? ` ${b[2]}. UV is 3 or more ${now && hot[0] === M.now ? 'now, until' : `from ${hourLabel(hot[0].h)} to`} ${hourLabel(hot[hot.length - 1].h + 1)}.`
       : ` ${b[2]}.`;
   return foldSec(
     'uvd',
     now ? 'UV today' : 'UV tomorrow',
-    `<p class="bsay">${say}${do_}</p><svg class="bch uvs" viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="UV index ${w} by the hour, highest ${R(pk.uv)} around ${hr(pk.h)}">${uvBands(
+    `<p class="bsay">${say}${do_}</p><svg class="bch uvs" viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="UV index ${w} by the hour, highest ${R(pk.uv)} around ${hourLabel(pk.h)}">${uvBands(
       W,
       Hh,
       top,
@@ -55,11 +57,11 @@ function uvCard(M) {
       )
       .join(
         ''
-      )}${now && at > 0.3 && at < n - 1.3 ? `<path class="nw" d="M${X(at).toFixed(1)} 6V${Hh}"/>` : ''}<path class="ka li" d="M${L.map((x, i) => X(i).toFixed(1) + ' ' + Y(x.uv).toFixed(1)).join('L')}"/><text class="pk" x="${px.toFixed(1)}" y="${(Y(pk.uv) - 6).toFixed(1)}">${R(pk.uv)}</text>${L.map((x, i) => (x.h % 4 == 0 && X(i) > 14 && X(i) < W - 14 ? `<text x="${X(i).toFixed(1)}" y="${Hh + 15}">${x.h == 12 ? 'Noon' : hr(x.h)}</text>` : '')).join('')}</svg>`,
+      )}${now && at > 0.3 && at < n - 1.3 ? `<path class="nw" d="M${X(at).toFixed(1)} 6V${Hh}"/>` : ''}<path class="ka li" d="M${L.map((x, i) => X(i).toFixed(1) + ' ' + Y(x.uv).toFixed(1)).join('L')}"/><text class="pk" x="${px.toFixed(1)}" y="${(Y(pk.uv) - 6).toFixed(1)}">${R(pk.uv)}</text>${L.map((x, i) => (x.h % 4 == 0 && X(i) > 14 && X(i) < W - 14 ? `<text x="${X(i).toFixed(1)}" y="${Hh + 15}">${x.h == 12 ? 'Noon' : hourLabel(x.h)}</text>` : '')).join('')}</svg>`,
     `${b[1].toLowerCase()}, up to ${R(nx.uv)}`
   );
 }
-const uvAt = (M, x) => (M.uv ? (M.uv.v[Math.round((x.ms - M.uv.t) / 36e5)] ?? null) : null);
+const uvAtHour = (M, x) => (M.uv ? (M.uv.v[Math.round((x.ms - M.uv.t) / 36e5)] ?? null) : null);
 const uvBands = (W, Hh, top, Y) =>
   UV_BANDS.filter(b => b[0] - 0.5 < top).map((b, i) => {
     const y0 = Math.max(Y(UV_BANDS[i + 1] ? UV_BANDS[i + 1][0] - 0.5 : 99), 6),
@@ -79,7 +81,7 @@ function uvCurve(M, W = 360, Hh = 84) {
   if (!V.some(v => v != null))
     return M.airErr ? '<div class="cv"><h3>UV index<span>no answer right now</span></h3></div>' : '';
   const f = v => v.toFixed(1),
-    hi = max(V),
+    hi = highest(V),
     top = Math.max(hi * (Hh < 60 ? 1.6 : 1.32), 4),
     X = i => (i / Math.max(n - 1, 1)) * W,
     Y = v => Hh - (v / top) * (Hh - 6),
@@ -110,5 +112,5 @@ function uvCurve(M, W = 360, Hh = 84) {
       return q ? `<text class="bn" x="${f(q[0])}" y="${f(q[1])}">${b.n}</text>` : '';
     },
     B = uvBands(end, Hh, top, Y);
-  return `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="UV index, next ${HOURS_AHEAD} hours, highest ${Math.round(hi)}, ${uvBandOf(hi)[1].toLowerCase()}">${B.map(b => b.box).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>`}${axisOf(H, W, Hh)}${B.map(name).join('')}<path class="ka li" d="M${P.map(p => p.map(f).join(' ')).join('L')}"/>${D.map(q => `<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</svg></div>`;
+  return `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="UV index, next ${HOURS_AHEAD} hours, highest ${Math.round(hi)}, ${uvBandOf(hi)[1].toLowerCase()}">${B.map(b => b.box).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>`}${hourAxis(H, W, Hh)}${B.map(name).join('')}<path class="ka li" d="M${P.map(p => p.map(f).join(' ')).join('L')}"/>${D.map(q => `<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</svg></div>`;
 }

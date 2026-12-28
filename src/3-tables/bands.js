@@ -14,12 +14,14 @@ const DEFAULT_TEMP_BANDS = [
 let TEMP_BANDS = DEFAULT_TEMP_BANDS,
   IS_DARK = false,
   SHOW_CELSIUS = false;
-// Celsius is only for showing: the forecast, 'feels like', bands and colors all stay in Fahrenheit. weather.gov's temperatures are whole Fahrenheit degrees, so nothing is lost
+// Celsius is only for showing: the forecast, 'feels like', bands and colors all stay in Fahrenheit.
+// weather.gov's temperatures are whole Fahrenheit degrees, so nothing is lost
 const toCelsius = f => (f - 32) / 1.8,
   shownDegrees = f => (SHOW_CELSIUS ? Math.round(toCelsius(f)) + 0 : Math.round(f)),
   degreesText = (f, u = '°') => (f == null ? '–' : shownDegrees(f) + u),
   degreeSign = () => (SHOW_CELSIUS ? '°C' : '°');
-// the lowest whole Fahrenheit degree that shows as this number, so a band starts just where its number first shows
+// the lowest whole Fahrenheit degree that shows as this number, so a band starts just where its number first
+// shows
 const lowestDegreeShownAs = v => {
   if (!SHOW_CELSIUS) return v;
   let f = Math.floor((v - 0.5) * 1.8 + 32) - 1;
@@ -46,7 +48,8 @@ const inkOnColor = c =>
     : ['#92d050', '#ffc000', '#5b9bd5', '#ed7d31'].includes(c)
       ? '#1a1a1a'
       : '#fff';
-// a deeper shade of a band's color, for the hill inside its bar: clearly apart from the color, and dark enough for white numbers. With dark numbers a color too dark to deepen gets a lighter hill instead
+// a deeper shade of a band's color, for the hill inside its bar: clearly apart from the color, and dark
+// enough for white numbers. With dark numbers a color too dark to deepen gets a lighter hill instead
 const mixColor = (c, to, k) =>
   '#' +
   rgbOf(c)
@@ -69,7 +72,8 @@ function deeperShade(c) {
     d = go(0);
   return ink == '#1a1a1a' && contrastRatio(d, ink) < 4.5 ? go(255) : d;
 }
-// quieter ink for what comes second inside a bar: mixed toward the bar's color by k, or by less where it would stop being easy to read (m: the least contrast)
+// quieter ink for what comes second inside a bar: mixed toward the bar's color by k, or by less where it
+// would stop being easy to read (m: the least contrast)
 const quieterInk = (ink, bg, k, m) => {
   const to = rgbOf(bg),
     at = k =>
@@ -118,8 +122,10 @@ function cleanTempBands(a) {
 }
 const tempBandsInWholeDegrees = () => TEMP_BANDS.map((b, i) => [i ? Math.ceil(b[0]) : -99, b[1], b[2]]);
 const rainChanceLevel = p => (p >= 60 ? 3 : p >= 35 ? 2 : p >= 10 ? 1 : 0);
-// ---- wind and cloud bands: four steps each, and the number where the second, third and fourth start. The defaults, until someone sets their own.
-// Wind in mph: the wind ring of the clock darkens with each step, and two arrows show over the first number. Cloud in percent of the sky: the cloud ring, every sky icon and its word ----
+// ---- wind and cloud bands: four steps each, and the number where the second, third and fourth start. The
+// defaults, until someone sets their own.
+// Wind in mph: the wind ring of the clock darkens with each step, and two arrows show over the first number.
+// Cloud in percent of the sky: the cloud ring, every sky icon and its word ----
 const DEFAULT_WIND_STARTS = [8, 11, 18],
   DEFAULT_CLOUD_STARTS = [25, 45, 75];
 let WIND_STARTS = DEFAULT_WIND_STARTS,
@@ -135,7 +141,8 @@ const cleanBandStarts = (a, hi) =>
     ? a.slice()
     : null;
 const CLOUD_WORDS = ['Clear', 'Open', 'Partly', 'Cloudy'];
-// ---- UV index: its levels, a small tag, and a day's highest. A day counts only when the forecast covers its strong hours ----
+// ---- UV index: its levels, a small tag, and a day's highest. A day counts only when the forecast covers its
+// strong hours ----
 const UV_BANDS = [
     [0, 'Low', 'No protection needed for most', '#cfe9c0', '#1c2b14'],
     [3, 'Moderate', 'Sunscreen and some shade', '#ffc62e', '#2b2000'],

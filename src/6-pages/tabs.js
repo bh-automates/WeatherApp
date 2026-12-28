@@ -1,8 +1,8 @@
-const tabOrder = () => (S.first ? [MY_PAGE_TAB, 0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, MY_PAGE_TAB]);
+const tabOrder = () => (state.first ? [MY_PAGE_TAB, 0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, MY_PAGE_TAB]);
 // My page can come first
-const tabs = () => tabOrder().filter(i => !S.noTab.includes(i));
+const tabsShown = () => tabOrder().filter(i => !state.noTab.includes(i));
 // a part that can't be drawn says so in its own place, and never stops the rest of the app
-const safe = (f, ...a) => {
+const drawSafely = (f, ...a) => {
   try {
     return f(...a);
   } catch (e) {
@@ -12,17 +12,18 @@ const safe = (f, ...a) => {
 };
 // the parts one page can hold. On a computer the three forecast tabs are one page
 const partsOf = p =>
-  PARTS.filter(x => p == MY_PAGE_TAB || x[2] == p || (p < 3 && x[2] < 3 && shape() == 'desk'));
-const editI = p =>
-    S.ed
-      ? `<button class="ed edi" data-edit="${p}" aria-label="Hold to edit this page"><span>${I.ed}</span></button>`
+  PARTS.filter(x => p == MY_PAGE_TAB || x[2] == p || (p < 3 && x[2] < 3 && screenShape() == 'desk'));
+const editIcon = p =>
+    state.ed
+      ? `<button class="ed edi" data-edit="${p}" aria-label="Hold to edit this page"><span>${UI_ICONS.ed}</span></button>`
       : '',
-  edit = p => (S.ed ? holdBtn(p) : ''),
-  holdBtn = p => `<button class="ed" data-edit="${p}"><span>${I.ed}Hold to edit this page</span></button>`,
-  bare = p => `<p class="bare">Every part of this page is turned off.</p>${holdBtn(p)}`;
+  editButton = p => (state.ed ? holdBtn(p) : ''),
+  holdBtn = p =>
+    `<button class="ed" data-edit="${p}"><span>${UI_ICONS.ed}Hold to edit this page</span></button>`,
+  emptyPageNote = p => `<p class="bare">Every part of this page is turned off.</p>${holdBtn(p)}`;
 function myPage(L, o) {
   const B = [];
-  for (const k of S.ord.filter(onMy)) {
+  for (const k of state.ord.filter(partOnMyPage)) {
     const l = B[B.length - 1];
     if (l && [CHART_KEYS, MOON_PART_KEYS].some(G => G.includes(k) && G.includes(l[0]))) l.push(k);
     else B.push([k]);
@@ -31,10 +32,12 @@ function myPage(L, o) {
     cw =
       L == 'phone'
         ? 0
-        : Math.floor((L == 'desk' ? Math.min(G.W, 1440) - 68 - 2 * 36 : G.W - 66 - 20 - 24 - 22) / n);
+        : Math.floor(
+            (L == 'desk' ? Math.min(SCREEN.W, 1440) - 68 - 2 * 36 : SCREEN.W - 66 - 20 - 24 - 22) / n
+          );
   const D = {
     doing: () => {
-      const g = ahead(M, S.act);
+      const g = drawBestTimesAhead(shownModel, state.act);
       return g && `<section class="gds">${g}</section>`;
     },
     jobs: () => {
@@ -42,11 +45,11 @@ function myPage(L, o) {
       return g && `<section class="gds">${g}</section>`;
     },
     wheel: () => `<section><h2>Next 24 hours</h2>${o.W}</section>`,
-    today: () => today(M),
-    five: () => five(M, safe(dayIcons, M, S.act)),
-    seven: () => seven(M, S.act7 && safe(weekIcons, M, S.act)),
-    heat: () => heat(M),
-    radar: () => radar(L, cw),
+    today: () => drawToday(shownModel),
+    five: () => drawFiveDays(shownModel, drawSafely(dayIcons, shownModel, state.act)),
+    seven: () => drawSevenDays(shownModel, state.act7 && drawSafely(weekIcons, shownModel, state.act)),
+    heat: () => drawHeatmaps(shownModel),
+    radar: () => drawRadar(L, cw),
     sky: () => o.row('sky'),
     clouds: () => o.row('clouds'),
     ...Object.fromEntries(
@@ -58,7 +61,7 @@ function myPage(L, o) {
       ].map(([k, f]) => [
         k,
         () => {
-          const g = f(M);
+          const g = f(shownModel);
           return g && `<section class="gds">${g}</section>`;
         }
       ])
@@ -68,9 +71,9 @@ function myPage(L, o) {
   PT = { parts: {} };
   for (const b of B) {
     const h = CHART_KEYS.includes(b[0])
-      ? safe(curves, M, 360, 84, 0, b, 1)
+      ? drawSafely(drawCurves, shownModel, 360, 84, 0, b, 1)
       : D[b[0]]
-        ? safe(D[b[0]])
+        ? drawSafely(D[b[0]])
         : b.includes('moon')
           ? o.row('moon', b)
           : o.moon(b).replace(' id="moon"', '');
@@ -88,85 +91,101 @@ function myPage(L, o) {
     ? n > 1
       ? `<div class="mc"><div>${cols}</div></div>`
       : cols
-    : bare(MY_PAGE_TAB).split('<button')[0];
+    : emptyPageNote(MY_PAGE_TAB).split('<button')[0];
 }
 let PT = null;
 function view() {
   PT = null;
-  if (!here()) return welcome();
-  const p = here(),
-    src = S.data[id(p)],
-    ob = src && obsNow();
-  M = src ? model(adjusted(src, ob, pastNow(), nowMs()), nowMs(), S.amt, airNow(), ob) : null;
-  if (M) {
-    M.stop = stops((S.al[id(p)] || { L: [] }).L, nowMs());
-    M.gnd = gndNow();
-    M.airErr = !airNow() && !!(S.air[id(p)] || {}).err;
-    M.gndErr = !M.gnd && skiable(p) && !!(S.gnd[id(p)] || {}).err;
-    extras(p);
+  if (!placeNow()) return welcome();
+  const p = placeNow(),
+    src = state.data[placeKey(p)],
+    ob = src && readingsNow();
+  shownModel = src
+    ? buildModel(adjusted(src, ob, pastNow(), nowMs()), nowMs(), state.amt, airForPlace(), ob)
+    : null;
+  if (shownModel) {
+    shownModel.stop = stoppingAlerts((state.al[placeKey(p)] || { L: [] }).L, nowMs());
+    shownModel.gnd = groundForPlace();
+    shownModel.airErr = !airForPlace() && !!(state.air[placeKey(p)] || {}).err;
+    shownModel.gndErr = !shownModel.gnd && skiable(p) && !!(state.gnd[placeKey(p)] || {}).err;
+    sideDataFor(p);
   }
-  if (M && S.sel != null) {
-    const i = M.n24.findIndex(x => x.ms == S.selMs);
-    S.sel = i < 0 ? null : i;
+  if (shownModel && state.sel != null) {
+    const i = shownModel.n24.findIndex(x => x.ms == state.selMs);
+    state.sel = i < 0 ? null : i;
   } // a tapped hour stays the same hour as time moves on
   const old = src && nowMs() - src.at > 3 * 36e5;
-  const L = shape(),
+  const L = screenShape(),
     dt =
-      L == 'desk' && M
+      L == 'desk' && shownModel
         ? `<div class="dt" role="group" aria-label="Views">${[
-            ['Forecast', tabs().find(i => i < 3) ?? -1],
+            ['Forecast', tabsShown().find(i => i < 3) ?? -1],
             ['Radar', 3],
             ['Sky', 4],
             ['My page', MY_PAGE_TAB]
           ]
-            .sort((a, b) => (S.first ? (b[1] == MY_PAGE_TAB) - (a[1] == MY_PAGE_TAB) : 0))
-            .filter(([n, i]) => tabs().includes(i))
+            .sort((a, b) => (state.first ? (b[1] == MY_PAGE_TAB) - (a[1] == MY_PAGE_TAB) : 0))
+            .filter(([n, i]) => tabsShown().includes(i))
             .map(
               ([n, i]) =>
-                `<button data-tab="${i}" class="${S.tab == i || (S.tab < 3 && i < 3) ? 'on' : ''}">${n}</button>`
+                `<button data-tab="${i}" class="${state.tab == i || (state.tab < 3 && i < 3) ? 'on' : ''}">${n}</button>`
             )
             .join('')}</div>`
         : '';
-  const head = `<header><button class="pl" data-do="settings" aria-label="Change place"><b>${p.me ? I.pin : ''}${esc(p.name || p.zip || 'Your location')}</b><span>${S.busy && src && nowMs() - src.at > 20 * 6e4 ? `saved ${stamp(src.at)}` + (M && zoned(src.tz)(src.at).d == M.nd ? ', updating…' : '') : esc(p.zip ? p.zip + ', ' : '') + (S.busy ? 'updating…' : src ? 'updated ' + stamp(src.at) : 'not loaded yet')}</span></button>${dt}<button class="ib${S.busy ? ' spin' : ''}" data-do="refresh" aria-label="Refresh">${I.re}<span class="lb">Refresh</span></button><button class="ib" data-do="share" aria-label="Share a picture">${I.sh}<span class="lb">Share</span></button><button class="ib" data-do="settings" aria-label="Settings">${I.se}<span class="lb">Settings</span></button></header>`;
-  if (!M)
+  const head = `<header><button class="pl" data-do="settings" aria-label="Change place"><b>${p.me ? UI_ICONS.pin : ''}${escapeHtml(p.name || p.zip || 'Your location')}</b><span>${state.busy && src && nowMs() - src.at > 20 * 6e4 ? `saved ${timeStamp(src.at)}` + (shownModel && inTimeZone(src.tz)(src.at).d == shownModel.nd ? ', updating…' : '') : escapeHtml(p.zip ? p.zip + ', ' : '') + (state.busy ? 'updating…' : src ? 'updated ' + timeStamp(src.at) : 'not loaded yet')}</span></button>${dt}<button class="ib${state.busy ? ' spin' : ''}" data-do="refresh" aria-label="Refresh">${UI_ICONS.re}<span class="lb">Refresh</span></button><button class="ib" data-do="share" aria-label="Share a picture">${UI_ICONS.sh}<span class="lb">Share</span></button><button class="ib" data-do="settings" aria-label="Settings">${UI_ICONS.se}<span class="lb">Settings</span></button></header>`;
+  if (!shownModel)
     return (
       head +
-      `<main class="load">${S.busy ? 'Getting the forecast from weather.gov…' : `<div>${S.err == 'far' ? 'weather.gov has no forecast for this spot. It covers the United States only.' : S.err ? 'weather.gov didn’t answer. Check your connection, then try again.' : 'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`
+      `<main class="load">${state.busy ? 'Getting the forecast from weather.gov…' : `<div>${state.err == 'far' ? 'weather.gov has no forecast for this spot. It covers the United States only.' : state.err ? 'weather.gov didn’t answer. Check your connection, then try again.' : 'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`
     );
-  const warn = SNAP
-    ? `<div class="warn">${esc(SNAP.note)}</div>`
-    : S.err
-      ? `<div class="warn">weather.gov isn’t answering right now. This is the forecast from ${stamp(src.at)}. ${unsure() ? 'Storm warnings can’t be checked either. ' : ''}Tap refresh to try again.</div>`
-      : S.busy && S.late && nowMs() - src.at > 20 * 6e4
-        ? `<div class="warn">Still waiting for weather.gov. This is the forecast from ${stamp(src.at)}.${alOld() ? ' Storm warnings haven’t been checked yet.' : ''}</div>`
-        : old && !S.busy
-          ? `<div class="warn">This forecast is from ${stamp(src.at)}. Tap refresh for a new one.</div>`
-          : unsure()
+  const warn = PREVIEW_SNAPSHOT
+    ? `<div class="warn">${escapeHtml(PREVIEW_SNAPSHOT.note)}</div>`
+    : state.err
+      ? `<div class="warn">weather.gov isn’t answering right now. This is the forecast from ${timeStamp(src.at)}. ${alertsUnsure() ? 'Storm warnings can’t be checked either. ' : ''}Tap refresh to try again.</div>`
+      : state.busy && state.late && nowMs() - src.at > 20 * 6e4
+        ? `<div class="warn">Still waiting for weather.gov. This is the forecast from ${timeStamp(src.at)}.${alertsAreOld() ? ' Storm warnings haven’t been checked yet.' : ''}</div>`
+        : old && !state.busy
+          ? `<div class="warn">This forecast is from ${timeStamp(src.at)}. Tap refresh for a new one.</div>`
+          : alertsUnsure()
             ? '<div class="warn">weather.gov isn’t answering about storm warnings right now, so ' +
-              (alerts().some(a => !a.air)
-                ? `the one shown is from ${stamp(S.al[id(p)].at)} and may have changed`
+              (alertsNow().some(a => !a.air)
+                ? `the one shown is from ${timeStamp(state.al[placeKey(p)].at)} and may have changed`
                 : 'none are shown') +
               '.</div>'
             : '';
-  const bar = alertBar(alerts(), nowMs(), src.tz),
-    sayI = p => `<div class="say"><span>${M.line}${safe(adjNote, M)}</span>${infoB(p)}</div>`,
-    W = `<div id="wh">${safe(wheel, M, S.sel)}</div>`;
-  const nav = `<nav aria-label="Views">${tabs()
+  const bar = alertBar(alertsNow(), nowMs(), src.tz),
+    sayI = p =>
+      `<div class="say"><span>${shownModel.line}${drawSafely(adjNote, shownModel)}</span>${infoButton(p)}</div>`,
+    W = `<div id="wh">${drawSafely(drawWheel, shownModel, state.sel)}</div>`;
+  const nav = `<nav aria-label="Views">${tabsShown()
     .map(
       i =>
-        `<button data-tab="${i}" class="${i == S.tab ? 'on' : ''}"${i == S.tab ? ' aria-current="page"' : ''}>${I.tabs[i]}${TAB_NAMES[i]}</button>`
+        `<button data-tab="${i}" class="${i == state.tab ? 'on' : ''}"${i == state.tab ? ' aria-current="page"' : ''}>${UI_ICONS.tabs[i]}${TAB_NAMES[i]}</button>`
     )
     .join('')}</nav>`;
   const top = bar + warn,
     where = { lat: src.lat, lon: src.lon },
     ms = Math.floor(nowMs() / 6e4) * 6e4,
-    moon = k => safe(moonView, ms, where, src.tz, S.moon, k),
+    moon = k => drawSafely(moonView, ms, where, src.tz, state.moon, k),
     SR = (on, all) =>
-      skyRows(M, ms, where, src.tz, { t: S.dark, face: S.face, moon: S.moon, cl: S.cl }, on, all),
-    row = (k, P) => `<section class="gds">${safe(SR(P ? x => P.includes(x) : () => true)[k])}</section>`;
-  if (S.tab == MY_PAGE_TAB) {
+      skyRows(
+        shownModel,
+        ms,
+        where,
+        src.tz,
+        { t: state.dark, face: state.face, moon: state.moon, cl: state.cl },
+        on,
+        all
+      ),
+    row = (k, P) =>
+      `<section class="gds">${drawSafely(SR(P ? x => P.includes(x) : () => true)[k])}</section>`;
+  if (state.tab == MY_PAGE_TAB) {
     const m = myPage(L, { W, moon, row }),
-      t = head + top + sayI(MY_PAGE_TAB) + (S.ed ? `<div class="edt">${edit(MY_PAGE_TAB)}</div>` : '');
+      t =
+        head +
+        top +
+        sayI(MY_PAGE_TAB) +
+        (state.ed ? `<div class="edt">${editButton(MY_PAGE_TAB)}</div>` : '');
     PT.parts.top = t;
     PT.key += nav;
     const T = `<div data-part="top" class="ct0">${PT.parts.top}</div>`;
@@ -174,17 +193,17 @@ function view() {
       ? nav + `<main class="my">${T}${m}</main>`
       : T + `<main class="my">${m}</main>` + (L == 'desk' ? '' : nav);
   }
-  const p0 = partsOf(S.tab < 3 && L == 'desk' ? 0 : S.tab),
-    some = p0.some(x => on(x[0])),
-    end = S.tab == 3 ? '' : edit(S.tab),
-    say = some ? sayI(S.tab) : sayI(S.tab).replace(/<button[^]*<\/button>/, ''),
-    inf = h => withInfo(h, S.tab, L != 'phone'),
-    only = h => (some ? h : bare(S.tab));
-  const gd = on('doing') ? safe(ahead, M, S.act) : '',
-    jb = on('jobs') ? safe(houseNow) : '',
-    wh = on('wheel') ? W : '',
+  const p0 = partsOf(state.tab < 3 && L == 'desk' ? 0 : state.tab),
+    some = p0.some(x => partOn(x[0])),
+    end = state.tab == 3 ? '' : editButton(state.tab),
+    say = some ? sayI(state.tab) : sayI(state.tab).replace(/<button[^]*<\/button>/, ''),
+    inf = h => withInfo(h, state.tab, L != 'phone'),
+    only = h => (some ? h : emptyPageNote(state.tab));
+  const gd = partOn('doing') ? drawSafely(drawBestTimesAhead, shownModel, state.act) : '',
+    jb = partOn('jobs') ? drawSafely(houseNow) : '',
+    wh = partOn('wheel') ? W : '',
     td =
-      (on('today') ? safe(today, M) : '') +
+      (partOn('today') ? drawSafely(drawToday, shownModel) : '') +
       (x => x && `<div class="xs">${x}</div>`)(
         [
           ['uvd', uvCard],
@@ -192,19 +211,22 @@ function view() {
           ['norm', normCard],
           ['nums', numsCard]
         ]
-          .filter(x => on(x[0]))
-          .map(x => safe(x[1], M))
+          .filter(x => partOn(x[0]))
+          .map(x => drawSafely(x[1], shownModel))
           .join('')
       ),
-    fv = on('five') ? safe(five, M, safe(dayIcons, M, S.act)) : '',
-    cv = (w, h, s) => safe(curves, M, w, h, s, CHART_KEYS.filter(on), 1),
+    fv = partOn('five')
+      ? drawSafely(drawFiveDays, shownModel, drawSafely(dayIcons, shownModel, state.act))
+      : '',
+    cv = (w, h, s) => drawSafely(drawCurves, shownModel, w, h, s, CHART_KEYS.filter(partOn), 1),
     sv = (x => (x && L != 'desk' ? inf(x) : x))(
-      (on('seven') ? safe(seven, M, S.act7 && safe(weekIcons, M, S.act)) : '') +
-        (on('heat') ? safe(heat, M) : '')
+      (partOn('seven')
+        ? drawSafely(drawSevenDays, shownModel, state.act7 && drawSafely(weekIcons, shownModel, state.act))
+        : '') + (partOn('heat') ? drawSafely(drawHeatmaps, shownModel) : '')
     ),
     sky = () => {
-      const R = SR(on, L == 'desk'),
-        [c, m, s] = ['clouds', 'moon', 'sky'].map(k => safe(R[k]));
+      const R = SR(partOn, L == 'desk'),
+        [c, m, s] = ['clouds', 'moon', 'sky'].map(k => drawSafely(R[k]));
       return (
         withInfo('<h2>Sky</h2>', 4) +
         (L == 'phone'
@@ -217,14 +239,14 @@ function view() {
             : `<div>${c + m}</div><div>${s}</div>`)
       );
     },
-    rd = () => (on('radar') ? inf(safe(radar, L)) : bare(3));
-  if (L == 'desk' && S.tab > 2)
+    rd = () => (partOn('radar') ? inf(drawSafely(drawRadar, L)) : emptyPageNote(3));
+  if (L == 'desk' && state.tab > 2)
     return (
       head +
       top +
-      (S.tab == 3
+      (state.tab == 3
         ? `<main class="radv">${rd()}</main>`
-        : `<main class="skyv">${some ? sky() : bare(4)}</main>${some ? `<div class="edb">${end}</div>` : ''}`)
+        : `<main class="skyv">${some ? sky() : emptyPageNote(4)}</main>${some ? `<div class="edb">${end}</div>` : ''}`)
     );
   if (L == 'desk')
     return (
@@ -241,32 +263,33 @@ function view() {
             .filter(Boolean)
             .map(x => `<div>${x}</div>`)
             .join('')}</main><div class="edb">${end}</div>`
-        : `<main>${bare(0)}</main>`)
+        : `<main>${emptyPageNote(0)}</main>`)
     );
   if (L == 'side')
     return (
       nav +
       [
         () =>
-          `<main class="v0">${wh}<div class="col">${head + top + say + (some ? gd + jb + td + end : bare(0))}</div></main>`,
+          `<main class="v0">${wh}<div class="col">${head + top + say + (some ? gd + jb + td + end : emptyPageNote(0))}</div></main>`,
         () =>
-          `<main class="v1">${head + top}${some ? `<div class="two">${inf([fv, cv(380, 50, 42)].filter(Boolean).join(''))}</div>${end}` : bare(1)}</main>`,
-        () => `<main class="v2">${head + top + (sv ? sv + end : bare(2))}</main>`,
+          `<main class="v1">${head + top}${some ? `<div class="two">${inf([fv, cv(380, 50, 42)].filter(Boolean).join(''))}</div>${end}` : emptyPageNote(1)}</main>`,
+        () => `<main class="v2">${head + top + (sv ? sv + end : emptyPageNote(2))}</main>`,
         () => `<main class="radv">${head + top + rd()}</main>`,
-        () => `<main>${head + top}${some ? `<div class="skyv">${sky()}</div>${end}` : bare(4)}</main>`
-      ][S.tab]()
+        () =>
+          `<main>${head + top}${some ? `<div class="skyv">${sky()}</div>${end}` : emptyPageNote(4)}</main>`
+      ][state.tab]()
     );
   return (
     head +
     top +
     [
-      () => say + `<main>${some ? gd + jb + wh + td + end : bare(0)}</main>`,
-      () => `<main>${some ? inf(fv + cv()) + end : bare(1)}</main>`,
+      () => say + `<main>${some ? gd + jb + wh + td + end : emptyPageNote(0)}</main>`,
+      () => `<main>${some ? inf(fv + cv()) + end : emptyPageNote(1)}</main>`,
       () =>
-        `<main${sv ? ' class="v7"' : ''}>${sv ? sv.replace('<button class="inf"', x => editI(2) + x) : bare(2)}</main>`,
+        `<main${sv ? ' class="v7"' : ''}>${sv ? sv.replace('<button class="inf"', x => editIcon(2) + x) : emptyPageNote(2)}</main>`,
       () => `<main class="radv">${rd()}</main>`,
-      () => `<main>${some ? `<section>${sky()}</section>` + end : bare(4)}</main>`
-    ][S.tab]() +
+      () => `<main>${some ? `<section>${sky()}</section>` + end : emptyPageNote(4)}</main>`
+    ][state.tab]() +
     nav
   );
 }

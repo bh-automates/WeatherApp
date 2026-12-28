@@ -1,10 +1,13 @@
-// ---- your own jobs and activities: what one can hold, the ready-made ones to start from, and how each rule is worked out and said ----
+// ---- your own jobs and activities: what one can hold, the ready-made ones to start from, and how each rule
+// is worked out and said ----
 // An activity has the same limits as the ten that came with the app. A job follows one of three rules (ty):
 //  good: a stretch of weather that suits it, with the same kinds of limits
-//  ev:   some weather (e) of at least v, and at most vx. at says when to do the job: b before it, d while it lasts, a after it, s hold off until hrs hours after it
+// ev: some weather (e) of at least v, and at most vx. at says when to do the job: b before it, d while it
+// lasts, a after it, s hold off until hrs hours after it
 //  dry:  less than v inches of rain over the next days, and highs of at least hi
-// mo: 'grow' is mild days with no frost, two numbers are the first and last month, and nothing is all year. rest: days it stays away once ticked off
-const EV = {
+// mo: 'grow' is mild days with no frost, two numbers are the first and last month, and nothing is all year.
+// rest: days it stays away once ticked off
+const EVENT_KINDS = {
     rain: ['Rain', 'in', 0.05, 5],
     snow: ['Snow or ice', 'in', 0.1, 24],
     wind: ['Strong wind', 'mph', 15, 90],
@@ -12,10 +15,20 @@ const EV = {
     hot: ['Heat', '°', 50, 120],
     storm: ['Thunderstorms', '', 0, 0]
   },
-  EV0 = { rain: 0.25, snow: 1, wind: 35, cold: 32, hot: 90 };
-const LITS = { day: 'Daylight', gold: 'Near sunrise and sunset', night: 'After dark', any: 'Any time' },
-  ATS = { b: 'Before it starts', d: 'While it lasts', a: 'Once it’s over', s: 'Hold off until it’s over' },
-  MON = [
+  EVENT_DEFAULTS = { rain: 0.25, snow: 1, wind: 35, cold: 32, hot: 90 };
+const LIGHT_CHOICES = {
+    day: 'Daylight',
+    gold: 'Near sunrise and sunset',
+    night: 'After dark',
+    any: 'Any time'
+  },
+  EVENT_TIMINGS = {
+    b: 'Before it starts',
+    d: 'While it lasts',
+    a: 'Once it’s over',
+    s: 'Hold off until it’s over'
+  },
+  MONTH_NAMES = [
     'January',
     'February',
     'March',
@@ -29,10 +42,11 @@ const LITS = { day: 'Daylight', gold: 'Near sunrise and sunset', night: 'After d
     'November',
     'December'
   ];
-const WIDE = { f: [-40, 120], w: [0, 60], sky: [0, 100] },
-  MAXOWN = 30,
-  ownKey = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-// ---- a rule is only ever made of the parts named here, each kept within its limits. Everything typed, saved or sent by someone else goes through this ----
+const WIDEST_LIMITS = { f: [-40, 120], w: [0, 60], sky: [0, 100] },
+  MAX_OWN_ITEMS = 30,
+  hasOwnKey = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+// ---- a rule is only ever made of the parts named here, each kept within its limits. Everything typed, saved
+// or sent by someone else goes through this ----
 const cleanName = v =>
   typeof v != 'string'
     ? ''
@@ -47,7 +61,7 @@ const cleanName = v =>
         .trim()
         .replace(/^.{40}.*$/su, t => [...t].slice(0, 40).join(''))
         .trim();
-const numIn = (v, lo, hi, dec) => {
+const numberWithin = (v, lo, hi, dec) => {
   if ((typeof v != 'number' && typeof v != 'string') || String(v).trim() === '' || !Number.isFinite(+v))
     return null;
   const x = Math.min(hi, Math.max(lo, +v));
@@ -63,20 +77,20 @@ function cleanItem(x, job) {
   if (!x || typeof x != 'object' || Array.isArray(x)) return null;
   const n = cleanName(x.n);
   if (!n) return null;
-  const o = { n, ic: typeof x.ic == 'string' && ownKey(ICO, x.ic) ? x.ic : 'star' };
-  if (typeof x.l == 'string' && LIBK.has((job ? 'j.' : 'a.') + x.l)) o.l = x.l;
-  const lim = (f, z) => numIn(x[f], LIM[f][2], LIM[f][3]) ?? z,
+  const o = { n, ic: typeof x.ic == 'string' && hasOwnKey(ICONS, x.ic) ? x.ic : 'star' };
+  if (typeof x.l == 'string' && LIBRARY_KEYS.has((job ? 'j.' : 'a.') + x.l)) o.l = x.l;
+  const lim = (f, z) => numberWithin(x[f], LIMIT_FIELDS[f][2], LIMIT_FIELDS[f][3]) ?? z,
     pair = f => {
       const v = Array.isArray(x[f]) ? x[f] : [],
-        a = numIn(v[0], LIM[f][2], LIM[f][3]) ?? WIDE[f][0],
-        b = numIn(v[1], LIM[f][2], LIM[f][3]) ?? WIDE[f][1];
+        a = numberWithin(v[0], LIMIT_FIELDS[f][2], LIMIT_FIELDS[f][3]) ?? WIDEST_LIMITS[f][0],
+        b = numberWithin(v[1], LIMIT_FIELDS[f][2], LIMIT_FIELDS[f][3]) ?? WIDEST_LIMITS[f][1];
       return a > b ? [b, a] : [a, b];
     };
   if (job) {
     o.ty = ['good', 'ev', 'dry'].includes(x.ty) ? x.ty : 'good';
     const m = cleanMo(x.mo);
     if (m) o.mo = m;
-    const r = numIn(x.rest, 0, 365);
+    const r = numberWithin(x.rest, 0, 365);
     if (r) o.rest = r;
   }
   if (!job || o.ty == 'good') {
@@ -94,7 +108,7 @@ function cleanItem(x, job) {
     const k = pair('sky');
     if (k[0] > 0 || k[1] < 100) o.sky = k;
     o.r = lim('r', 2);
-    o.lit = typeof x.lit == 'string' && ownKey(LITS, x.lit) ? x.lit : 'day';
+    o.lit = typeof x.lit == 'string' && hasOwnKey(LIGHT_CHOICES, x.lit) ? x.lit : 'day';
     if (o.lit == 'night') {
       const v = lim('moon');
       if (v != null) o.moon = v;
@@ -112,66 +126,76 @@ function cleanItem(x, job) {
       }
     }
   } else if (o.ty == 'ev') {
-    o.e = typeof x.e == 'string' && ownKey(EV, x.e) ? x.e : 'rain';
-    o.at = typeof x.at == 'string' && ownKey(ATS, x.at) ? x.at : 'b';
+    o.e = typeof x.e == 'string' && hasOwnKey(EVENT_KINDS, x.e) ? x.e : 'rain';
+    o.at = typeof x.at == 'string' && hasOwnKey(EVENT_TIMINGS, x.at) ? x.at : 'b';
     if (o.e != 'storm') {
-      const E = EV[o.e],
+      const E = EVENT_KINDS[o.e],
         d = E[1] == 'in';
-      o.v = numIn(x.v, E[2], E[3], d) ?? EV0[o.e];
+      o.v = numberWithin(x.v, E[2], E[3], d) ?? EVENT_DEFAULTS[o.e];
       if (d) {
-        const y = numIn(x.vx, E[2], E[3], 1);
+        const y = numberWithin(x.vx, E[2], E[3], 1);
         if (y != null && y > o.v) o.vx = y;
       }
     }
-    if (o.at == 's') o.hrs = numIn(x.hrs, 0, 96) ?? 24;
+    if (o.at == 's') o.hrs = numberWithin(x.hrs, 0, 96) ?? 24;
   } else {
-    o.v = numIn(x.v, 0.05, 5, 1) ?? 0.25;
-    o.days = numIn(x.days, 1, 6) ?? 3;
-    const h = numIn(x.hi, -40, 110);
+    o.v = numberWithin(x.v, 0.05, 5, 1) ?? 0.25;
+    o.days = numberWithin(x.days, 1, 6) ?? 3;
+    const h = numberWithin(x.hi, -40, 110);
     if (h != null) o.hi = h;
   }
   return o;
 }
 // ---- the ready-made list. [key, name, icon, rule] ----
-const GO = (o, ty = 'good') => ({ ty, ...o }),
-  E_ = (e, at, v, o) => ({ ty: 'ev', e, at, v, ...o }),
-  DRY = (v, days, hi, o) => ({ ty: 'dry', v, days, hi, ...o });
-const LIBJ = [
+const goodRule = (o, ty = 'good') => ({ ty, ...o }),
+  eventRule = (e, at, v, o) => ({ ty: 'ev', e, at, v, ...o }),
+  dryRule = (v, days, hi, o) => ({ ty: 'dry', v, days, hi, ...o });
+const JOB_LIBRARY = [
   [
     'Yard and garden',
     [
-      ['garden', 'Water the garden', 'can', DRY(0.25, 4, 75, { rest: 3 })],
-      ['trees', 'Give young trees a deep soak', 'tree', DRY(0.5, 5, 70, { rest: 7 })],
-      ['seed', 'Spread grass seed', 'sprout', E_('rain', 'b', 0.1, { vx: 0.75, mo: 'grow', rest: 30 })],
-      ['feed', 'Fertilize the lawn', 'leaf', E_('rain', 'b', 0.1, { vx: 0.5, mo: 'grow', rest: 42 })],
-      ['weeds', 'Pull weeds while the soil is soft', 'pot', E_('rain', 'a', 0.25, { mo: 'grow', rest: 5 })],
+      ['garden', 'Water the garden', 'can', dryRule(0.25, 4, 75, { rest: 3 })],
+      ['trees', 'Give young trees a deep soak', 'tree', dryRule(0.5, 5, 70, { rest: 7 })],
+      [
+        'seed',
+        'Spread grass seed',
+        'sprout',
+        eventRule('rain', 'b', 0.1, { vx: 0.75, mo: 'grow', rest: 30 })
+      ],
+      ['feed', 'Fertilize the lawn', 'leaf', eventRule('rain', 'b', 0.1, { vx: 0.5, mo: 'grow', rest: 42 })],
+      [
+        'weeds',
+        'Pull weeds while the soil is soft',
+        'pot',
+        eventRule('rain', 'a', 0.25, { mo: 'grow', rest: 5 })
+      ],
       [
         'spray',
         'Spray the weeds',
         'drop',
-        GO({ f: [60, 85], w: [0, 8], p: 20, da: 24, r: 2, mo: 'grow', rest: 14 })
+        goodRule({ f: [60, 85], w: [0, 8], p: 20, da: 24, r: 2, mo: 'grow', rest: 14 })
       ],
       [
         'trim',
         'Trim the hedges',
         'leaf',
-        GO({ f: [45, 85], w: [0, 15], p: 20, db: 12, da: 24, r: 2, mo: 'grow', rest: 30 })
+        goodRule({ f: [45, 85], w: [0, 15], p: 20, db: 12, da: 24, r: 2, mo: 'grow', rest: 30 })
       ],
       [
         'plant',
         'Plant before a gentle rain',
         'flower',
-        GO({ f: [50, 80], w: [0, 15], p: 25, soon: 2, r: 2, mo: 'grow', rest: 7 })
+        goodRule({ f: [50, 80], w: [0, 15], p: 25, soon: 2, r: 2, mo: 'grow', rest: 7 })
       ],
-      ['cover', 'Cover the plants before frost', 'flower', E_('cold', 'b', 35, { mo: [4, 10] })],
-      ['potted', 'Bring the potted plants in', 'pot', E_('cold', 'b', 45, { mo: [9, 11], rest: 3 })],
+      ['cover', 'Cover the plants before frost', 'flower', eventRule('cold', 'b', 35, { mo: [4, 10] })],
+      ['potted', 'Bring the potted plants in', 'pot', eventRule('cold', 'b', 45, { mo: [9, 11], rest: 3 })],
       [
         'leaves',
         'Rake the leaves while they’re dry',
         'rake',
-        GO({ f: [35, 75], w: [0, 12], p: 20, db: 24, r: 2, mo: [10, 12], rest: 7 })
+        goodRule({ f: [35, 75], w: [0, 12], p: 20, db: 24, r: 2, mo: [10, 12], rest: 7 })
       ],
-      ['sticks', 'Pick up fallen branches', 'tree', E_('wind', 'a', 40)]
+      ['sticks', 'Pick up fallen branches', 'tree', eventRule('wind', 'a', 40)]
     ]
   ],
   [
@@ -181,85 +205,85 @@ const LIBJ = [
         'gutters',
         'Clean the gutters before rain',
         'ladder',
-        GO({ f: [38, 85], w: [0, 12], p: 20, db: 24, soon: 5, r: 2, rest: 90 })
+        goodRule({ f: [38, 85], w: [0, 12], p: 20, db: 24, soon: 5, r: 2, rest: 90 })
       ],
       [
         'laundry',
         'Hang laundry outside',
         'shirt',
-        GO({ f: [50, 100], w: [3, 18], p: 10, dew: 65, r: 4, rest: 2 })
+        goodRule({ f: [50, 100], w: [3, 18], p: 10, dew: 65, r: 4, rest: 2 })
       ],
       [
         'glass',
         'Wash the windows',
         'window',
-        GO({ f: [45, 80], w: [0, 12], p: 15, sky: [40, 100], da: 24, r: 2, rest: 60 })
+        goodRule({ f: [45, 80], w: [0, 12], p: 15, sky: [40, 100], da: 24, r: 2, rest: 60 })
       ],
       [
         'stain',
         'Stain the deck',
         'paint',
-        GO({ f: [50, 85], w: [0, 12], p: 15, dew: 65, db: 48, da: 48, r: 4, mo: [4, 10], rest: 180 })
+        goodRule({ f: [50, 85], w: [0, 12], p: 15, dew: 65, db: 48, da: 48, r: 4, mo: [4, 10], rest: 180 })
       ],
       [
         'seal',
         'Seal the driveway',
         'paint',
-        GO({ f: [55, 90], w: [0, 15], p: 15, db: 24, da: 48, r: 4, mo: [5, 9], rest: 300 })
+        goodRule({ f: [55, 90], w: [0, 15], p: 15, db: 24, da: 48, r: 4, mo: [5, 9], rest: 300 })
       ],
-      ['drains', 'Clear the drains and downspouts', 'rake', E_('rain', 'b', 0.75, { rest: 7 })],
-      ['sump', 'Check the sump pump', 'drop', E_('rain', 'b', 1.5, { rest: 7 })],
-      ['hoses', 'Unhook and drain the hoses', 'tap', E_('cold', 'b', 28, { mo: [9, 12], rest: 120 })],
-      ['power', 'Charge phones for a power cut', 'bolt', E_('wind', 'b', 50)]
+      ['drains', 'Clear the drains and downspouts', 'rake', eventRule('rain', 'b', 0.75, { rest: 7 })],
+      ['sump', 'Check the sump pump', 'drop', eventRule('rain', 'b', 1.5, { rest: 7 })],
+      ['hoses', 'Unhook and drain the hoses', 'tap', eventRule('cold', 'b', 28, { mo: [9, 12], rest: 120 })],
+      ['power', 'Charge phones for a power cut', 'bolt', eventRule('wind', 'b', 50)]
     ]
   ],
   [
     'Car',
     [
-      ['car', 'Wash the car', 'car', GO({ f: [45, 95], w: [0, 15], p: 20, da: 48, r: 2, rest: 7 })],
+      ['car', 'Wash the car', 'car', goodRule({ f: [45, 95], w: [0, 15], p: 20, da: 48, r: 2, rest: 7 })],
       [
         'roadsalt',
         'Rinse the road salt off the car',
         'car',
-        GO({ f: [36, 60], w: [0, 20], p: 20, da: 24, r: 2, mo: [12, 3], rest: 10 })
+        goodRule({ f: [36, 60], w: [0, 20], p: 20, da: 24, r: 2, mo: [12, 3], rest: 10 })
       ],
-      ['garage', 'Put the car under cover', 'car', E_('storm', 'b')],
-      ['street', 'Move the car for the plows', 'car', E_('snow', 'b', 3)],
-      ['heater', 'Plug in the engine heater', 'therm', E_('cold', 'b', 0)]
+      ['garage', 'Put the car under cover', 'car', eventRule('storm', 'b')],
+      ['street', 'Move the car for the plows', 'car', eventRule('snow', 'b', 3)],
+      ['heater', 'Plug in the engine heater', 'therm', eventRule('cold', 'b', 0)]
     ]
   ],
   [
     'Snow and cold',
     [
-      ['roof', 'Rake snow off the roof', 'house', E_('snow', 'a', 8)],
-      ['wood', 'Bring in firewood', 'flame', E_('snow', 'b', 3)],
-      ['vents', 'Clear the furnace vent', 'flake', E_('snow', 'a', 6)],
-      ['hydrant', 'Dig out the mailbox', 'package', E_('snow', 'a', 4)]
+      ['roof', 'Rake snow off the roof', 'house', eventRule('snow', 'a', 8)],
+      ['wood', 'Bring in firewood', 'flame', eventRule('snow', 'b', 3)],
+      ['vents', 'Clear the furnace vent', 'flake', eventRule('snow', 'a', 6)],
+      ['hydrant', 'Dig out the mailbox', 'package', eventRule('snow', 'a', 4)]
     ]
   ],
   [
     'Pets and people',
     [
-      ['dogheat', 'Walk the dog before the heat', 'dog', E_('hot', 'b', 85)],
-      ['dogcold', 'Keep the dog’s walks short', 'dog', E_('cold', 'd', 15)],
-      ['petsin', 'Bring the pets inside', 'dog', E_('cold', 'b', 25)],
-      ['feeder', 'Fill the bird feeder', 'bird', E_('snow', 'b', 2, { rest: 2 })],
-      ['snowpants', 'Find the boots and snow pants', 'baby', E_('snow', 'b', 1, { rest: 3 })],
-      ['neighbor', 'Check on a neighbor', 'heart', E_('hot', 'd', 98)],
-      ['pool', 'Fill the kiddie pool', 'drop', GO({ f: [82, 105], w: [0, 12], p: 20, r: 3 })]
+      ['dogheat', 'Walk the dog before the heat', 'dog', eventRule('hot', 'b', 85)],
+      ['dogcold', 'Keep the dog’s walks short', 'dog', eventRule('cold', 'd', 15)],
+      ['petsin', 'Bring the pets inside', 'dog', eventRule('cold', 'b', 25)],
+      ['feeder', 'Fill the bird feeder', 'bird', eventRule('snow', 'b', 2, { rest: 2 })],
+      ['snowpants', 'Find the boots and snow pants', 'baby', eventRule('snow', 'b', 1, { rest: 3 })],
+      ['neighbor', 'Check on a neighbor', 'heart', eventRule('hot', 'd', 98)],
+      ['pool', 'Fill the kiddie pool', 'drop', goodRule({ f: [82, 105], w: [0, 12], p: 20, r: 3 })]
     ]
   ],
   [
     'Trash and patio',
     [
-      ['bins', 'Tie the bin lids down', 'bin', E_('wind', 'b', 30)],
-      ['umbrella', 'Close the patio umbrella', 'shade', E_('storm', 'b')],
-      ['cushions', 'Bring the cushions in', 'table', E_('rain', 'b', 0.1)],
-      ['grillclean', 'Clean the grill', 'grill', GO({ f: [50, 90], w: [0, 15], p: 20, r: 2, rest: 45 })]
+      ['bins', 'Tie the bin lids down', 'bin', eventRule('wind', 'b', 30)],
+      ['umbrella', 'Close the patio umbrella', 'shade', eventRule('storm', 'b')],
+      ['cushions', 'Bring the cushions in', 'table', eventRule('rain', 'b', 0.1)],
+      ['grillclean', 'Clean the grill', 'grill', goodRule({ f: [50, 90], w: [0, 15], p: 20, r: 2, rest: 45 })]
     ]
   ]
 ];
-const LIBA = [
+const ACTIVITY_LIBRARY = [
   [
     'Games and wheels',
     [
@@ -337,21 +361,25 @@ const LIBA = [
     ]
   ]
 ];
-const LIBK = new Set([
-  ...LIBJ.flatMap(g => g[1].map(x => 'j.' + x[0])),
-  ...LIBA.flatMap(g => g[1].map(x => 'a.' + x[0]))
+const LIBRARY_KEYS = new Set([
+  ...JOB_LIBRARY.flatMap(g => g[1].map(x => 'j.' + x[0])),
+  ...ACTIVITY_LIBRARY.flatMap(g => g[1].map(x => 'a.' + x[0]))
 ]);
 const libItem = (job, k) => {
-  const x = (job ? LIBJ : LIBA).flatMap(g => g[1]).find(x => x[0] == k);
+  const x = (job ? JOB_LIBRARY : ACTIVITY_LIBRARY).flatMap(g => g[1]).find(x => x[0] == k);
   return x ? cleanItem({ l: x[0], n: x[1], ic: x[2], ...x[3] }, job) : null;
 };
 // ---- a person's own items join the ones that came with the app, so every screen treats them alike ----
-const ACT0 = ACT.length,
-  JOBS0 = JOBS.length;
+const READY_ACTIVITY_COUNT = ACTIVITIES.length,
+  READY_JOB_COUNT = HOUSE_JOBS.length;
 // ---- the form: make one, copy one or change one ----
-const GOOD0 = { f: [50, 85], w: [0, 15], p: 20, r: 2, lit: 'day' },
-  RULE0 = { good: GOOD0, ev: { e: 'rain', at: 'b', v: 0.25, vx: null }, dry: { v: 0.25, days: 3, hi: 75 } };
-const LEFT = {
+const DEFAULT_GOOD_RULE = { f: [50, 85], w: [0, 15], p: 20, r: 2, lit: 'day' },
+  DEFAULT_RULES = {
+    good: DEFAULT_GOOD_RULE,
+    ev: { e: 'rain', at: 'b', v: 0.25, vx: null },
+    dry: { v: 0.25, days: 3, hi: 75 }
+  };
+const LEFT_OUT_OF_COPIES = {
   salt: 'The original also says when it’s too cold for plain salt. A copy leaves that out.',
   shovel: 'The original also says when the snow will harden. A copy leaves that out.',
   mow: 'The original picks a weekend day when it can. A copy lists each good day.',

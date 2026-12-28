@@ -9,27 +9,27 @@ const partsFor = d => {
   ];
 };
 // a value weather.gov left out stays null and shows as a dash, never as zero
-const some = f => a => {
+const ignoringBlanks = f => a => {
     a = a.filter(x => x != null);
     return a.length ? f(a) : null;
   },
-  avg = some(a => a.reduce((x, y) => x + y, 0) / a.length),
-  max = some(a => Math.max(...a)),
-  min = some(a => Math.min(...a));
-const val = (v, u = '') => (v == null ? '–' : v + u);
-const hr = (h, s) => (h % 12 || 12) + (s ? (h < 12 ? 'a' : 'p') : h < 12 ? ' AM' : ' PM');
-const mode = some(a => {
+  average = ignoringBlanks(a => a.reduce((x, y) => x + y, 0) / a.length),
+  highest = ignoringBlanks(a => Math.max(...a)),
+  lowest = ignoringBlanks(a => Math.min(...a));
+const valueText = (v, u = '') => (v == null ? '–' : v + u);
+const hourLabel = (h, s) => (h % 12 || 12) + (s ? (h < 12 ? 'a' : 'p') : h < 12 ? ' AM' : ' PM');
+const mostCommon = ignoringBlanks(a => {
   const c = {};
   a.forEach(x => (c[x] = (c[x] || 0) + 1));
   return Object.keys(c).sort((x, y) => c[y] - c[x])[0];
 });
-const day = d => {
+const shortDay = d => {
   const x = new Date(d + 'T12:00Z');
   return SHORT_DAY_NAMES[x.getUTCDay()] + ' ' + x.getUTCDate();
 };
-const Cap1 = w => w[0].toUpperCase() + w.slice(1);
+const capitalizeFirst = w => w[0].toUpperCase() + w.slice(1);
 const nextDate = d => new Date(+new Date(d + 'T12:00Z') + 864e5).toISOString().slice(0, 10);
-function sun(date, lat, lon, off) {
+function sunTimes(date, lat, lon, off) {
   // sunrise and sunset in local decimal hours
   const r = Math.PI / 180,
     n = Math.floor((new Date(date + 'T12:00Z') - new Date(date.slice(0, 4) + '-01-01T00:00Z')) / 864e5) + 1;
@@ -54,7 +54,7 @@ function sun(date, lat, lon, off) {
   const noon = (720 - 4 * lon - eq) / 60 + off;
   return [noon - ha / 15, noon + ha / 15];
 }
-const clock = x => {
+const clockText = x => {
   if (!isFinite(x)) return '–';
   let h = Math.floor(x),
     m = Math.round((x - h) * 60);
@@ -65,18 +65,20 @@ const clock = x => {
   return (h % 12 || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM');
 };
 // humidity in percent from the dew point and the temperature
-const humAt = (dew, t) => {
+const humidityFrom = (dew, t) => {
   const e = f => {
     const c = (f - 32) / 1.8;
     return Math.exp((17.625 * c) / (243.04 + c));
   };
   return Math.min(100, (100 * e(dew)) / e(t));
 };
-// ---- feels like. The temperature shown is always weather.gov's own; only 'feels like' is worked out here ----
+// ---- feels like. The temperature shown is always weather.gov's own; only 'feels like' is worked out here
+// ----
 // wind chill, as in the chart: the National Weather Service gives it up to 50 degrees and for wind over 3 mph
-const chill = (t, v) =>
+const windChill = (t, v) =>
   v > 3 && t <= 50 ? Math.min(t, 35.74 + 0.6215 * t - 35.75 * v ** 0.16 + 0.4275 * t * v ** 0.16) : t;
-// the National Weather Service's heat index, the way its Weather Prediction Center works it out. rh is humidity in percent
+// the National Weather Service's heat index, the way its Weather Prediction Center works it out. rh is
+// humidity in percent
 function heatIndex(t, rh) {
   const e = (t + 0.5 * (t + 61 + (t - 68) * 1.2 + rh * 0.094)) / 2;
   if (e < 80) return e;
@@ -94,35 +96,39 @@ function heatIndex(t, rh) {
   if (rh > 85 && t <= 87) h += (((rh - 85) / 10) * (87 - t)) / 5;
   return h;
 }
-// no jumps: the chart up to 50, easing to 3 off by 80; daytime sun grows from 32 to 50; humidity grows from 50 and is the heat index from 80. up: is the sun up
-// wx is the wind before rounding: weather.gov's lightest steps are 2.3 and 3.45 mph, either side of the 3 mph where wind chill starts
+// no jumps: the chart up to 50, easing to 3 off by 80; daytime sun grows from 32 to 50; humidity grows from
+// 50 and is the heat index from 80. up: is the sun up
+// wx is the wind before rounding: weather.gov's lightest steps are 2.3 and 3.45 mph, either side of the 3 mph
+// where wind chill starts
 const feelsRaw = (x, up) => {
   const t = x.t,
     v = x.wx ?? x.wind,
     k = Math.max(0, Math.min(1, (80 - t) / 30)),
-    d = v == null ? 0 : 50 - chill(50, v),
+    d = v == null ? 0 : 50 - windChill(50, v),
     end = x.wind > 7 ? 3 : 0;
-  const wind = t <= 50 ? t - chill(t, v) : end + (d - end) * k,
+  const wind = t <= 50 ? t - windChill(t, v) : end + (d - end) * k,
     sun = up && t > 32 && x.sky != null ? 5 * (1 - x.sky / 100) * Math.min(1, (t - 32) / 18) : 0,
     damp =
       x.hum == null || t <= 50 ? 0 : t < 80 ? (heatIndex(80, x.hum) - 80) * (1 - k) : heatIndex(t, x.hum) - t;
   return t - wind + sun + damp;
 };
 const feelsLike = (x, up) => (x.t == null ? null : Math.round(feelsRaw(x, up)));
-const uvOf = a => {
+const peakUvOf = a => {
   const L = a.filter(x => x.uv != null);
-  return !L.length || a.some(x => x.uv == null && x.h >= 9 && x.h < 16) ? null : max(L.map(x => x.uv));
+  return !L.length || a.some(x => x.uv == null && x.h >= 9 && x.h < 16) ? null : highest(L.map(x => x.uv));
 };
-function model(src, ms, amt = { rain: 1, snow: 1 }, air, obs) {
-  // src: {hours,tz,lat,lon}; ms: the present moment; amt: which amounts to show; air: the air quality numbers, if they came; obs: the temperature right now from the stations near by, measured or worked out, if there is one
-  const z = zoned(src.tz),
+function buildModel(src, ms, amt = { rain: 1, snow: 1 }, air, obs) {
+  // src: {hours,tz,lat,lon}; ms: the present moment; amt: which amounts to show; air: the air quality
+  // numbers, if they came; obs: the temperature right now from the stations near by, measured or worked out,
+  // if there is one
+  const z = inTimeZone(src.tz),
     q = z(ms),
     nd = q.d,
     nh = q.h + q.m / 60,
     noon = Date.parse(nd + 'T12:00Z'),
     lz = z(noon),
     off = lz.h + lz.m / 60 - 12 + (lz.d > nd ? 24 : lz.d < nd ? -24 : 0),
-    s = sun(nd, src.lat, src.lon, off);
+    s = sunTimes(nd, src.lat, src.lon, off);
   const all = src.hours.map(x => ({
     ...x,
     gov: x.feels,
@@ -149,19 +155,19 @@ function model(src, ms, amt = { rain: 1, snow: 1 }, air, obs) {
       ww = w.length ? w : a;
     return {
       d,
-      snow: sumIn(w, 'snow'),
-      rain: sumIn(w, 'rain'),
-      hi: max(a.map(x => x.t).concat(!k && src.seen ? src.seen.hi : [])),
-      lo: min(a.map(x => x.t).concat(!k && src.seen ? src.seen.lo : [])),
-      dew: max(ww.map(x => x.dew)),
-      wind: max(ww.map(x => x.wind)),
-      gust: max(ww.map(x => x.gust)),
-      dir: mode(ww.map(x => x.dir)),
-      uv: uvOf(k ? a : w),
-      popD: live.length ? max(live.map(x => x.pop)) : null,
-      popN: nt.length ? max(nt.map(x => x.pop)) : null,
-      skyD: live.length ? avg(live.map(x => x.sky)) : null,
-      skyN: nt.length ? avg(nt.map(x => x.sky)) : null,
+      snow: sumOf(w, 'snow'),
+      rain: sumOf(w, 'rain'),
+      hi: highest(a.map(x => x.t).concat(!k && src.seen ? src.seen.hi : [])),
+      lo: lowest(a.map(x => x.t).concat(!k && src.seen ? src.seen.lo : [])),
+      dew: highest(ww.map(x => x.dew)),
+      wind: highest(ww.map(x => x.wind)),
+      gust: highest(ww.map(x => x.gust)),
+      dir: mostCommon(ww.map(x => x.dir)),
+      uv: peakUvOf(k ? a : w),
+      popD: live.length ? highest(live.map(x => x.pop)) : null,
+      popN: nt.length ? highest(nt.map(x => x.pop)) : null,
+      skyD: live.length ? average(live.map(x => x.sky)) : null,
+      skyN: nt.length ? average(nt.map(x => x.sky)) : null,
       per: P.map((p, pi) => {
         const night = pi == 3,
           dd = night ? nextDate(d) : d,
@@ -170,7 +176,7 @@ function model(src, ms, amt = { rain: 1, snow: 1 }, air, obs) {
           ),
           past = k == 0 && !night && nh >= p[3];
         if (!q.length) return past ? { past, empty: 1 } : null;
-        const tx = (p[4] == 'high' ? max : min)(q.map(x => x.t)),
+        const tx = (p[4] == 'high' ? highest : lowest)(q.map(x => x.t)),
           top = q.find(x => x.t === tx),
           nx = all[all.indexOf(q[q.length - 1]) + 1],
           hs = Array.from({ length: p[3] - p[2] }, (_, i) => all.find(x => x.d == dd && x.h == p[2] + i));
@@ -180,13 +186,13 @@ function model(src, ms, amt = { rain: 1, snow: 1 }, air, obs) {
           tx,
           at: tx == null ? null : top.h,
           ln: [...hs, nx].map(x => (x ? x.t : null)),
-          wind: max(q.map(x => x.wind)),
-          dir: mode(q.map(x => x.dir)),
-          sky: avg(q.map(x => x.sky)),
-          pop: max(q.map(x => x.pop)),
-          rain: sumIn(q, 'rain'),
-          snow: sumIn(q, 'snow'),
-          uv: night ? null : max(q.map(x => x.uv)),
+          wind: highest(q.map(x => x.wind)),
+          dir: mostCommon(q.map(x => x.dir)),
+          sky: average(q.map(x => x.sky)),
+          pop: highest(q.map(x => x.pop)),
+          rain: sumOf(q, 'rain'),
+          snow: sumOf(q, 'snow'),
+          uv: night ? null : highest(q.map(x => x.uv)),
           night,
           dark: pi > 1
         };
@@ -197,7 +203,7 @@ function model(src, ms, amt = { rain: 1, snow: 1 }, air, obs) {
     pk = n24.reduce((a, b) => (b.pop > a.pop ? b : a));
   const up = nh >= s[0] && nh < s[1],
     kind = pk.kind || (pk.t <= 33 ? 'snow' : 'rain'),
-    at = pk === now ? 'this hour' : 'around ' + hr(pk.h),
+    at = pk === now ? 'this hour' : 'around ' + hourLabel(pk.h),
     K = kind[0].toUpperCase() + kind.slice(1);
   const say =
     pk.pop == null
@@ -209,9 +215,10 @@ function model(src, ms, amt = { rain: 1, snow: 1 }, air, obs) {
           : `Dry for the next 24 hours.`;
   const hiH = n24.reduce((a, b) => (b.t > a.t ? b : a)),
     loH = n24.reduce((a, b) => (b.t < a.t ? b : a));
-  // right now: the temperature from the stations takes the forecast's place, and 'feels like' follows it. One that is 25 degrees off the forecast is more likely a broken thermometer
+  // right now: the temperature from the stations takes the forecast's place, and 'feels like' follows it. One
+  // that is 25 degrees off the forecast is more likely a broken thermometer
   if (obs && Math.abs(obs.t - now.t) > 25) obs = null;
-  const cur = obs ? { ...now, t: obs.t, hum: now.dew == null ? now.hum : humAt(now.dew, obs.t) } : now;
+  const cur = obs ? { ...now, t: obs.t, hum: now.dew == null ? now.hum : humidityFrom(now.dew, obs.t) } : now;
   if (obs) {
     const u = now.h + 0.5 >= s[0] && now.h + 0.5 < s[1];
     cur.feels = feelsLike(cur, u);
@@ -241,21 +248,25 @@ function model(src, ms, amt = { rain: 1, snow: 1 }, air, obs) {
     line: `${tempBandOf(cur.t)[1]} now${fl}. ${say}`
   };
 }
-// inches of rain or snow over some hours: a sum of what is given; null when weather.gov gives none of them, and 'part' when it stops partway
-const sumIn = (a, k) => {
+// inches of rain or snow over some hours: a sum of what is given; null when weather.gov gives none of them,
+// and 'part' when it stops partway
+const sumOf = (a, k) => {
   const g = a.filter(x => x[k] != null);
   return g.length ? { v: g.reduce((s, x) => s + x[k], 0), part: g.length < a.length } : null;
 };
-const inch = v =>
+const snowAmountText = v =>
   v < 0.02 ? '0' : v < 0.1 ? 'trace' : v >= 9.95 ? String(Math.round(v)) : String(+v.toFixed(1));
-const winch = v => (v < 0.005 ? '0' : v < 0.995 ? String(+v.toFixed(2)) : String(+v.toFixed(1)));
-// how the hours of a part run, as a soft shape behind its number: up for a warm-up, down for a cool-down. The part under way keeps its whole shape, the hours gone by included, so a day has no step in it. lo and sp: the bottom of the picture and how many degrees tall it is
-const swing = d => {
+const rainAmountText = v => (v < 0.005 ? '0' : v < 0.995 ? String(+v.toFixed(2)) : String(+v.toFixed(1)));
+// how the hours of a part run, as a soft shape behind its number: up for a warm-up, down for a cool-down. The
+// part under way keeps its whole shape, the hours gone by included, so a day has no step in it. lo and sp:
+// the bottom of the picture and how many degrees tall it is
+const tempSwing = d => {
   const a = d.per.flatMap(p => (p && p.ln) || []),
-    l = min(a);
-  return l == null ? [null, null] : [l, max(a) - l];
+    l = lowest(a);
+  return l == null ? [null, null] : [l, highest(a) - l];
 };
-// a temperature's color for that shape: its band's own, blending into the next band from 2.5 degrees before the line between the two to 2.5 after it
+// a temperature's color for that shape: its band's own, blending into the next band from 2.5 degrees before
+// the line between the two to 2.5 after it
 function blend(t) {
   const i = TEMP_BANDS.indexOf(tempBandOf(t)),
     up = TEMP_BANDS[i + 1],
@@ -267,8 +278,8 @@ function blend(t) {
     ? [bandTextColor(TEMP_BANDS[i]), bandTextColor(TEMP_BANDS[j]), Math.round(50 - k * 20)]
     : [bandTextColor(TEMP_BANDS[i])];
 }
-const stamp = ms => {
-  const q = zoned(M ? M.src.tz : Intl.DateTimeFormat().resolvedOptions().timeZone)(ms),
-    t = clock(q.h + q.m / 60);
-  return q.d == (M ? M.nd : q.d) ? t : `${day(q.d)}, ${t}`;
+const timeStamp = ms => {
+  const q = inTimeZone(shownModel ? shownModel.src.tz : Intl.DateTimeFormat().resolvedOptions().timeZone)(ms),
+    t = clockText(q.h + q.m / 60);
+  return q.d == (shownModel ? shownModel.nd : q.d) ? t : `${shortDay(q.d)}, ${t}`;
 };

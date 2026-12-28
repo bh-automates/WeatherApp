@@ -1,5 +1,5 @@
 // ---- the nearest airport station's last seven hours: pressure, cloud heights, visibility, dew point ----
-const layersOf = o => {
+const cloudLayersOf = o => {
   const L = (o.cloudLayers || []).filter(c => c.amount),
     R = o.rawMessage || '';
   if (L.length)

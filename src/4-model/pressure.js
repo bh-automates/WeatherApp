@@ -1,9 +1,11 @@
-// ---- the wider view: air pressure, the weather map, gusts and direction, how today compares, more numbers, and clouds ----
-// Everything here comes from other places than the forecast itself, each asked for on its own, so none of them can hold it up.
-const prN = mb => (SHOW_CELSIUS ? String(Math.round(mb)) : (mb * 0.02953).toFixed(2)),
-  prU = () => (SHOW_CELSIUS ? ' mb' : ' in'),
-  prS = mb => prN(mb) + prU();
-function metAt(m, ms, f = 'p') {
+// ---- the wider view: air pressure, the weather map, gusts and direction, how today compares, more numbers,
+// and clouds ----
+// Everything here comes from other places than the forecast itself, each asked for on its own, so none of
+// them can hold it up.
+const pressureNumber = mb => (SHOW_CELSIUS ? String(Math.round(mb)) : (mb * 0.02953).toFixed(2)),
+  pressureUnit = () => (SHOW_CELSIUS ? ' mb' : ' in'),
+  pressureText = mb => pressureNumber(mb) + pressureUnit();
+function modelValueAt(m, ms, f = 'p') {
   if (!m) return null;
   const x = (ms - m.t) / 36e5,
     H = m.h,
@@ -16,18 +18,19 @@ function metAt(m, ms, f = 'p') {
     ? null
     : a + ((b - a) * (x - H[i - 1])) / (H[i] - H[i - 1]);
 }
-// ---- pressure: the line as measured, the forecast from here on (moved up or down to meet the measurement), and which way it is going ----
+// ---- pressure: the line as measured, the forecast from here on (moved up or down to meet the measurement),
+// and which way it is going ----
 function pressOf(M) {
   if (M.pz !== undefined) return M.pz;
   const ms = M.ms,
     P = M.stn ? M.stn.p : [],
     has = P.length > 1 && ms - P[P.length - 1][0] < 9e6,
-    now = has ? P[P.length - 1] : [ms, metAt(M.met, ms)];
+    now = has ? P[P.length - 1] : [ms, modelValueAt(M.met, ms)];
   if (now[1] == null) return (M.pz = null);
-  const f0 = metAt(M.met, now[0]),
+  const f0 = modelValueAt(M.met, now[0]),
     off = has && f0 != null && Math.abs(now[1] - f0) <= 8 ? now[1] - f0 : 0,
     at = t => {
-      const v = metAt(M.met, t);
+      const v = modelValueAt(M.met, t);
       return v == null ? null : v + off;
     },
     F = [];

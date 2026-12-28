@@ -1,5 +1,6 @@
-// ---- where it all comes from: measured, forecast or worked out by the app. Only what the parts on show really use, so a page with fewer parts has a shorter list ----
-const SITE = {
+// ---- where it all comes from: measured, forecast or worked out by the app. Only what the parts on show
+// really use, so a page with fewer parts has a shorter list ----
+const SERVICES = {
   moon: ['NASA’s Scientific Visualization Studio', 'https://science.nasa.gov/svs/cgi-moon-kit/'],
   gov: ['weather.gov', 'https://www.weather.gov/'],
   iem: ['Iowa State University', 'https://mesonet.agron.iastate.edu/'],

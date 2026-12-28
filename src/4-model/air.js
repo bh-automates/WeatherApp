@@ -1,4 +1,5 @@
-// the app's own heads-up, for the first stretch over 100 as far as the charts reach. A state's own air alert takes its place
+// the app's own heads-up, for the first stretch over 100 as far as the charts reach. A state's own air alert
+// takes its place
 function airAlert(M) {
   const H = M.H.slice(0, HOURS_AHEAD),
     i = H.findIndex(x => x.air > 100);
@@ -7,8 +8,8 @@ function airAlert(M) {
   while (e < H.length && H[e].air > 100) e++;
   const p = H.slice(i, e).reduce((a, x) => (x.air > a.air ? x : a)),
     b = airBandOf(p.air),
-    at = `${hr(p.h)}${p.d == M.nd ? ' today' : ' ' + day(p.d).slice(0, 3)}`,
-    z = e < H.length ? `${hr(H[e].h)} ${day(H[e].d)}` : '',
+    at = `${hourLabel(p.h)}${p.d == M.nd ? ' today' : ' ' + shortDay(p.d).slice(0, 3)}`,
+    z = e < H.length ? `${hourLabel(H[e].h)} ${shortDay(H[e].d)}` : '',
     sm = i
       ? `May reach ${p.air} around ${at}`
       : `${H[0].air} now${p.air > H[0].air ? `, up to ${p.air} around ${at}` : ''}`;
@@ -22,7 +23,7 @@ function airAlert(M) {
     parts: [
       [
         'When',
-        `${i ? `From ${hr(H[i].h)} ${day(H[i].d)}` : 'Now'}${z ? ` until about ${z}` : `, through the next ${HOURS_AHEAD} hours`}. Highest around ${at}, at ${p.air} (${b[1].toLowerCase()}).`
+        `${i ? `From ${hourLabel(H[i].h)} ${shortDay(H[i].d)}` : 'Now'}${z ? ` until about ${z}` : `, through the next ${HOURS_AHEAD} hours`}. Highest around ${at}, at ${p.air} (${b[1].toLowerCase()}).`
       ],
       [
         'What it means',

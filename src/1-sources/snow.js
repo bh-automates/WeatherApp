@@ -1,4 +1,4 @@
-async function snowFor(p, ms) {
+async function fetchSnow(p, ms) {
   const la = +(+p.lat).toFixed(2),
     lo = +(+p.lon).toFixed(2),
     D = k => new Date(ms + k * 864e5).toISOString().slice(0, 10),
@@ -11,10 +11,10 @@ async function snowFor(p, ms) {
       meta: ['ll']
     };
   const [m, s] = await Promise.all([
-    get(
+    getJson(
       `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=snow_depth&models=ecmwf_ifs025&past_days=6&forecast_days=7&timezone=GMT`
     ).catch(() => null),
-    get(
+    getJson(
       'https://data.rcc-acis.org/MultiStnData?params=' + encodeURIComponent(JSON.stringify(q)),
       45e3,
       1

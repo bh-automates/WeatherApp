@@ -1,5 +1,5 @@
 // ---- the i at the top right of a page: what its parts mean, kept off the page itself ----
-const infoB = p =>
+const infoButton = p =>
   `<button class="inf" data-info="${p}" aria-label="About this page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.700h.01"/></svg></button>`;
 // beside the first title of a page, or the last one where two or three columns sit side by side
 function withInfo(h, p, last) {
@@ -7,9 +7,9 @@ function withInfo(h, p, last) {
     m = T[last ? T.length - 1 : 0];
   return m
     ? h.slice(0, m.index) +
-        `<div class="ti"><h2>${m[1]}</h2>${infoB(p)}</div>` +
+        `<div class="ti"><h2>${m[1]}</h2>${infoButton(p)}</div>` +
         h.slice(m.index + m[0].length)
-    : `<div class="ti"><i></i>${infoB(p)}</div>` + h;
+    : `<div class="ti"><i></i>${infoButton(p)}</div>` + h;
 }
 // what the number of each part of the day is, and when the evening starts
 const partsText = (M, t) =>
@@ -33,7 +33,7 @@ function aboutOf(M, k, o) {
         : ''),
     dash = M.days.some(d => !d || d.per.some(x => !x)),
     D = M.days.slice(0, 5).filter(Boolean),
-    K = KINDS.filter(k => M.amt[k] && D.some(x => x[k] && x[k].v >= AMT[k].min));
+    K = AMOUNT_KEYS.filter(k => M.amt[k] && D.some(x => x[k] && x[k].v >= AMOUNT_KINDS[k].min));
   const T = {
     doing: () => [
       'Best times outside',
@@ -43,7 +43,7 @@ function aboutOf(M, k, o) {
       'Around the house',
       'Only the jobs that the next few days of weather call for. Tick one off and it stays away until the next time. Pick the jobs and their limits in Settings, under House and yard jobs. Opening the windows weighs temperature, humidity, rain, wind and air quality, but not pollen.'
     ],
-    wheel: () => ['24-hour clock', nowLine() + '</p><p>' + key(M)],
+    wheel: () => ['24-hour clock', nowLine() + '</p><p>' + wheelKey(M)],
     adj: () => ['Corrected by the readings', adjText(M)],
     today: () => [
       'Today',
@@ -93,12 +93,12 @@ function aboutOf(M, k, o) {
     norm: () => [
       'How today compares',
       M.norm && !M.norm.none
-        ? `Normal is the average for this date from 1991 to 2020. Normals and records are from ${esc(M.norm.n)}, ${M.norm.mi < 1 ? 'right by you' : M.norm.mi + ' miles away'}, with readings back to ${M.norm.y}.`
+        ? `Normal is the average for this date from 1991 to 2020. Normals and records are from ${escapeHtml(M.norm.n)}, ${M.norm.mi < 1 ? 'right by you' : M.norm.mi + ' miles away'}, with readings back to ${M.norm.y}.`
         : 'It shows once a station nearby with 50 years of readings has answered.'
     ],
     nums: () => [
       'More numbers',
-      `Measured at the nearest airport station${M.stn ? `, ${away(M.stn.mi)} away` : ''}, apart from gusts and severe storms, which are forecasts. Dew point says how humid it feels better than humidity does: under ${degreesText(50)} is dry, and over ${degreesText(65)} is sticky.`
+      `Measured at the nearest airport station${M.stn ? `, ${distanceText(M.stn.mi)} away` : ''}, apart from gusts and severe storms, which are forecasts. Dew point says how humid it feels better than humidity does: under ${degreesText(50)} is dry, and over ${degreesText(65)} is sticky.`
     ],
     clouds: () => [
       'Clouds',
@@ -128,14 +128,15 @@ function aboutOf(M, k, o) {
   };
   return T[k] && T[k]();
 }
-const siteA = k => `<a href="${SITE[k][1]}" target="_blank" rel="noopener">${SITE[k][0]}</a>`,
+const serviceLink = k => `<a href="${SERVICES[k][1]}" target="_blank" rel="noopener">${SERVICES[k][0]}</a>`,
   listAnd = L => (L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1]);
-// K: the parts on show; o: the activity and warning choices. Gives [heading, [[what, where from], …]], leaving out what is empty
+// K: the parts on show; o: the activity and warning choices. Gives [heading, [[what, where from], …]],
+// leaving out what is empty
 function sourcesOf(M, K, o) {
   const on = (...p) => p.some(k => K.includes(k)),
     act = on('doing') || (o.icons && (on('five') || (on('seven') && o.act7))),
-    ski = act && M.gnd && actsOn(o.act).some(a => a.snow != null),
-    A = siteA,
+    ski = act && M.gnd && activitiesShown(o.act).some(a => a.snow != null),
+    A = serviceLink,
     row = (L, from) => {
       const w = listAnd(L.filter(x => x[0]).map(x => x[1]));
       return w && [w[0].toUpperCase() + w.slice(1), from];
@@ -267,9 +268,9 @@ const sourcesHtml = (M, K, o) => {
     : '';
 };
 const aboutSheet = (M, L, o) => {
-  const src = safe(sourcesHtml, M, L, o);
-  return `<div class="sheet"><h2>About this page${src ? '<button class="toS" data-do="srcs">Sources</button>' : ''}<button class="ib" data-do="close" aria-label="Close">${I.x}</button></h2>${L.map(
-    k => safe(aboutOf, M, k, o)
+  const src = drawSafely(sourcesHtml, M, L, o);
+  return `<div class="sheet"><h2>About this page${src ? '<button class="toS" data-do="srcs">Sources</button>' : ''}<button class="ib" data-do="close" aria-label="Close">${UI_ICONS.x}</button></h2>${L.map(
+    k => drawSafely(aboutOf, M, k, o)
   )
     .map(a => (Array.isArray(a) ? `<div class="fold ab"><h3>${a[0]}</h3><p>${a[1]}</p></div>` : ''))
     .join('')}${src}<button class="wide dn" data-do="close">Done</button></div>`;

@@ -1,5 +1,6 @@
-// a failed request is tried again after a moment. A "too many requests" answer (429) waits as long as the service asks, at least 5 seconds: weather.gov's limit clears in about that long
-const get = async (u, ms = 15e3, tries = 3) => {
+// a failed request is tried again after a moment. A "too many requests" answer (429) waits as long as the
+// service asks, at least 5 seconds: weather.gov's limit clears in about that long
+const getJson = async (u, ms = 15e3, tries = 3) => {
   for (let i = 0; ; i++) {
     const c = new AbortController(),
       t = setTimeout(() => c.abort(), ms);
@@ -18,15 +19,16 @@ const get = async (u, ms = 15e3, tries = 3) => {
     }
   }
 };
-// ---- when a service keeps failing, the app asks it less often: the forecast after 1, 2, 5 and then every 10 minutes, warnings after 1, 2 and then every 4.5.
+// ---- when a service keeps failing, the app asks it less often: the forecast after 1, 2, 5 and then every 10
+// minutes, warnings after 1, 2 and then every 4.5.
 // A tap on refresh, another place or coming back online asks at once ----
-const fail = { k: '', n: 0, at: 0 },
-  held = (n, at, W) => n > 0 && nowMs() - at < W[Math.min(n, W.length) - 1] * 6e4 - 5e3;
+const forecastFailure = { k: '', n: 0, at: 0 },
+  isBackingOff = (n, at, W) => n > 0 && nowMs() - at < W[Math.min(n, W.length) - 1] * 6e4 - 5e3;
 // the weather stations near a place: asked for once, and shared by the parts that need them
-const stnAsk = {},
+const stationLookups = {},
   stationsNear = p =>
-    stnAsk[id(p)] ||
-    (stnAsk[id(p)] = get(
+    stationLookups[placeKey(p)] ||
+    (stationLookups[placeKey(p)] = getJson(
       `https://api.weather.gov/points/${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}/stations`
     )
       .then(j =>
@@ -37,6 +39,6 @@ const stnAsk = {},
         }))
       )
       .catch(e => {
-        delete stnAsk[id(p)];
+        delete stationLookups[placeKey(p)];
         throw e;
       }));

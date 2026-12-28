@@ -5,19 +5,19 @@ async function paintNow(c, u) {
     x = c.getContext('2d', { willReadFrequently: true });
   x.drawImage(b, 0, 0);
   const d = x.getImageData(0, 0, 256, 256);
-  clean(d.data);
+  cleanRadarPixels(d.data);
   x.putImageData(d, 0, 0);
 }
-const legend = f =>
+const radarLegend = f =>
   f.now
     ? '<p class="leg"><i class="ln"></i>Rain or snow<span>light to heavy</span></p>'
     : '<p class="leg"><i class="ls"></i>Snow<i class="lr"></i>Rain<i class="li0"></i>Ice or mix<span>darker is heavier</span></p>';
-const merc = (lat, lon, z) => {
+const mercatorXY = (lat, lon, z) => {
   const n = 2 ** z * 256;
-  return [((lon + 180) / 360) * n, ((1 - Math.asinh(Math.tan(lat * R1)) / Math.PI) / 2) * n];
+  return [((lon + 180) / 360) * n, ((1 - Math.asinh(Math.tan(lat * DEGREE)) / Math.PI) / 2) * n];
 };
 // when the real picture was taken
-const covers = p => p.lat > 23 && p.lat < 50.5 && p.lon > -126 && p.lon < -66;
+const radarCovers = p => p.lat > 23 && p.lat < 50.5 && p.lon > -126 && p.lon < -66;
 // the forecast radar stops at the lower 48
 function radarFrames(run, ms, seen) {
   const h = Math.floor(ms / 36e5) * 36e5,
@@ -30,7 +30,7 @@ function radarFrames(run, ms, seen) {
   }
   return F;
 }
-const tiles = (W, H, cx, cy, z, s, u, cls, q = '') => {
+const mapTiles = (W, H, cx, cy, z, s, u, cls, q = '') => {
   const T = 256 * s,
     ox = cx * s - W / 2,
     oy = cy * s - H / 2;
@@ -46,27 +46,32 @@ const tiles = (W, H, cx, cy, z, s, u, cls, q = '') => {
   return o;
 };
 const radarTag = (f, tz) => {
-  const a = zoned(tz)(f.ms);
-  const b = f.seen && zoned(tz)(f.seen);
-  return f.now ? (b ? clock(b.h + b.m / 60) + ', measured' : 'Now, measured') : hr(a.h) + ', forecast';
+  const a = inTimeZone(tz)(f.ms);
+  const b = f.seen && inTimeZone(tz)(f.seen);
+  return f.now
+    ? b
+      ? clockText(b.h + b.m / 60) + ', measured'
+      : 'Now, measured'
+    : hourLabel(a.h) + ', forecast';
 };
-// o: {top, low: the controls above and below the map, wide: the whole country, A: the fronts to draw on the picture of now, late: what to say while they are missing}
+// o: {top, low: the controls above and below the map, wide: the whole country, A: the fronts to draw on the
+// picture of now, late: what to say while they are missing}
 function radarView(M, at, F, i, W = 366, H = 366, tz, o = {}) {
-  const z6 = merc(at.lat, at.lon, 6),
-    z7 = merc(at.lat, at.lon, 7),
+  const z6 = mercatorXY(at.lat, at.lon, 6),
+    z7 = mercatorXY(at.lat, at.lon, 7),
     ck = x => {
-      const a = zoned(tz)(x);
-      return a.m ? clock(a.h + a.m / 60) : hr(a.h);
+      const a = inTimeZone(tz)(x);
+      return a.m ? clockText(a.h + a.m / 60) : hourLabel(a.h);
     },
     f = F[i],
-    V = o.wide ? wmProj(W, H, at) : null,
+    V = o.wide ? mapProjection(W, H, at) : null,
     C = V && o.A ? centers(o.A, V, at) : { s: '', used: [] },
     dot = (x, y, n) =>
       `<circle class="cd" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2"/><text class="ct" x="${x.toFixed(1)}" y="${(y - 5).toFixed(1)}">${n}</text>`;
   const c = V
     ? cityDots(V, C.used, 1)
-    : CITY.map(c => {
-        const p = merc(c.lat, c.lon, 6);
+    : US_CITIES.map(c => {
+        const p = mercatorXY(c.lat, c.lon, 6);
         return { ...c, x: p[0] - z6[0] + W / 2, y: p[1] - z6[1] + H / 2 };
       })
         .filter(
@@ -90,42 +95,42 @@ function radarView(M, at, F, i, W = 366, H = 366, tz, o = {}) {
       ? ''
       : pk.pop < 15
         ? `Little chance of rain or snow here through ${ck(F[F.length - 1].ms)}.`
-        : `${pk.pop}% chance of ${pk.kind || 'rain or snow'} here, highest around ${hr(pk.h)}.`,
+        : `${pk.pop}% chance of ${pk.kind || 'rain or snow'} here, highest around ${hourLabel(pk.h)}.`,
     src = g => ['cache/tile.py/1.0.0/' + g.src, g.now ? 'now' : 'rad', g.q],
     pic = g =>
       V
-        ? tiles(W, H, V.c[0], V.c[1], V.z, V.s, ...src(g)) +
+        ? mapTiles(W, H, V.c[0], V.c[1], V.z, V.s, ...src(g)) +
           (g.now && o.A
             ? `<svg viewBox="0 0 ${W} ${H}">${o.A.F.map(f => frontLine(f, V)).join('')}${C.s}</svg>`
             : '')
-        : tiles(W, H, ...z6, 6, 1, ...src(g));
-  return `<section id="radar"><h2>Radar, next 6 hours</h2>${o.top || ''}<p class="cap up">${say}</p><div class="map" style="width:${W}px;height:${H}px">${V ? wmTiles(V) : ['uscounties', 'usstates'].map(b => tiles(W, H, ...(W > 500 ? [...z6, 6, 1] : [...z7, 7, 0.5]), 'c/tile.py/1.0.0/' + b, b == 'usstates' ? 'sta' : 'cty')).join('')}${F.map((g, k) => `<div class="fr${k == i ? ' on' : ''}${g.now ? ' real' : ''}">${pic(g)}<span class="miss"></span></div>`).join('')}
+        : mapTiles(W, H, ...z6, 6, 1, ...src(g));
+  return `<section id="radar"><h2>Radar, next 6 hours</h2>${o.top || ''}<p class="cap up">${say}</p><div class="map" style="width:${W}px;height:${H}px">${V ? wmTiles(V) : ['uscounties', 'usstates'].map(b => mapTiles(W, H, ...(W > 500 ? [...z6, 6, 1] : [...z7, 7, 0.5]), 'c/tile.py/1.0.0/' + b, b == 'usstates' ? 'sta' : 'cty')).join('')}${F.map((g, k) => `<div class="fr${k == i ? ' on' : ''}${g.now ? ' real' : ''}">${pic(g)}<span class="miss"></span></div>`).join('')}
   <svg viewBox="0 0 ${W} ${H}">${c}${V ? youDot(V, at) : `<circle class="you" cx="${W / 2}" cy="${H / 2}" r="6"/>`}</svg><b class="tag">${radarTag(f, tz)}</b></div>${o.low || ''}
   <div class="tms" role="group" aria-label="Time">${F.map((g, k) => `<button data-frame="${k}" class="${k == i ? 'on' : ''}">${g.now ? 'Now' : ck(g.ms).replace(' ', '<small>') + '</small>'}</button>`).join('')}<button data-play="1" class="ply" aria-label="Play the six hours"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7Z"/></svg></button></div>
-  ${legend(f)}${!o.wide ? '' : o.A ? frontKey(new Set(o.A.F.map(f => f.k))) + `<p class="cap">Fronts, highs and lows are on the picture of now, as they stood at ${ck(o.A.ms)}.</p>` : `<p class="cap">${o.late || ''}</p>`}</section>`;
+  ${radarLegend(f)}${!o.wide ? '' : o.A ? frontKey(new Set(o.A.F.map(f => f.k))) + `<p class="cap">Fronts, highs and lows are on the picture of now, as they stood at ${ck(o.A.ms)}.</p>` : `<p class="cap">${o.late || ''}</p>`}</section>`;
 }
 const radarAbout = tz => {
-  const f = RD.F[1],
-    q = f && zoned(tz)(f.run);
-  return `<b>Radar:</b> the first picture is real radar, without the faintest flurries. The rest are a computer forecast${q ? ` made at ${q.m ? clock(q.h + q.m / 60) : hr(q.h)}` : ''} of what radar will show, so treat the edges as a guess.</p><p><b>Weather map:</b> H is high pressure, which usually brings settled weather. L is low pressure, which brings cloud, wind and rain or snow. Fronts are where two kinds of air meet, and the weather often changes as one passes. Forecasters at the Weather Prediction Center redraw the map every three hours, and it arrives about an hour and a half after the time on it. The thin lines and the wind come from airport readings across the country.`;
+  const f = RADAR.F[1],
+    q = f && inTimeZone(tz)(f.run);
+  return `<b>Radar:</b> the first picture is real radar, without the faintest flurries. The rest are a computer forecast${q ? ` made at ${q.m ? clockText(q.h + q.m / 60) : hourLabel(q.h)}` : ''} of what radar will show, so treat the edges as a guess.</p><p><b>Weather map:</b> H is high pressure, which usually brings settled weather. L is low pressure, which brings cloud, wind and rain or snow. Fronts are where two kinds of air meet, and the weather often changes as one passes. Forecasters at the Weather Prediction Center redraw the map every three hours, and it arrives about an hour and a half after the time on it. The thin lines and the wind come from airport readings across the country.`;
 };
-const seg2 = (k, v, L, n) =>
+const segmentButtons = (k, v, L, n) =>
   `<div class="sg" role="group" aria-label="${n}">${L.map(([a, t]) => `<button data-${k}="${a}" class="${v == a ? 'on' : ''}" aria-pressed="${v == a}">${t}</button>`).join('')}</div>`;
-function radar(L, cw) {
-  const p = here(),
-    map = S.rv == 'map',
-    top = seg2(
+function drawRadar(L, cw) {
+  const p = placeNow(),
+    map = state.rv == 'map',
+    top = segmentButtons(
       'rv',
-      S.rv,
+      state.rv,
       [
         ['radar', 'Radar'],
         ['map', 'Weather map']
       ],
       'Which map'
     ),
-    low = seg2(
+    low = segmentButtons(
       'wide',
-      S.wide ? 1 : 0,
+      state.wide ? 1 : 0,
       [
         [0, 'Near me'],
         [1, 'Whole country']
@@ -133,18 +138,20 @@ function radar(L, cw) {
       'How much to show'
     ),
     none = t => `<section><h2>${map ? 'Weather map' : 'Radar, next 6 hours'}</h2><p>${t}</p></section>`;
-  if (SNAP) return none('Radar works once the app has its own address.');
-  if (!covers(p)) return none('The maps cover the lower 48 states only.');
+  if (PREVIEW_SNAPSHOT) return none('Radar works once the app has its own address.');
+  if (!radarCovers(p)) return none('The maps cover the lower 48 states only.');
   // the map stays the same size on every view, so the buttons under it never move
   const r = x => Math.round(x),
-    bar = alerts().length ? 1 : 0,
+    bar = alertsNow().length ? 1 : 0,
     w = cw
-      ? [r(cw), r(min([cw * 0.9, 400, max([260, G.H - 150])]))]
+      ? [r(cw), r(lowest([cw * 0.9, 400, highest([260, SCREEN.H - 150])]))]
       : L == 'desk'
-        ? [860, r(max([440, min([720, G.H - 90 - bar * 62])]))]
+        ? [860, r(highest([440, lowest([720, SCREEN.H - 90 - bar * 62])]))]
         : L == 'side'
-          ? [r(G.W * 0.41), max([220, r(G.H - 68 - bar * 50)])]
-          : (q => [q, r(min([q * 0.94, max([255, G.H - 412 - bar * 56])]))])(r(min([innerWidth, 640])) - 24);
+          ? [r(SCREEN.W * 0.41), highest([220, r(SCREEN.H - 68 - bar * 50)])]
+          : (q => [q, r(lowest([q * 0.94, highest([255, SCREEN.H - 412 - bar * 56])]))])(
+              r(lowest([innerWidth, 640])) - 24
+            );
   // waiting, or no answer: the same frame, so nothing jumps when the picture comes
   const A = frontsOk(),
     frame = (t, b) =>
@@ -152,37 +159,48 @@ function radar(L, cw) {
   if (map) {
     const D = [
         { n: 'Now', A },
-        ...WM.days
-          .filter(d => d.d > M.nd)
+        ...WEATHER_MAP.days
+          .filter(d => d.d > shownModel.nd)
           .slice(0, 2)
-          .map(d => ({ n: d.d == nextDate(M.nd) ? 'Tomorrow' : dayNameOf(d.d), A: d }))
+          .map(d => ({ n: d.d == nextDate(shownModel.nd) ? 'Tomorrow' : dayNameOf(d.d), A: d }))
       ],
-      i = min([S.wday, D.length - 1]);
+      i = lowest([state.wday, D.length - 1]);
     if (!D[i].A)
-      return WM.busy || !WM.at
+      return WEATHER_MAP.busy || !WEATHER_MAP.at
         ? frame('Getting the weather map…')
         : frame('The weather map didn’t come through.', 1);
-    return weatherMap(M, p, w[0], w[1], {
+    return weatherMap(shownModel, p, w[0], w[1], {
       A: D[i].A,
-      B: S.wl,
-      near: !S.wide,
-      st: WM.st,
-      stErr: WM.serr && !WM.sbusy,
+      B: state.wl,
+      near: !state.wide,
+      st: WEATHER_MAP.st,
+      stErr: WEATHER_MAP.serr && !WEATHER_MAP.sbusy,
       D,
       i,
       top,
       low,
-      tz: M.src.tz
+      tz: shownModel.src.tz
     });
   }
-  const old = nowMs() - RD.at > 40 * 6e4;
-  if (!RD.F.length || old)
-    return RD.err && !RD.busy ? frame('The radar service didn’t answer.', 1) : frame('Getting the radar…');
-  return radarView(M, p, RD.F, min([S.frame, RD.F.length - 1]), w[0], w[1], M.src.tz, {
-    top,
-    low,
-    wide: S.wide,
-    A: S.wide ? A : null,
-    late: WM.busy || !WM.at ? 'Adding the fronts…' : 'The fronts didn’t come through.'
-  });
+  const old = nowMs() - RADAR.at > 40 * 6e4;
+  if (!RADAR.F.length || old)
+    return RADAR.err && !RADAR.busy
+      ? frame('The radar service didn’t answer.', 1)
+      : frame('Getting the radar…');
+  return radarView(
+    shownModel,
+    p,
+    RADAR.F,
+    lowest([state.frame, RADAR.F.length - 1]),
+    w[0],
+    w[1],
+    shownModel.src.tz,
+    {
+      top,
+      low,
+      wide: state.wide,
+      A: state.wide ? A : null,
+      late: WEATHER_MAP.busy || !WEATHER_MAP.at ? 'Adding the fronts…' : 'The fronts didn’t come through.'
+    }
+  );
 }

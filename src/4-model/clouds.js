@@ -1,16 +1,25 @@
 function cloudsOf(c) {
-  // c: {L: layers measured or null, lo, md, hi: forecast cover in percent or null, r: rain or snow in the hour, t: temperature, raw, vis: miles, mi: how far the station is, up: is the sun up}
+  // c: {L: layers measured or null, lo, md, hi: forecast cover in percent or null, r: rain or snow in the
+  // hour, t: temperature, raw, vis: miles, mi: how far the station is, up: is the sun up}
   const S0 = [],
     L = c.L,
     low = (L || []).filter(l => l.f < 6500),
     mid = (L || []).filter(l => l.f >= 6500),
-    big = a => a.reduce((x, y) => (!x || COVR[y.a][0] > COVR[x.a][0] ? y : x), null),
+    big = a =>
+      a.reduce((x, y) => (!x || CLOUD_COVER_CODES[y.a][0] > CLOUD_COVER_CODES[x.a][0] ? y : x), null),
     bl = big(low),
     bm = big(mid),
-    near = c.mi == null ? '' : `The station ${away(c.mi)} away`,
+    near = c.mi == null ? '' : `The station ${distanceText(c.mi)} away`,
     ft = l => l.f.toLocaleString('en-US') + ' feet up';
-  const lo = bl ? Math.max(COVR[bl.a][0], Math.min(COVR[bl.a][1], c.lo ?? 0)) : L ? 0 : (c.lo ?? 0),
-    md = Math.max(bm ? COVR[bm.a][0] : 0, bm ? Math.min(COVR[bm.a][1], c.md ?? 0) : (c.md ?? 0)),
+  const lo = bl
+      ? Math.max(CLOUD_COVER_CODES[bl.a][0], Math.min(CLOUD_COVER_CODES[bl.a][1], c.lo ?? 0))
+      : L
+        ? 0
+        : (c.lo ?? 0),
+    md = Math.max(
+      bm ? CLOUD_COVER_CODES[bm.a][0] : 0,
+      bm ? Math.min(CLOUD_COVER_CODES[bm.a][1], c.md ?? 0) : (c.md ?? 0)
+    ),
     hi = c.hi ?? 0,
     wet = c.r > 0.2 || /(^| )[-+]?(RA|SN|PL)/.test(c.raw || ''),
     fc = v => `The forecast has it over ${Math.round(v)}% of the sky.`;
@@ -32,7 +41,7 @@ function cloudsOf(c) {
       b: 'low',
       c: lo,
       alt,
-      w: `${bl ? `${near} measures cloud ${ft(bl)}, and it covers ${COVR[bl.a][2]}.` : fc(lo)} ${k == 'ns' ? 'With thick cloud above and steady rain or snow, it’s one deep layer.' : alt == 'st' ? 'It’s too full to be clearly lumpy, and too broken to be one flat sheet.' : alt ? 'By day it could be separate puffs or joined-up rolls.' : lo >= 95 ? 'A full, even cover that low is usually a flat sheet.' : lo >= 50 ? 'Low cloud with gaps is usually lumpy.' : warm ? 'Scattered low cloud on a mild day is usually puffy.' : 'Small low patches in cold or night air are usually lumpy bits.'}`
+      w: `${bl ? `${near} measures cloud ${ft(bl)}, and it covers ${CLOUD_COVER_CODES[bl.a][2]}.` : fc(lo)} ${k == 'ns' ? 'With thick cloud above and steady rain or snow, it’s one deep layer.' : alt == 'st' ? 'It’s too full to be clearly lumpy, and too broken to be one flat sheet.' : alt ? 'By day it could be separate puffs or joined-up rolls.' : lo >= 95 ? 'A full, even cover that low is usually a flat sheet.' : lo >= 50 ? 'Low cloud with gaps is usually lumpy.' : warm ? 'Scattered low cloud on a mild day is usually puffy.' : 'Small low patches in cold or night air are usually lumpy bits.'}`
     });
   }
   if (md >= 20) {
@@ -65,14 +74,17 @@ function cloudsOf(c) {
       S: S0,
       m,
       alt: m && m.alt,
-      name: !m ? 'Mostly clear' : capitalize(CLD[m.k][0]) + (m.alt ? ` or ${CLD[m.alt][0]}` : '')
+      name: !m
+        ? 'Mostly clear'
+        : capitalize(CLOUD_KINDS[m.k][0]) + (m.alt ? ` or ${CLOUD_KINDS[m.alt][0]}` : '')
     };
   }
 }
-// the clouds a forecast gives for a later time. Their height and type come from the same forecast as the Clouds row, the cover in all from weather.gov, as in the words above the sky
+// the clouds a forecast gives for a later time. Their height and type come from the same forecast as the
+// Clouds row, the cover in all from weather.gov, as in the words above the sky
 function cloudsAt(M, ms, sky, t) {
   const m = M.met,
-    g = f => metAt(m, ms, f);
+    g = f => modelValueAt(m, ms, f);
   if (sky == null && !m) return null;
   const R = cloudsOf({
       L: null,
@@ -86,13 +98,14 @@ function cloudsAt(M, ms, sky, t) {
       mi: null,
       up: false
     }),
-    top = R.S.length ? max(R.S.map(s => s.c)) : 0;
+    top = R.S.length ? highest(R.S.map(s => s.c)) : 0;
   if (sky == null) return R;
   if (sky < 8) return { S: [] };
   if (!top) return { S: [{ k: sky >= 75 ? 'as' : 'ac', b: 'mid', c: sky }] };
   return { S: R.S.map(s => ({ ...s, c: Math.min(100, (s.c * sky) / top) })).filter(s => s.c >= 8) };
 }
-// what is up there now, and how much of the sky it covers in all. Null while neither the station nor the forecast has answered
+// what is up there now, and how much of the sky it covers in all. Null while neither the station nor the
+// forecast has answered
 function cloudNow(M) {
   const s = M.stn,
     m = M.met;
@@ -100,10 +113,10 @@ function cloudNow(M) {
   if (M.cln) return M.cln;
   const R = cloudsOf({
     L: s ? s.cl : null,
-    lo: metAt(m, M.ms, 'lo'),
-    md: metAt(m, M.ms, 'md'),
-    hi: metAt(m, M.ms, 'hi'),
-    r: metAt(m, M.ms, 'r') ?? 0,
+    lo: modelValueAt(m, M.ms, 'lo'),
+    md: modelValueAt(m, M.ms, 'md'),
+    hi: modelValueAt(m, M.ms, 'hi'),
+    r: modelValueAt(m, M.ms, 'r') ?? 0,
     t: M.cur.t,
     raw: s ? s.raw : '',
     vis: s && s.vis != null ? s.vis / 1609.34 : null,
@@ -111,6 +124,6 @@ function cloudNow(M) {
     up: M.up
   });
   R.sn = /SN/.test(s ? s.raw || '' : '') || M.cur.t <= 33;
-  R.cov = R.S.length ? Math.round(max(R.S.map(x => x.c))) : 0;
+  R.cov = R.S.length ? Math.round(highest(R.S.map(x => x.c))) : 0;
   return (M.cln = R);
 }

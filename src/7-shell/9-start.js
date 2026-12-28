@@ -1,21 +1,26 @@
-function boot() {
-  if (SNAP) {
-    const DEMO = SNAP.place;
-    S.places = [DEMO];
-    S.at = 0;
-    S.data = { [id(DEMO)]: Object.assign({ at: SNAP.now, lat: DEMO.lat, lon: DEMO.lon }, SNAP.src) };
+function startApp() {
+  if (PREVIEW_SNAPSHOT) {
+    const DEMO = PREVIEW_SNAPSHOT.place;
+    state.places = [DEMO];
+    state.at = 0;
+    state.data = {
+      [placeKey(DEMO)]: Object.assign(
+        { at: PREVIEW_SNAPSHOT.now, lat: DEMO.lat, lon: DEMO.lon },
+        PREVIEW_SNAPSHOT.src
+      )
+    };
   }
-  theme();
+  applyTheme();
   const th = () => {
-    theme();
+    applyTheme();
     draw();
   };
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', th);
   new MutationObserver(th).observe(document.documentElement, { attributeFilter: ['data-theme'] });
-  S.tab = S.home && tabs().includes(MY_PAGE_TAB) ? MY_PAGE_TAB : tabs()[0];
+  state.tab = state.home && tabsShown().includes(MY_PAGE_TAB) ? MY_PAGE_TAB : tabsShown()[0];
   const link = () => {
     const i = ['24', '5', '7', 'radar', 'sky', 'my'].indexOf(location.hash.slice(1).toLowerCase());
-    if (i >= 0) go(i);
+    if (i >= 0) goToTab(i);
   };
   link();
   addEventListener('hashchange', link);
@@ -24,23 +29,27 @@ function boot() {
   ownLink();
   addEventListener('hashchange', ownLink);
   addEventListener('resize', draw);
-  swipes(document.getElementById('app'));
-  drags(dlg());
-  holds();
+  wireSwipes(document.getElementById('app'));
+  wireDrags(settingsDialog());
+  wireHolds();
   const tick = () => {
-    if (!here()) return;
-    const k = id(here()),
-      d = S.data[k];
-    if ((!d || nowMs() - d.at > 20 * 6e4) && !(fail.k == k && held(fail.n, fail.at, [1, 2, 5, 10])))
+    if (!placeNow()) return;
+    const k = placeKey(placeNow()),
+      d = state.data[k];
+    if (
+      (!d || nowMs() - d.at > 20 * 6e4) &&
+      !(forecastFailure.k == k && isBackingOff(forecastFailure.n, forecastFailure.at, [1, 2, 5, 10]))
+    )
       return refresh();
-    const a = S.al[k];
-    if (!a || (a.err ? !held(a.ef || 1, a.et || 0, [1, 2, 4.5]) : nowMs() - a.at > 4.5 * 6e4)) checkAlerts();
+    const a = state.al[k];
+    if (!a || (a.err ? !isBackingOff(a.ef || 1, a.et || 0, [1, 2, 4.5]) : nowMs() - a.at > 4.5 * 6e4))
+      fetchAlerts();
     checkSides();
     if (wantsRadar()) loadRadar();
     draw();
   };
   setInterval(() => {
-    if (!document.hidden && !dlg().open) tick();
+    if (!document.hidden && !settingsDialog().open) tick();
   }, 6e4);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) tick();
@@ -51,10 +60,15 @@ function boot() {
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (d) {
       e.preventDefault();
-      S.sel = S.sel == null ? (d > 0 ? 0 : 23) : (S.sel + d + M.n24.length) % M.n24.length;
-    } else if (e.key == 'Escape') S.sel = null;
+      state.sel =
+        state.sel == null
+          ? d > 0
+            ? 0
+            : 23
+          : (state.sel + d + shownModel.n24.length) % shownModel.n24.length;
+    } else if (e.key == 'Escape') state.sel = null;
     else return;
-    rim();
+    redrawWheel();
     document.querySelector('.wheel').focus();
   });
   document.addEventListener('change', e => {
@@ -77,22 +91,22 @@ function boot() {
     const q = e.target.elements.q.value.trim(),
       m = e.target.parentElement.querySelector('.msg');
     if (!q) return;
-    if (SNAP) {
+    if (PREVIEW_SNAPSHOT) {
       m.textContent = 'Adding a place works once the app has its own address.';
       return;
     }
     m.textContent = 'Looking…';
     try {
-      found = await find(q);
-      if (!found.length) m.textContent = 'No match. Try a 5-digit zip code.';
-      else if (found.length == 1) add(found[0]);
+      placesFound = await findPlaces(q);
+      if (!placesFound.length) m.textContent = 'No match. Try a 5-digit zip code.';
+      else if (placesFound.length == 1) addPlace(placesFound[0]);
       else
         m.innerHTML =
           'Which one?' +
-          found
+          placesFound
             .map(
               (p, i) =>
-                `<div class="pl2"><button data-found="${i}"><b>${esc(p.name)}</b><span>${esc(p.county)}</span></button></div>`
+                `<div class="pl2"><button data-found="${i}"><b>${escapeHtml(p.name)}</b><span>${escapeHtml(p.county)}</span></button></div>`
             )
             .join('');
     } catch (x) {
@@ -104,14 +118,19 @@ function boot() {
   document.addEventListener(
     'click',
     e => {
-      if (armed && here() && !dlg().open && !e.target.closest('input,[data-do=share],[data-do=settings]'))
+      if (
+        fullScreenArmed &&
+        placeNow() &&
+        !settingsDialog().open &&
+        !e.target.closest('input,[data-do=share],[data-do=settings]')
+      )
         goFull(true);
     },
     true
   );
-  dlg().addEventListener('close', () => {
+  settingsDialog().addEventListener('close', () => {
     const b = document.querySelector(
-      SH == 'info' ? '.inf' : /^edit/.test(SH) ? 'button.ed' : '.ib[data-do=settings]'
+      SHEET_NOW == 'info' ? '.inf' : /^edit/.test(SHEET_NOW) ? 'button.ed' : '.ib[data-do=settings]'
     );
     if (b) b.focus({ preventScroll: true });
   });
@@ -120,8 +139,8 @@ function boot() {
       disarm();
       document.querySelectorAll('.toast').forEach(x => x.remove());
     } // a tap anywhere else calls a reset off
-    if (e.target === dlg()) {
-      dlg().close();
+    if (e.target === settingsDialog()) {
+      settingsDialog().close();
       return;
     }
     const hb = e.target.closest('.hm3');
@@ -132,63 +151,63 @@ function boot() {
     const b = e.target.closest('button'),
       g = e.target.closest('.hr');
     if (g) {
-      S.sel = S.sel === +g.dataset.i ? null : +g.dataset.i;
-      rim();
+      state.sel = state.sel === +g.dataset.i ? null : +g.dataset.i;
+      redrawWheel();
       return;
     }
     if (!b) return;
     const d = b.dataset;
-    if (d.tab != null) go(+d.tab);
+    if (d.tab != null) goToTab(+d.tab);
     else if (d.frame != null) {
-      halt();
-      frame(+d.frame);
+      stopPlaying();
+      showFrame(+d.frame);
     } else if (d.rv || d.wide != null || d.wday != null || d.wl) {
-      halt();
+      stopPlaying();
       if (d.rv) {
-        S.rv = d.rv;
-        S.frame = S.wday = 0;
-      } else if (d.wide != null) S.wide = d.wide == '1';
-      else if (d.wday != null) S.wday = +d.wday;
-      else S.wl = d.wl;
+        state.rv = d.rv;
+        state.frame = state.wday = 0;
+      } else if (d.wide != null) state.wide = d.wide == '1';
+      else if (d.wday != null) state.wday = +d.wday;
+      else state.wl = d.wl;
       draw();
       loadRadar();
     } else if (d.play != null) {
-      if (play) halt();
+      if (playTimer) stopPlaying();
       else {
         let n = 0;
-        const T = RD.F.length;
-        play = setInterval(() => {
-          frame((S.frame + 1) % T);
-          if (++n >= T * 2) halt();
+        const T = RADAR.F.length;
+        playTimer = setInterval(() => {
+          showFrame((state.frame + 1) % T);
+          if (++n >= T * 2) stopPlaying();
         }, 800);
       }
     } else if (d.face != null) {
-      S.face = +d.face;
-      save();
+      state.face = +d.face;
+      saveState();
       draw();
     } else if (d.dark != null) {
-      S.dark = +d.dark;
+      state.dark = +d.dark;
       draw();
     } else if (d.moon != null) {
-      S.moon = +d.moon;
+      state.moon = +d.moon;
       draw();
-    } else if (d.sw) flip(d.sw);
+    } else if (d.sw) flipSetting(d.sw);
     else if (d.own) ownTap(d.own, b);
     else if (d.set == 'look') {
-      S.look = d.v;
-      save();
-      theme();
-      shown = '';
+      state.look = d.v;
+      saveState();
+      applyTheme();
+      shownHtml = '';
       draw();
-      paint();
+      paintSheet();
     } else if (d.edit != null) {
       if (b.classList.contains('ed') && e.detail > 0) {
-        toast('Hold it for 2 seconds to edit this page');
+        showToast('Hold it for 2 seconds to edit this page');
         return;
       }
       openEdit(d.edit);
     } else if (d.up) {
-      const L = S.ord.slice(),
+      const L = state.ord.slice(),
         i = L.indexOf(d.up);
       if (i > 0) {
         [L[i - 1], L[i]] = [L[i], L[i - 1]];
@@ -198,122 +217,125 @@ function boot() {
     else if (d.bx != null) {
       if (b.classList.contains('sure')) bandDrop(+d.bx);
       else {
-        dlg()
+        settingsDialog()
           .querySelectorAll('.bx.sure')
           .forEach(x => x.classList.remove('sure'));
         b.classList.add('sure');
         b.setAttribute('aria-label', 'Tap again to remove');
       }
     } else if (d.reset) resetTap(b);
-    else if (d.st) stepTo(d.st[0], +d.st[1], STEP[d.st[0]].cur()[+d.st[1]] + +d.by);
+    else if (d.st) stepTo(d.st[0], +d.st[1], STEP_EDITORS[d.st[0]].cur()[+d.st[1]] + +d.by);
     else if (d.do == 'wEd' || d.do == 'sEd') {
-      stepEd = stepEd == d.do[0] ? '' : d.do[0];
-      paint();
+      stepEditorOpen = stepEditorOpen == d.do[0] ? '' : d.do[0];
+      paintSheet();
     } else if (d.do == 'bandEd') {
-      bandEd = !bandEd;
-      paint();
+      tempBandsOpen = !tempBandsOpen;
+      paintSheet();
     } else if (d.lims) {
-      actEd = actEd == d.lims ? '' : d.lims;
-      paint();
-    } else if (d.say) toast(d.say);
+      activityEditorOpen = activityEditorOpen == d.lims ? '' : d.lims;
+      paintSheet();
+    } else if (d.say) showToast(d.say);
     else if (d.fold) {
-      SHUT = S.shut = S.shut.includes(d.fold) ? S.shut.filter(k => k != d.fold) : S.shut.concat(d.fold);
-      save();
+      FOLDS_SHUT = state.shut = state.shut.includes(d.fold)
+        ? state.shut.filter(k => k != d.fold)
+        : state.shut.concat(d.fold);
+      saveState();
       draw();
     } else if (d.job) tickOff(d.job);
     else if (d.info != null) about(+d.info);
     else if (d.limr) {
-      const l = { ...S.act.lim };
+      const l = { ...state.act.lim };
       delete l[d.limr];
-      S.act = { ...S.act, lim: l };
-      save();
+      state.act = { ...state.act, lim: l };
+      saveState();
       draw();
-      paint();
+      paintSheet();
     } else if (d.do == 'bandAdd') bandAdd();
     else if (d.do == 'partReset') {
-      const p = +SH.slice(5);
+      const p = +SHEET_NOW.slice(5);
       if (p == MY_PAGE_TAB) {
-        S.ord = ALL_PART_KEYS.slice();
-        S.myOff = [];
+        state.ord = ALL_PART_KEYS.slice();
+        state.myOff = [];
       } else {
         const L = partsOf(p).map(x => x[0]);
-        S.off = S.off.filter(x => !L.includes(x));
+        state.off = state.off.filter(x => !L.includes(x));
       }
-      save();
+      saveState();
       draw();
-      paint();
+      paintSheet();
       if (wantsRadar()) loadRadar();
     } else if (d.do == 'radar') loadRadar(true);
     else if (d.do == 'alerts') {
-      const q = dlg();
+      const q = settingsDialog();
       q.setAttribute('aria-label', 'Weather warnings');
-      q.innerHTML = alertSheet(alerts(), nowMs(), M.src.tz);
+      q.innerHTML = alertSheet(alertsNow(), nowMs(), shownModel.src.tz);
       q.showModal();
     } else if (d.place != null) {
-      S.at = +d.place;
-      S.sel = null;
-      save();
-      dlg().close();
-      S.err = false;
+      state.at = +d.place;
+      state.sel = null;
+      saveState();
+      settingsDialog().close();
+      state.err = false;
       draw();
       refresh();
-    } else if (d.found != null) add(found[+d.found]);
+    } else if (d.found != null) addPlace(placesFound[+d.found]);
     else if (d.rm != null) {
       if (!b.classList.contains('sure')) {
         b.classList.add('sure');
         b.textContent = 'Tap to remove';
       } else {
         const i = +d.rm,
-          cur = here();
-        S.places = S.places.filter((_, k) => k != i);
-        S.at = Math.max(0, S.places.indexOf(cur));
-        save();
-        paint();
+          cur = placeNow();
+        state.places = state.places.filter((_, k) => k != i);
+        state.at = Math.max(0, state.places.indexOf(cur));
+        saveState();
+        paintSheet();
         draw();
         refresh();
       }
     } else if (d.do == 'settings') {
-      SH = 'set';
-      STK = [];
-      bandEd = false;
-      stepEd = '';
-      actEd = '';
-      dlg().innerHTML = '';
-      paint();
-      dlg().showModal();
-    } else if (d.do == 'close') dlg().close();
+      SHEET_NOW = 'set';
+      SHEET_STACK = [];
+      tempBandsOpen = false;
+      stepEditorOpen = '';
+      activityEditorOpen = '';
+      settingsDialog().innerHTML = '';
+      paintSheet();
+      settingsDialog().showModal();
+    } else if (d.do == 'close') settingsDialog().close();
     else if (d.do == 'srcs') {
-      const e = dlg().querySelector('#srcs');
+      const e = settingsDialog().querySelector('#srcs');
       if (e) {
-        dlg().querySelector('.sheet').scrollTop +=
-          e.getBoundingClientRect().top - dlg().querySelector('.sheet').getBoundingClientRect().top;
+        settingsDialog().querySelector('.sheet').scrollTop +=
+          e.getBoundingClientRect().top -
+          settingsDialog().querySelector('.sheet').getBoundingClientRect().top;
         e.focus({ preventScroll: true });
       }
     } else if (d.do == 'full') {
-      S.full = !isFull();
-      save();
-      dlg().close();
-      goFull(S.full, true);
+      state.full = !isFull();
+      saveState();
+      settingsDialog().close();
+      goFull(state.full, true);
     } else if (d.tour) tourGo(b, +d.tour);
     else if (d.do == 'tour') {
-      const q = dlg();
-      SH = 'tour';
+      const q = settingsDialog();
+      SHEET_NOW = 'tour';
       q.setAttribute('aria-label', 'A look at each screen');
-      q.innerHTML = `<div class="sheet"><h2>A look at each screen<button class="ib" data-do="close" aria-label="Close">${I.x}</button></h2>${tour()}<button class="wide dn" data-do="close">Done</button></div>`;
+      q.innerHTML = `<div class="sheet"><h2>A look at each screen<button class="ib" data-do="close" aria-label="Close">${UI_ICONS.x}</button></h2>${drawTour()}<button class="wide dn" data-do="close">Done</button></div>`;
       tourFit();
     } else if (d.do == 'install') install(b.parentElement.querySelector('.msg'));
-    else if (d.do == 'locate') locate(b.parentElement.querySelector('.msg'));
-    else if (d.do == 'share') share();
+    else if (d.do == 'locate') useMyLocation(b.parentElement.querySelector('.msg'));
+    else if (d.do == 'share') sharePicture();
     else if (d.do == 'clouds') {
-      S.cl = !S.cl;
-      save();
+      state.cl = !state.cl;
+      saveState();
       draw();
     } else if (d.do == 'refresh') {
-      if (SNAP) toast('Live refresh works once the app has its own address');
+      if (PREVIEW_SNAPSHOT) showToast('Live refresh works once the app has its own address');
       else refresh();
     }
   });
-  if ('serviceWorker' in navigator && !SNAP && location.protocol == 'https:')
+  if ('serviceWorker' in navigator && !PREVIEW_SNAPSHOT && location.protocol == 'https:')
     navigator.serviceWorker.register('sw.js').catch(() => {});
 }
-if (typeof document != 'undefined' && document.getElementById('app')) boot();
+if (typeof document != 'undefined' && document.getElementById('app')) startApp();

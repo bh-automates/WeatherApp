@@ -1,15 +1,15 @@
-async function normFor(p) {
-  const k = id(p),
-    D = S.data[k],
-    d = zoned(D.tz)(nowMs()).d,
+async function fetchNormals(p) {
+  const k = placeKey(p),
+    D = state.data[k],
+    d = inTimeZone(D.tz)(nowMs()).d,
     md = d.slice(5),
     ask = (u, o) =>
-      get(`https://data.rcc-acis.org/${u}?params=${encodeURIComponent(JSON.stringify(o))}`, 3e4, 2),
+      getJson(`https://data.rcc-acis.org/${u}?params=${encodeURIComponent(JSON.stringify(o))}`, 3e4, 2),
     el = D.el == null ? null : D.el * 3.28084;
-  let L = (S.norm[k] || {}).st;
+  let L = (state.norm[k] || {}).st;
   if (!L) {
-    const la = near1(p.lat),
-      lo = near1(p.lon),
+    const la = roundToTenth(p.lat),
+      lo = roundToTenth(p.lon),
       w = 0.9 / Math.cos((la * Math.PI) / 180);
     L = (
       (
@@ -32,7 +32,7 @@ async function normFor(p) {
       .map(m => ({
         s: m.sids[0],
         n: stnName(m.name),
-        mi: Math.round(AWAY(p.lat, p.lon, m.ll[1], m.ll[0])),
+        mi: Math.round(milesBetween(p.lat, p.lon, m.ll[1], m.ll[0])),
         y: +m.valid_daterange[0][0].slice(0, 4)
       }))
       .filter(m => m.mi <= 60)

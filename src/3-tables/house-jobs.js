@@ -1,5 +1,5 @@
 // ---- jobs around the house: only the ones the weather calls for, each with when and why ----
-const JOBS = [
+const HOUSE_JOBS = [
   {
     k: 'salt',
     n: 'Put salt down',
@@ -53,7 +53,7 @@ const JOBS = [
   }
 ];
 // the limits someone can change: name, unit, least, most and the starting value
-const JLIM = {
+const JOB_LIMIT_FIELDS = {
   snow: ['Salt and clear for snow of at least', 'in', 0.5, 24, 1],
   cold: ['Drip a faucet at or below', '°', -40, 32, 5],
   rain: ['Skip sprinklers for rain of at least', 'in', 0.1, 5, 0.25],
@@ -62,22 +62,22 @@ const JLIM = {
   whi: ['Open the windows up to', '°', 55, 95, 76],
   sunhot: ['Close the blinds for highs of at least', '°', 65, 115, 85]
 };
-const jobLim = (o, f) => o.lim[f] ?? JLIM[f][4];
+const jobLimit = (o, f) => o.lim[f] ?? JOB_LIMIT_FIELDS[f][4];
 function cleanJob(o) {
   o = o && typeof o == 'object' ? o : {};
   const lim = {};
-  for (const f in JLIM) {
+  for (const f in JOB_LIMIT_FIELDS) {
     const v = o.lim && o.lim[f];
     if (v == null || v === '' || !Number.isFinite(+v)) continue;
     const x = Math.min(
-      JLIM[f][3],
-      Math.max(JLIM[f][2], JLIM[f][1] == 'in' ? +(+v).toFixed(2) : Math.round(+v))
+      JOB_LIMIT_FIELDS[f][3],
+      Math.max(JOB_LIMIT_FIELDS[f][2], JOB_LIMIT_FIELDS[f][1] == 'in' ? +(+v).toFixed(2) : Math.round(+v))
     );
-    if (x !== JLIM[f][4]) lim[f] = x;
+    if (x !== JOB_LIMIT_FIELDS[f][4]) lim[f] = x;
   }
   return {
     show: o.show !== false,
-    off: Array.isArray(o.off) ? JOBS.map(j => j.k).filter(k => o.off.includes(k)) : [],
+    off: Array.isArray(o.off) ? HOUSE_JOBS.map(j => j.k).filter(k => o.off.includes(k)) : [],
     lim
   };
 }

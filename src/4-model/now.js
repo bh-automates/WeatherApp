@@ -1,5 +1,6 @@
-const usable = (ms, now) => now - ms <= OLDEST_READING_MS && now - ms > -6e5;
-// the forecast at any minute, straight from hour to hour. Hours that came with an older forecast are moved to join the new one, so a new forecast is never taken for a change in the weather
+const readingUsable = (ms, now) => now - ms <= OLDEST_READING_MS && now - ms > -6e5;
+// the forecast at any minute, straight from hour to hour. Hours that came with an older forecast are moved to
+// join the new one, so a new forecast is never taken for a change in the weather
 function tempLine(src, key = 't') {
   const H =
       key == 't' ? src.hours : src.hours.filter(x => x[key] != null).map(x => ({ ms: x.ms, t: x[key] })),
@@ -23,15 +24,16 @@ function tempLine(src, key = 't') {
     return b[0] - a[0] > 2 * 36e5 ? null : a[1] + ((b[1] - a[1]) * (ms - a[0])) / (b[0] - a[0]);
   };
 }
-function bigNow(src, L, ms) {
+function temperatureNow(src, L, ms) {
   const f = tempLine(src),
     n = f(ms);
   if (n == null) return null;
-  let X = L.filter(x => usable(x.ms, ms))
+  let X = L.filter(x => readingUsable(x.ms, ms))
     .map(x => ({ ...x, r: x.t - (f(x.ms) ?? n) }))
     .filter(x => Math.abs(x.r) <= 25)
     .sort((a, b) => a.mi - b.mi); // 25 degrees off the forecast is more likely a broken thermometer
-  // a reading 12 degrees away from what the others say is left out; with only two, the one farther from the forecast goes
+  // a reading 12 degrees away from what the others say is left out; with only two, the one farther from the
+  // forecast goes
   if (X.length > 2) {
     const s = X.map(x => x.r).sort((a, b) => a - b),
       m = (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2;
@@ -39,7 +41,8 @@ function bigNow(src, L, ms) {
   } else if (X.length == 2 && Math.abs(X[0].r - X[1].r) > 12)
     X = [Math.abs(X[0].r) <= Math.abs(X[1].r) ? X[0] : X[1]];
   if (!X.length) return null;
-  // the dew point's gap, from the same stations. Left out where a station gives none, or one that is above its temperature or 25 degrees off
+  // the dew point's gap, from the same stations. Left out where a station gives none, or one that is above
+  // its temperature or 25 degrees off
   const wt = x => Math.exp(-((x.mi / 8) ** 2)) * Math.exp(-Math.max(0, ms - x.ms) / 48e5),
     fd = tempLine(src, 'dew'),
     D = X.filter(x => x.dw != null && x.dw <= x.t + 1)
@@ -70,24 +73,26 @@ function bigNow(src, L, ms) {
     dgap
   };
 }
-const obsNow = () => {
-  const k = id(here()),
-    o = !SNAP && S.obs[k],
-    d = S.data[k];
-  return o && o.L && d ? bigNow(d, o.L, nowMs()) : null;
+const readingsNow = () => {
+  const k = placeKey(placeNow()),
+    o = !PREVIEW_SNAPSHOT && state.obs[k],
+    d = state.data[k];
+  return o && o.L && d ? temperatureNow(d, o.L, nowMs()) : null;
 };
-const away = mi =>
+const distanceText = mi =>
   mi < 0.75 ? 'less than a mile' : Math.round(mi) == 1 ? '1 mile' : Math.round(mi) + ' miles';
-const keepAt = h => {
+const gapKeptAt = h => {
   h = Math.max(0, h);
   const i = Math.floor(h),
     a = GAP_KEPT_BY_HOUR[i] ?? 0;
   return a + ((GAP_KEPT_BY_HOUR[i + 1] ?? 0) - a) * (h - i);
 };
-// how far to move an hour that is h hours away. The part of a gap past 8 degrees is mostly a change that came early or late, and is gone in 3 hours
+// how far to move an hour that is h hours away. The part of a gap past 8 degrees is mostly a change that came
+// early or late, and is gone in 3 hours
 const moveBy = (g, h) =>
   Math.sign(g) *
-  (Math.min(Math.abs(g), 8) * keepAt(h) + Math.max(0, Math.abs(g) - 8) * Math.max(0, 1 - Math.max(0, h) / 3));
+  (Math.min(Math.abs(g), 8) * gapKeptAt(h) +
+    Math.max(0, Math.abs(g) - 8) * Math.max(0, 1 - Math.max(0, h) / 3));
 // readings far off the forecast, or far off both of their neighbors, are left out
 const soundPast = (L, f) =>
   L.filter(([ms, t], i) => {
@@ -110,10 +115,11 @@ const lineAt = (L, ms) => {
   if (!a || b[0] == ms) return b[0] - ms <= 18e5 ? b[1] : null;
   return b[0] - a[0] > 9e6 ? null : a[1] + ((b[1] - a[1]) * (ms - a[0])) / (b[0] - a[0]);
 };
-// a copy of the forecast with this hour, the hours ahead and today's earlier hours corrected. weather.gov's own numbers stay as they came in src. gov: its number, on the hours that were changed
+// a copy of the forecast with this hour, the hours ahead and today's earlier hours corrected. weather.gov's
+// own numbers stay as they came in src. gov: its number, on the hours that were changed
 function adjusted(src, obs, past, ms) {
   const f = tempLine(src),
-    nd = zoned(src.tz)(ms).d,
+    nd = inTimeZone(src.tz)(ms).d,
     L =
       past && past.d == nd
         ? soundPast(
@@ -139,14 +145,20 @@ function adjusted(src, obs, past, ms) {
     }
     if (dew != null) dew = Math.min(dew, t);
     if (t == x.t && dew == x.dew) return x;
-    return { ...x, t, ...(t == x.t ? {} : { was: x.t }), dew, hum: dew == null ? x.hum : humAt(dew, t) };
+    return {
+      ...x,
+      t,
+      ...(t == x.t ? {} : { was: x.t }),
+      dew,
+      hum: dew == null ? x.hum : humidityFrom(dew, t)
+    };
   });
   const T = L.map(o => Math.round(o[1])).concat(obs ? obs.t : []);
   // the hours of today from before the forecast began, as measured
   const early = [];
-  for (let q = src.hours[0].ms - 36e5; zoned(src.tz)(q).d == nd; q -= 36e5) {
+  for (let q = src.hours[0].ms - 36e5; inTimeZone(src.tz)(q).d == nd; q -= 36e5) {
     const r = lineAt(L, q);
-    if (r != null) early.push([zoned(src.tz)(q).h, Math.round(r)]);
+    if (r != null) early.push([inTimeZone(src.tz)(q).h, Math.round(r)]);
   }
   return {
     ...src,
@@ -157,22 +169,23 @@ function adjusted(src, obs, past, ms) {
   };
 }
 // a gap in the degrees on show, and which way it goes
-const gapSay = g => {
+const gapText = g => {
   const n = Math.abs(Math.round(SHOW_CELSIUS ? g / 1.8 : g));
   return `${n}° ${g > 0 ? 'warmer' : 'colder'}`;
 };
 const hourSay = (M, ms) => {
-  const q = zoned(M.src.tz)(ms);
-  return hr(q.h) + (q.d == M.nd ? '' : ' tomorrow');
+  const q = inTimeZone(M.src.tz)(ms);
+  return hourLabel(q.h) + (q.d == M.nd ? '' : ' tomorrow');
 };
 // one line under the top sentence, once the correction is big enough to notice
 const adjNote = M => {
   const a = M.src.adj;
   return a && Math.abs(a.gap) >= 1.5
-    ? `<small class="adj">It’s ${gapSay(a.gap)} than forecast, so the hours until ${hourSay(M, a.to)} are adjusted.</small>`
+    ? `<small class="adj">It’s ${gapText(a.gap)} than forecast, so the hours until ${hourSay(M, a.to)} are adjusted.</small>`
     : '';
 };
-// ---- what is normal for the date, and the records, from the closest station with at least 50 years behind it at about the same height ----
+// ---- what is normal for the date, and the records, from the closest station with at least 50 years behind
+// it at about the same height ----
 const stnName = n =>
   n
     .toLowerCase()

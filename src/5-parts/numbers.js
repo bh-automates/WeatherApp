@@ -8,7 +8,7 @@ function numsCard(M) {
     H24 = M.n24,
     dew = s.dew != null ? s.dew * 1.8 + 32 : n.dew,
     hum = s.hum ?? n.hum;
-  if (z) tile('Air pressure', prS(z.now[1]), `Average is ${SHOW_CELSIUS ? '1013' : '29.92'}`);
+  if (z) tile('Air pressure', pressureText(z.now[1]), `Average is ${SHOW_CELSIUS ? '1013' : '29.92'}`);
   if (dew != null)
     tile(
       'Dew point',
@@ -49,15 +49,15 @@ function numsCard(M) {
     tile(
       'Strongest gust',
       g.gust + ' mph',
-      g === n ? 'Right now' : `Around ${hr(g.h)}${g.d == M.nd ? '' : ' tomorrow'}`
+      g === n ? 'Right now' : `Around ${hourLabel(g.h)}${g.d == M.nd ? '' : ' tomorrow'}`
     );
   if (M.spc) {
-    const c = SPC[M.spc.l],
-      q = M.spc.to > M.ms && zoned(M.src.tz)(M.spc.to);
+    const c = STORM_RISK_WORDS[M.spc.l],
+      q = M.spc.to > M.ms && inTimeZone(M.src.tz)(M.spc.to);
     tile(
       'Severe storms',
       c ? c[0] : 'None expected',
-      `${c ? c[1] + '. ' : ''}${q ? `Through ${hr(q.h)}${q.d == M.nd ? '' : ' tomorrow'}` : 'Today and tonight'}`
+      `${c ? c[1] + '. ' : ''}${q ? `Through ${hourLabel(q.h)}${q.d == M.nd ? '' : ' tomorrow'}` : 'Today and tonight'}`
     );
   }
   return L.length < 2

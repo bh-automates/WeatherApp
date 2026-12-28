@@ -1,5 +1,5 @@
-function heat(M) {
-  const D = M.days.map((d, i) => [i ? day(d ? d.d : M.nd) : 'Today', d]).filter(x => x[1]);
+function drawHeatmaps(M) {
+  const D = M.days.map((d, i) => [i ? shortDay(d ? d.d : M.nd) : 'Today', d]).filter(x => x[1]);
   const tell = (i, j) => {
     const p = D[i][1].per[j],
       n = `${D[i][0]}, ${M.parts[j][0].toLowerCase()}`;
@@ -34,15 +34,15 @@ function heat(M) {
 }
 // inches under the percent in one of today's blocks, only for the kinds that are switched on and on the way
 const blockAmt = (M, x) =>
-  KINDS.filter(k => M.amt[k] && x[k] && x[k].v >= AMT[k].min)
+  AMOUNT_KEYS.filter(k => M.amt[k] && x[k] && x[k].v >= AMOUNT_KINDS[k].min)
     .map(k => {
-      const t = AMT[k].say(x[k].v);
-      return `<small>${AMT[k].ic(12)}<span class="vh">${AMT[k].name} </span>${t}${x[k].part ? '+' : ''}${t == 'trace' ? '' : ' in'}</small>`;
+      const t = AMOUNT_KINDS[k].say(x[k].v);
+      return `<small>${AMOUNT_KINDS[k].ic(12)}<span class="vh">${AMOUNT_KINDS[k].name} </span>${t}${x[k].part ? '+' : ''}${t == 'trace' ? '' : ' in'}</small>`;
     })
     .join('');
-function today(M) {
+function drawToday(M) {
   const d = M.days[0],
-    [lo, w] = swing(d),
+    [lo, w] = tempSwing(d),
     sp = Math.max(8, w || 0);
   return `<section id="today"><h2>Today</h2><div class="big4">${M.parts
     .map((p, i) => {
@@ -53,14 +53,14 @@ function today(M) {
           ? 'Earlier today'
           : i == M.curP
             ? 'Now to ' +
-              hr(p[3] % 24)
+              hourLabel(p[3] % 24)
                 .replace(' ', '')
                 .toLowerCase()
             : p[1]
       }</small></span>`;
       return x.empty
         ? `<div class="p past">${n}<span class="gone">Already over</span></div>`
-        : `<div class="p${i == M.curP ? ' now' : ''}${x.past ? ' past' : ''}">${hump(x, lo - sp * 0.15, sp * 1.3, 'gt' + i)}${n}<span class="T">${degreesText(x.tx)}${x.at == null ? '' : `<small>${p[4]}<u>, ${hr(x.at)}</u></small>`}</span><span class="m"><span>${skyI(x.sky, x.dark, 24)}${x.sky == null ? '–' : CLOUD_WORDS[cloudLevel(x.sky)]}</span><span>${arrowI(x.dir, x.wind, 16)}${x.dir || ''} ${val(x.wind)}</span>${!x.past && x.uv >= 0.5 ? uvTag(x.uv) : ''}</span><i class="r${rainChanceLevel(x.pop)}">${val(x.pop, '%')}${x.past ? '' : blockAmt(M, x)}</i></div>`;
+        : `<div class="p${i == M.curP ? ' now' : ''}${x.past ? ' past' : ''}">${drawHump(x, lo - sp * 0.15, sp * 1.3, 'gt' + i)}${n}<span class="T">${degreesText(x.tx)}${x.at == null ? '' : `<small>${p[4]}<u>, ${hourLabel(x.at)}</u></small>`}</span><span class="m"><span>${skyIcon(x.sky, x.dark, 24)}${x.sky == null ? '–' : CLOUD_WORDS[cloudLevel(x.sky)]}</span><span>${arrowIcon(x.dir, x.wind, 16)}${x.dir || ''} ${valueText(x.wind)}</span>${!x.past && x.uv >= 0.5 ? uvTag(x.uv) : ''}</span><i class="r${rainChanceLevel(x.pop)}">${valueText(x.pop, '%')}${x.past ? '' : blockAmt(M, x)}</i></div>`;
     })
     .join('')}</div></section>`;
 }

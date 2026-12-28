@@ -1,64 +1,75 @@
-const LATE = 6e3;
+const LATE_AFTER_MS = 6e3;
 // after this long without an answer, the page says it is still waiting
 async function refresh() {
-  if (S.busy || SNAP || !here()) return;
-  S.busy = true;
-  S.late = false;
-  const p = here(),
+  if (state.busy || PREVIEW_SNAPSHOT || !placeNow()) return;
+  state.busy = true;
+  state.late = false;
+  const p = placeNow(),
     slow = setTimeout(() => {
-      S.late = true;
+      state.late = true;
       draw();
-    }, LATE);
+    }, LATE_AFTER_MS);
   draw();
-  if (p.me) await follow(p);
-  checkAlerts();
+  if (p.me) await followLocation(p);
+  fetchAlerts();
   checkSides();
   if (wantsRadar()) loadRadar();
   try {
-    S.data[id(p)] = await load(p);
-    S.err = false;
-    fail.n = 0;
-    if (!p.name) p.name = S.data[id(p)].city;
-    const ids = S.places.map(id);
-    for (const k in S.data) if (!ids.includes(k)) delete S.data[k];
-    for (const k in S.al) if (!ids.includes(k)) delete S.al[k];
-    for (const o of [S.air, S.gnd, S.obs, S.past, S.met, S.stn, S.norm, S.spc, S.grid])
+    state.data[placeKey(p)] = await fetchForecast(p);
+    state.err = false;
+    forecastFailure.n = 0;
+    if (!p.name) p.name = state.data[placeKey(p)].city;
+    const ids = state.places.map(placeKey);
+    for (const k in state.data) if (!ids.includes(k)) delete state.data[k];
+    for (const k in state.al) if (!ids.includes(k)) delete state.al[k];
+    for (const o of [
+      state.air,
+      state.gnd,
+      state.obs,
+      state.past,
+      state.met,
+      state.stn,
+      state.norm,
+      state.spc,
+      state.grid
+    ])
       for (const k in o) if (!ids.includes(k)) delete o[k];
-    save();
+    saveState();
     checkSides();
   } catch (e) {
-    S.err = e && e.stop ? 'far' : true;
-    fail.n = fail.k == id(p) ? fail.n + 1 : 1;
-    fail.k = id(p);
-    fail.at = nowMs();
+    state.err = e && e.stop ? 'far' : true;
+    forecastFailure.n = forecastFailure.k == placeKey(p) ? forecastFailure.n + 1 : 1;
+    forecastFailure.k = placeKey(p);
+    forecastFailure.at = nowMs();
     console.warn('forecast:', e && e.message);
   }
   clearTimeout(slow);
-  S.busy = S.late = false;
+  state.busy = state.late = false;
   draw();
-  if (p !== here()) refresh();
+  if (p !== placeNow()) refresh();
 }
 // ---- warnings are asked for on their own, every few minutes, so a failed forecast can't hide them ----
 let asking = '',
   alLate = '';
-// ---- air quality and snow on the ground, each asked for on its own: the air every hour, the snow every six and only when it could matter for skiing ----
+// ---- air quality and snow on the ground, each asked for on its own: the air every hour, the snow every six
+// and only when it could matter for skiing ----
 const asked = {};
-async function side(o, p, age, f) {
-  const k = id(p),
+async function refreshSide(o, p, age, f) {
+  const k = placeKey(p),
     n =
-      (o == S.air
+      (o == state.air
         ? 'a'
-        : o == S.gnd
+        : o == state.gnd
           ? 'g'
-          : o == S.met
+          : o == state.met
             ? 'm'
-            : o == S.stn
+            : o == state.stn
               ? 's'
-              : o == S.norm
+              : o == state.norm
                 ? 'n'
-                : o == S.spc
+                : o == state.spc
                   ? 'c'
-                  : o == S.past
+                  : o == state.past
                     ? 'p'
                     : 'o') + k,
     c = o[k];
@@ -72,47 +83,55 @@ async function side(o, p, age, f) {
     console.warn('extra data:', e && e.message);
   }
   delete asked[n];
-  if (S.places.some(x => id(x) == k)) save();
+  if (state.places.some(x => placeKey(x) == k)) saveState();
   else delete o[k];
   draw();
   const e = document.getElementById('sn');
-  if (e && M) e.textContent = snowSay(M.gnd, nowMs(), rules(S.act, 'ski').back);
+  if (e && shownModel) e.textContent = snowSay(shownModel.gnd, nowMs(), activityRules(state.act, 'ski').back);
 }
 const skiable = p => {
-  const d = S.data[id(p)];
-  return actsOn(S.act).some(a => a.snow != null) && !!d && d.hours.some(x => x.t <= 45);
+  const d = state.data[placeKey(p)];
+  return activitiesShown(state.act).some(a => a.snow != null) && !!d && d.hours.some(x => x.t <= 45);
 };
 // a thaw and a freeze close together: worth knowing whether there is snow on the ground
 const thaws = p => {
-  const d = M && M.src.lat == p.lat && M.src.lon == p.lon ? M.src : S.data[id(p)],
+  const d =
+      shownModel && shownModel.src.lat == p.lat && shownModel.src.lon == p.lon
+        ? shownModel.src
+        : state.data[placeKey(p)],
     t = d
       ? d.hours
           .filter(x => x.ms > nowMs() - 9 * 36e5 && x.ms < nowMs() + ICE_HOURS_AHEAD * 36e5)
           .map(x => x.t)
       : [];
-  return S.warn.ice && min(t) <= 32 && max(t) >= 35;
+  return state.warn.ice && lowest(t) <= 32 && highest(t) >= 35;
 };
-const uses = (...K) => K.some(k => on(k) || onMy(k));
+const anyPartOn = (...K) => K.some(k => partOn(k) || partOnMyPage(k));
 // is any of these parts switched on somewhere
 function checkSides() {
-  const p = here();
-  if (!p || SNAP) return;
-  const k0 = id(p),
-    D0 = S.data[k0];
-  if (uses('baro', 'press', 'nums', 'clouds')) {
-    side(S.met, p, 36e5, metFor);
-    side(S.stn, p, 15 * 6e4, stnFor);
+  const p = placeNow();
+  if (!p || PREVIEW_SNAPSHOT) return;
+  const k0 = placeKey(p),
+    D0 = state.data[k0];
+  if (anyPartOn('baro', 'press', 'nums', 'clouds')) {
+    refreshSide(state.met, p, 36e5, fetchPressureAndCloud);
+    refreshSide(state.stn, p, 15 * 6e4, fetchStationReport);
   }
-  if (D0 && uses('norm')) {
-    const v = (S.norm[k0] || {}).v;
-    side(S.norm, p, v && v.d == zoned(D0.tz)(nowMs()).d ? 864e5 : 0, normFor);
+  if (D0 && anyPartOn('norm')) {
+    const v = (state.norm[k0] || {}).v;
+    refreshSide(state.norm, p, v && v.d == inTimeZone(D0.tz)(nowMs()).d ? 864e5 : 0, fetchNormals);
   }
-  if (uses('nums') && covers(p)) side(S.spc, p, 36e5, spcFor);
-  side(S.air, p, 36e5, airFor);
-  if (S.data[id(p)]) {
-    side(S.obs, p, 4.5 * 6e4, obsFor);
-    if (((S.obs[k0] || {}).L || []).length)
-      side(S.past, p, (S.past[k0] || {}).d == zoned(D0.tz)(nowMs()).d ? 20 * 6e4 : 0, pastFor);
+  if (anyPartOn('nums') && radarCovers(p)) refreshSide(state.spc, p, 36e5, fetchStormOutlook);
+  refreshSide(state.air, p, 36e5, fetchAir);
+  if (state.data[placeKey(p)]) {
+    refreshSide(state.obs, p, 4.5 * 6e4, fetchReadingsNow);
+    if (((state.obs[k0] || {}).L || []).length)
+      refreshSide(
+        state.past,
+        p,
+        (state.past[k0] || {}).d == inTimeZone(D0.tz)(nowMs()).d ? 20 * 6e4 : 0,
+        fetchReadingsEarlier
+      );
   }
-  if (skiable(p) || thaws(p)) side(S.gnd, p, 6 * 36e5, snowFor);
+  if (skiable(p) || thaws(p)) refreshSide(state.gnd, p, 6 * 36e5, fetchSnow);
 }

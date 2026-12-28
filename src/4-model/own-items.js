@@ -1,9 +1,9 @@
-function setOwn(o) {
+function cleanOwnItems(o) {
   o = o && typeof o == 'object' ? o : {};
   const list = (a, job) => {
       const seen = new Set();
       return (Array.isArray(a) ? a : [])
-        .slice(0, MAXOWN)
+        .slice(0, MAX_OWN_ITEMS)
         .map(x => {
           const c = cleanItem(x, job),
             k = x && typeof x.k == 'string' && /^u[a-z0-9]{1,16}$/.test(x.k) ? x.k : '';
@@ -12,42 +12,54 @@ function setOwn(o) {
         .filter(Boolean);
     },
     r = { act: list(o.act), job: list(o.job, 1) };
-  ACT.splice(ACT0, ACT.length, ...r.act.map(actOf));
-  JOBS.splice(JOBS0, JOBS.length, ...r.job.map(j => ({ ...j, i: ICO[j.ic], own: 1 })));
+  ACTIVITIES.splice(READY_ACTIVITY_COUNT, ACTIVITIES.length, ...r.act.map(actOf));
+  HOUSE_JOBS.splice(
+    READY_JOB_COUNT,
+    HOUSE_JOBS.length,
+    ...r.job.map(j => ({ ...j, i: ICONS[j.ic], own: 1 }))
+  );
   return r;
 }
-const actOf = x => ({ ...x, s: x.n, i: ICO[x.ic], own: 1, ...(x.sea ? { no: WATER } : {}) });
-// what someone gets when they duplicate one: the same limits it has now. The seven jobs that came with the app become the nearest rule a person can change
+const actOf = x => ({ ...x, s: x.n, i: ICONS[x.ic], own: 1, ...(x.sea ? { no: WATER_CAVEAT } : {}) });
+// what someone gets when they duplicate one: the same limits it has now. The seven jobs that came with the
+// app become the nearest rule a person can change
 function copyOf(job, k, so) {
   if (!job) {
-    const a = rules(so.act, k);
+    const a = activityRules(so.act, k);
     return cleanItem(
-      { ...a, n: 'Copy of ' + a.n, ic: a.own ? a.ic : k, lit: a.lit || 'day', sea: a.no == WATER, l: null },
+      {
+        ...a,
+        n: 'Copy of ' + a.n,
+        ic: a.own ? a.ic : k,
+        lit: a.lit || 'day',
+        sea: a.no == WATER_CAVEAT,
+        l: null
+      },
       0
     );
   }
-  const j = JOBS.find(x => x.k == k),
-    L = f => jobLim(so.job, f);
+  const j = HOUSE_JOBS.find(x => x.k == k),
+    L = f => jobLimit(so.job, f);
   if (j.own) return cleanItem({ ...j, n: 'Copy of ' + j.n, l: null }, 1);
   const R = {
-    salt: E_('snow', 'b', L('snow')),
-    shovel: E_('snow', 'a', L('snow')),
-    tap: E_('cold', 'd', L('cold'), { rest: 2 }),
-    wind: E_('wind', 'b', L('gust')),
-    water: E_('rain', 's', L('rain'), { hrs: 48, mo: 'grow' }),
-    mow: GO({ f: [45, 95], w: [0, 25], p: 25, db: 8, soon: 4, r: 2, mo: 'grow', rest: 4 }),
-    paint: GO({ f: [50, 90], w: [0, 15], p: 25, db: 48, da: 24, r: 4, mo: 'grow', rest: 13 }),
-    fresh: GO({ f: [L('wlo'), L('whi')], w: [0, 15], p: 20, dew: 60, air: 60, lit: 'any', r: 3 }),
-    shut: E_('hot', 'd', L('sunhot')),
-    sunin: GO({ f: [-40, 45], p: 100, sky: [0, 40], r: 3 }),
-    leak: GO({ f: [-40, 32], w: [15, 60], p: 100, r: 3, rest: 30 })
+    salt: eventRule('snow', 'b', L('snow')),
+    shovel: eventRule('snow', 'a', L('snow')),
+    tap: eventRule('cold', 'd', L('cold'), { rest: 2 }),
+    wind: eventRule('wind', 'b', L('gust')),
+    water: eventRule('rain', 's', L('rain'), { hrs: 48, mo: 'grow' }),
+    mow: goodRule({ f: [45, 95], w: [0, 25], p: 25, db: 8, soon: 4, r: 2, mo: 'grow', rest: 4 }),
+    paint: goodRule({ f: [50, 90], w: [0, 15], p: 25, db: 48, da: 24, r: 4, mo: 'grow', rest: 13 }),
+    fresh: goodRule({ f: [L('wlo'), L('whi')], w: [0, 15], p: 20, dew: 60, air: 60, lit: 'any', r: 3 }),
+    shut: eventRule('hot', 'd', L('sunhot')),
+    sunin: goodRule({ f: [-40, 45], p: 100, sky: [0, 40], r: 3 }),
+    leak: goodRule({ f: [-40, 32], w: [15, 60], p: 100, r: 3, rest: 30 })
   };
   return cleanItem({ n: 'Copy of ' + j.n, ic: k, ...R[k] }, 1);
 }
 // ---- a rule in one line, always written from the rule itself, so it stays true after a change ----
-const inOf = v => (v == 1 ? '1 inch' : v + ' inches'),
-  hrsOf = n => (n % 24 ? `${n} hour${n == 1 ? '' : 's'}` : `${n / 24} day${n == 24 ? '' : 's'}`),
-  degR = ([a, b]) =>
+const inchesWords = v => (v == 1 ? '1 inch' : v + ' inches'),
+  hoursWords = n => (n % 24 ? `${n} hour${n == 1 ? '' : 's'}` : `${n / 24} day${n == 24 ? '' : 's'}`),
+  degreeRangeText = ([a, b]) =>
     a <= -40 && b >= 120
       ? ''
       : a <= -40
@@ -55,22 +67,25 @@ const inOf = v => (v == 1 ? '1 inch' : v + ' inches'),
         : b >= 120
           ? `${degreesText(a)} or warmer`
           : `${shownDegrees(a)} to ${degreesText(b)}`,
-  andL = (L, w = 'and') =>
+  joinWithAnd = (L, w = 'and') =>
     L.length < 3 ? L.join(` ${w} `) : L.slice(0, -1).join(', ') + ` ${w} ` + L[L.length - 1];
-const moSay = m =>
+const monthsText = m =>
   m == 'grow'
     ? 'in the growing season'
     : m
       ? m[0] == m[1]
-        ? 'in ' + MON[m[0] - 1]
-        : `${MON[m[0] - 1]} to ${MON[m[1] - 1]}`
+        ? 'in ' + MONTH_NAMES[m[0] - 1]
+        : `${MONTH_NAMES[m[0] - 1]} to ${MONTH_NAMES[m[1] - 1]}`
       : '';
 const icy = x => (x.at == 'a' ? '' : ', or ice');
 // ice needs salt before it, but leaves nothing to clear
 const evWhat = x =>
   ({
-    rain: () => (x.vx ? `${x.v} to ${inOf(x.vx)} of rain` : `${inOf(x.v)} of rain or more`),
-    snow: () => (x.vx ? `${x.v} to ${inOf(x.vx)} of snow${icy(x)}` : `${inOf(x.v)} of snow or more${icy(x)}`),
+    rain: () => (x.vx ? `${x.v} to ${inchesWords(x.vx)} of rain` : `${inchesWords(x.v)} of rain or more`),
+    snow: () =>
+      x.vx
+        ? `${x.v} to ${inchesWords(x.vx)} of snow${icy(x)}`
+        : `${inchesWords(x.v)} of snow or more${icy(x)}`,
     wind: () => `gusts of ${x.v} mph or more`,
     cold: () => `${degreesText(x.v)} or colder`,
     hot: () => `${degreesText(x.v)} or hotter`,
@@ -81,12 +96,12 @@ function goodSay(x) {
   const L = [];
   if (x.lit == 'gold') L.push('near sunrise or sunset');
   if (x.lit == 'night') L.push('after dark');
-  if (x.snow != null) L.push(`${inOf(x.snow)} of snow on the ground`);
-  if (x.db && x.da) L.push(`dry for ${hrsOf(x.db)} before and ${hrsOf(x.da)} after`);
-  else if (x.db) L.push(`dry for ${hrsOf(x.db)} before`);
-  else if (x.da) L.push(`dry for ${hrsOf(x.da)} after`);
-  if (x.soon) L.push(`rain coming within ${hrsOf(x.soon * 24)}`);
-  L.push(degR(x.f));
+  if (x.snow != null) L.push(`${inchesWords(x.snow)} of snow on the ground`);
+  if (x.db && x.da) L.push(`dry for ${hoursWords(x.db)} before and ${hoursWords(x.da)} after`);
+  else if (x.db) L.push(`dry for ${hoursWords(x.db)} before`);
+  else if (x.da) L.push(`dry for ${hoursWords(x.da)} after`);
+  if (x.soon) L.push(`rain coming within ${hoursWords(x.soon * 24)}`);
+  L.push(degreeRangeText(x.f));
   if (x.w[0] > 0) L.push(`wind ${x.w[0]} to ${x.w[1]} mph`);
   else if (x.w[1] < 60) L.push(`wind up to ${x.w[1]} mph`);
   if (x.g != null) L.push(`gusts up to ${x.g}`);
@@ -102,33 +117,33 @@ function goodSay(x) {
     );
   if (x.moon != null) L.push('little moonlight');
   if (x.air != null) L.push('clean air');
-  if (x.mo) L.push(moSay(x.mo));
+  if (x.mo) L.push(monthsText(x.mo));
   return L.filter(Boolean).join(', ') || 'Any weather';
 }
-const evSay = x => {
+const eventText = x => {
   const w = evWhat(x);
   return (
     {
       b: x.e == 'cold' || x.e == 'hot' ? 'Before it’s ' + w : 'Before ' + w,
       d: x.e == 'cold' || x.e == 'hot' ? 'When it’s ' + w : 'During ' + w,
       a: 'After ' + w,
-      s: `Hold off until ${x.hrs ? hrsOf(x.hrs) + ' after ' : 'the end of '}${w}`
-    }[x.at] + (x.mo ? ', ' + moSay(x.mo) : '')
+      s: `Hold off until ${x.hrs ? hoursWords(x.hrs) + ' after ' : 'the end of '}${w}`
+    }[x.at] + (x.mo ? ', ' + monthsText(x.mo) : '')
   );
 };
-const drySay = x =>
-  `Under ${inOf(x.v)} of rain in the next ${x.days == 1 ? 'day' : x.days + ' days'}${x.hi != null ? `, and highs of ${degreesText(x.hi)} or more` : ''}${x.mo ? ', ' + moSay(x.mo) : ''}`;
+const dryText = x =>
+  `Under ${inchesWords(x.v)} of rain in the next ${x.days == 1 ? 'day' : x.days + ' days'}${x.hi != null ? `, and highs of ${degreesText(x.hi)} or more` : ''}${x.mo ? ', ' + monthsText(x.mo) : ''}`;
 const ruleSay = (x, job) =>
-  capitalize(!job || x.ty == 'good' ? goodSay(x) : x.ty == 'ev' ? evSay(x) : drySay(x));
+  capitalize(!job || x.ty == 'good' ? goodSay(x) : x.ty == 'ev' ? eventText(x) : dryText(x));
 // the seven that came with the app, said the same way with their limits as they are now
-const jobSay = (k, o) => {
-  const L = f => jobLim(o, f);
+const jobText = (k, o) => {
+  const L = f => jobLimit(o, f);
   return {
-    salt: () => `Before ${inOf(L('snow'))} of snow or more, or freezing rain`,
-    shovel: () => `After ${inOf(L('snow'))} of snow or more, by the next morning`,
+    salt: () => `Before ${inchesWords(L('snow'))} of snow or more, or freezing rain`,
+    shovel: () => `After ${inchesWords(L('snow'))} of snow or more, by the next morning`,
     tap: () => `When it’s ${degreesText(L('cold'))} or colder`,
     mow: () => 'Dry grass, before the next rain, in the growing season',
-    water: () => `Hold off until 2 days after ${inOf(L('rain'))} of rain or more`,
+    water: () => `Hold off until 2 days after ${inchesWords(L('rain'))} of rain or more`,
     wind: () => `Before gusts of ${L('gust')} mph or more`,
     paint: () =>
       `${shownDegrees(50)} to ${degreesText(90)}, light wind, dry for 2 days before and 1 day after`,
@@ -140,7 +155,7 @@ const jobSay = (k, o) => {
   }[k]();
 };
 // ---- when a job of someone's own shows ----
-const inMo = (M, mo, d) => {
+const inMonths = (M, mo, d) => {
   if (!mo) return true;
   if (mo == 'grow') return growing(M);
   const m = +d.slice(5, 7);
@@ -174,16 +189,16 @@ function evRuns(M, x) {
   if (x.e == 'wind')
     return runsOf(H, y => (y.gust ?? y.wind) >= x.v, 6).map(r => ({
       ...r,
-      v: max(hs(r).map(y => y.gust ?? y.wind))
+      v: highest(hs(r).map(y => y.gust ?? y.wind))
     }));
   if (x.e == 'storm')
     return runsOf(H, y => y.kind == 'storms' && y.pop >= 30, 6).map(r => ({
       ...r,
-      v: max(hs(r).map(y => y.pop))
+      v: highest(hs(r).map(y => y.pop))
     }));
   return runsOf(H, y => (x.e == 'cold' ? y.t <= x.v : y.t >= x.v), 3).map(r => ({
     ...r,
-    v: (x.e == 'cold' ? min : max)(hs(r).map(y => y.t))
+    v: (x.e == 'cold' ? lowest : highest)(hs(r).map(y => y.t))
   }));
 }
 function ownJob(M, x) {
@@ -194,24 +209,24 @@ function ownJob(M, x) {
     W = d => dayWord(M, d),
     hh = i => H[Math.min(i, H.length - 1)],
     end = i => (i < H.length ? H[i].ms : H[H.length - 1].ms + H1),
-    at = y => `${hr(y.h)} ${W(y.d)}`,
+    at = y => `${hourLabel(y.h)} ${W(y.d)}`,
     now = H[i0].ms;
   if (x.ty == 'ev') {
     const say = r =>
       ({
         rain: () =>
-          `About ${winch(r.v)} ${winch(r.v) == '1' ? 'inch' : 'inches'} of rain ${r.a <= i0 ? (r.e > i0 ? 'now' : 'has fallen') : onDay(M, H[r.a].d)}.`,
+          `About ${rainAmountText(r.v)} ${rainAmountText(r.v) == '1' ? 'inch' : 'inches'} of rain ${r.a <= i0 ? (r.e > i0 ? 'now' : 'has fallen') : onDay(M, H[r.a].d)}.`,
         snow: () =>
           r.ice && r.v < 0.1
             ? `Ice ${r.a <= i0 ? 'now' : onDay(M, H[r.a].d)}.`
-            : `About ${inch(r.v)} ${inch(r.v) == '1' ? 'inch' : 'inches'} of snow${r.ice ? ' and ice' : ''}${r.e <= i0 ? ', which has ended' : r.e < H.length ? `, ending around ${at(hh(r.e))}` : ''}.`,
+            : `About ${snowAmountText(r.v)} ${snowAmountText(r.v) == '1' ? 'inch' : 'inches'} of snow${r.ice ? ' and ice' : ''}${r.e <= i0 ? ', which has ended' : r.e < H.length ? `, ending around ${at(hh(r.e))}` : ''}.`,
         wind: () => `Gusts up to ${r.v} mph.`,
         storm: () =>
           `Thunderstorms, ${r.v}% around ${at(H.slice(r.a, r.e).reduce((a, y) => (y.pop > a.pop ? y : a)))}.`,
         cold: () => `Down to ${degreesText(r.v)}.`,
         hot: () => `Up to ${degreesText(r.v)}.`
       })[x.e]();
-    const R = evRuns(M, x).filter(r => inMo(M, x.mo, H[r.a].d)),
+    const R = evRuns(M, x).filter(r => inMonths(M, x.mo, H[r.a].d)),
       far = x.at == 'b' ? 96 : 120,
       rest = 12 + (x.rest || 0) * 24,
       mk = (r, by, due, to = end(r.e)) => ({ by, y: say(r), from: H[r.a].ms, to, due, rest });
@@ -234,9 +249,9 @@ function ownJob(M, x) {
         r = R.find(r => r.a < i0 + 84 && end(r.e) + n > now && (r.e < H.length || r.a > i0));
       if (!r) return null;
       const t = end(r.e) + n,
-        z = zoned(M.src.tz)(t);
+        z = inTimeZone(M.src.tz)(t);
       return {
-        ...mk(r, 'Until ' + (z.d == M.nd ? hr(z.h) + ' today' : W(z.d)), now, t),
+        ...mk(r, 'Until ' + (z.d == M.nd ? hourLabel(z.h) + ' today' : W(z.d)), now, t),
         rest: x.rest ? x.rest * 24 : 0
       };
     }
@@ -254,7 +269,7 @@ function ownJob(M, x) {
       r,
       r.a <= i0
         ? r.e < H.length && r.e - i0 < 30
-          ? 'Now, until ' + (z.d == M.nd ? hr(z.h) : at(z))
+          ? 'Now, until ' + (z.d == M.nd ? hourLabel(z.h) : at(z))
           : 'Now'
         : nite
           ? q == M.nd
@@ -265,18 +280,18 @@ function ownJob(M, x) {
                 ? 'Tomorrow night'
                 : dayNameOf(q) + ' night'
           : a.d == z.d || z.h == 0
-            ? `${capitalize(W(a.d))} ${span2({ a: r.a, e: r.e, h: a.h })}`
-            : `${capitalize(W(a.d))} from ${hr(a.h)}`,
+            ? `${capitalize(W(a.d))} ${windowText({ a: r.a, e: r.e, h: a.h })}`
+            : `${capitalize(W(a.d))} from ${hourLabel(a.h)}`,
       a.ms
     );
   }
   if (x.ty == 'dry') {
-    if (!inMo(M, x.mo, M.nd)) return null;
+    if (!inMonths(M, x.mo, M.nd)) return null;
     const N = H.slice(i0, i0 + x.days * 24);
     if (N.length < x.days * 24 - 6 || N.some(y => y.rain == null && !(y.pop <= 30))) return null;
     const was = H.slice(Math.max(0, i0 - 24), i0).reduce((s, y) => s + (y.rain || 0), 0),
       v = N.reduce((s, y) => s + (y.rain || 0), 0),
-      hi = max(
+      hi = highest(
         M.days
           .slice(0, x.days)
           .filter(Boolean)
@@ -286,7 +301,7 @@ function ownJob(M, x) {
     const to = N[N.length - 1].d;
     return {
       by: 'Today',
-      y: `${v < 0.01 ? 'No' : 'Only ' + winch(v) + ' inches of'} rain through ${W(to) == 'today' ? 'tonight' : W(to)}, with highs up to ${degreesText(hi)}.`,
+      y: `${v < 0.01 ? 'No' : 'Only ' + rainAmountText(v) + ' inches of'} rain through ${W(to) == 'today' ? 'tonight' : W(to)}, with highs up to ${degreesText(hi)}.`,
       from: now,
       to: now,
       due: now + 12 * H1,
@@ -303,9 +318,9 @@ function ownJob(M, x) {
       D.length == 1
         ? one
         : D.length < 4
-          ? capitalize(andL(D.map(W), 'or'))
+          ? capitalize(joinWithAnd(D.map(W), 'or'))
           : `${capitalize(W(D[0]))}, or ${D.length - 1} other days`,
-    y: `${D.length == 1 ? '' : one + ', '}${degs(M, b)}.${x.da >= 12 ? ` Dry for ${hrsOf(x.da)} after.` : x.db >= 12 ? ` Dry for ${hrsOf(x.db)} before.` : ''}${x.soon ? ' Then rain.' : ''}`,
+    y: `${D.length == 1 ? '' : one + ', '}${degs(M, b)}.${x.da >= 12 ? ` Dry for ${hoursWords(x.da)} after.` : x.db >= 12 ? ` Dry for ${hoursWords(x.db)} before.` : ''}${x.soon ? ' Then rain.' : ''}`,
     from: now,
     to: now,
     due: M.H[b.a].ms,
@@ -313,8 +328,8 @@ function ownJob(M, x) {
   };
 }
 const goodRuns = (M, x) =>
-  wins(M, { ...x, lit: !x.lit || x.lit == 'day' ? 'work' : x.lit }, 100, M.H.length).filter(r =>
-    inMo(M, x.mo, r.d)
+  goodWindows(M, { ...x, lit: !x.lit || x.lit == 'day' ? 'work' : x.lit }, 100, M.H.length).filter(r =>
+    inMonths(M, x.mo, r.d)
   );
 // ---- what a rule would do in the forecast on screen, and when it does nothing, what is in the way ----
 function weekSay(M, x, job, air = 100) {
@@ -322,10 +337,10 @@ function weekSay(M, x, job, air = 100) {
   M.has = M.has || {};
   const W = d => dayWord(M, d),
     off =
-      x.mo && !inMo(M, x.mo, M.nd)
+      x.mo && !inMonths(M, x.mo, M.nd)
         ? x.mo == 'grow'
           ? 'It waits for mild days with no frost.'
-          : `It shows only ${/^in/.test(moSay(x.mo)) ? moSay(x.mo) : 'from ' + moSay(x.mo)}.`
+          : `It shows only ${/^in/.test(monthsText(x.mo)) ? monthsText(x.mo) : 'from ' + monthsText(x.mo)}.`
         : '';
   if (job && x.ty != 'good') {
     const r = ownJob(M, x);
@@ -333,17 +348,17 @@ function weekSay(M, x, job, air = 100) {
       ? `<b>This week:</b> it shows as “${r.by}”. ${r.y}`
       : `<b>This week:</b> it wouldn’t show. ${off || (x.ty == 'dry' ? 'It isn’t dry or warm enough for this.' : 'Nothing like that is in the forecast.')}`;
   }
-  const run = y => (job ? goodRuns(M, y) : wins(M, y, air, M.H.length)),
+  const run = y => (job ? goodRuns(M, y) : goodWindows(M, y, air, M.H.length)),
     days = R => [...new Set(R.map(r => r.d))],
     D = days(run(x));
-  if (D.length) return `<b>This week:</b> good ${andL(D.map(W))}.`;
+  if (D.length) return `<b>This week:</b> good ${joinWithAnd(D.map(W))}.`;
   if (off) return `<b>This week:</b> it wouldn’t show. ${off}`;
   if (x.snow != null && !M.gnd)
     return '<b>This week:</b> can’t tell yet. It needs the snow on the ground, which loads once this is on your list.';
   // the first limit that, on its own, keeps it from showing
   const free = {
-      f: WIDE.f,
-      w: WIDE.w,
+      f: WIDEST_LIMITS.f,
+      w: WIDEST_LIMITS.w,
       p: 100,
       g: null,
       dew: null,
@@ -376,7 +391,7 @@ function weekSay(M, x, job, air = 100) {
     L = Object.keys(free).filter(k => x[k] != null && run({ ...x, [k]: free[k] }).length);
   return `<b>This week:</b> it wouldn’t show. ${
     L.length
-      ? `What’s in the way is ${andL(
+      ? `What’s in the way is ${joinWithAnd(
           L.slice(0, 2).map(k => why[k]),
           'or'
         )}.`

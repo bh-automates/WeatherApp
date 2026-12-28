@@ -1,14 +1,14 @@
 # 7 Shell: saved settings, refreshing, taps, start-up
 
 - **Reads:** what is saved on the device, the clock, and what the reader taps.
-- **Writes:** the saved settings (`S`), the forecast now on screen (`M`), and the page itself.
+- **Writes:** the saved settings (`state`), the forecast now on screen (`shownModel`), and the page itself.
 - **Checked by:** "damaged saved data", "a forecast that can't be drawn", "retries slow down" and "a second open uses the kept address" in `tools/check.py`.
 
 The files run in number order while the page loads. `9-start.js` starts the app and stays last.
 
 | File | What it does |
 | --- | --- |
-| `1-saved.js` | Reads what is saved into `S`, falls back to defaults for anything damaged, and saves it again |
+| `1-saved.js` | Reads what is saved into `state`, falls back to defaults for anything damaged, and saves it again |
 | `2-refresh.js` | Decides when each service is asked again |
 | `3-radar-player.js` | Loads radar and map pictures and plays the frames |
 | `4-draw.js` | Draws the page, and shows a message with Try again if drawing fails |

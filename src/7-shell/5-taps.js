@@ -1,12 +1,13 @@
-// the button on a page opens only when it is held for 2 seconds, so a scroll or a stray tap never does. A keyboard or a screen reader presses it as usual
-const HOLD = 2000;
+// the button on a page opens only when it is held for 2 seconds, so a scroll or a stray tap never does. A
+// keyboard or a screen reader presses it as usual
+const HOLD_MS = 2000;
 function openEdit(p) {
-  SH = 'edit:' + p;
-  paint();
-  if (!dlg().open) dlg().showModal();
-  dlg().querySelector('.sheet').scrollTop = 0;
+  SHEET_NOW = 'edit:' + p;
+  paintSheet();
+  if (!settingsDialog().open) settingsDialog().showModal();
+  settingsDialog().querySelector('.sheet').scrollTop = 0;
 }
-function holds() {
+function wireHolds() {
   let t = 0,
     at = null,
     done = false;
@@ -31,7 +32,7 @@ function holds() {
           navigator.vibrate(25);
         } catch {}
       openEdit(b.dataset.edit);
-    }, HOLD);
+    }, HOLD_MS);
   });
   document.addEventListener('pointermove', e => {
     if (at && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 14) stop();
@@ -53,13 +54,14 @@ function holds() {
   ); // letting go after a hold is not a tap on what just opened
 }
 const reorder = L => {
-  S.ord = L;
-  save();
+  state.ord = L;
+  saveState();
   draw();
-  paint();
+  paintSheet();
 };
-// drag a part by its two lines: the row follows the finger past its neighbors, and the page follows when you let go
-function drags(q) {
+// drag a part by its two lines: the row follows the finger past its neighbors, and the page follows when you
+// let go
+function wireDrags(q) {
   let row = null;
   q.addEventListener('pointerdown', e => {
     const g = e.target.closest && e.target.closest('.gr');
@@ -99,7 +101,8 @@ function drags(q) {
   q.addEventListener('pointerup', end);
   q.addEventListener('pointercancel', end);
 }
-// the heatmap boxes are small, so a tap anywhere on them takes the nearest one, and marks that part of that day on all four
+// the heatmap boxes are small, so a tap anywhere on them takes the nearest one, and marks that part of that
+// day on all four
 let hOff;
 const heatTap = (m, e) => {
   const B = [...m.querySelectorAll('[data-hb]')],
@@ -112,20 +115,21 @@ const heatTap = (m, e) => {
   un();
   clearTimeout(hOff);
   B.forEach(x => x.classList.toggle('on', x.dataset.hb == b.dataset.hb));
-  toast(b.dataset.say);
+  showToast(b.dataset.say);
   const o = document.querySelector('.toast'),
     y = m.getBoundingClientRect().top;
   if (o && y > 120) o.style.bottom = innerHeight - y + 6 + 'px';
-  hOff = setTimeout(un, TOAST);
+  hOff = setTimeout(un, TOAST_MS);
 };
-// ---- tabs: tap one, or swipe sideways. A swipe has to be quick and mostly level, so scrolling and taps on the wheel stay as they are,
+// ---- tabs: tap one, or swipe sideways. A swipe has to be quick and mostly level, so scrolling and taps on
+// the wheel stay as they are,
 // and one that starts at the very edge is left to the phone's own back gesture ----
-function go(i, from = 0) {
-  if (!(i >= 0 && i < TAB_NAMES.length) || i === S.tab) return;
-  halt();
-  S.tab = i;
-  S.sel = S.undo = null;
-  S.moon = S.dark = S.frame = S.wday = 0;
+function goToTab(i, from = 0) {
+  if (!(i >= 0 && i < TAB_NAMES.length) || i === state.tab) return;
+  stopPlaying();
+  state.tab = i;
+  state.sel = state.undo = null;
+  state.moon = state.dark = state.frame = state.wday = 0;
   draw();
   if (wantsRadar()) loadRadar();
   scrollTo(0, 0);
@@ -139,18 +143,18 @@ function go(i, from = 0) {
       { duration: 170, easing: 'ease-out' }
     );
 }
-let sw = null;
-function swipes(el) {
+let swipeStart = null;
+function wireSwipes(el) {
   el.addEventListener(
     'touchstart',
     e => {
       const t = e.touches[0],
         edge = 28;
-      sw =
+      swipeStart =
         e.touches.length == 1 &&
-        M &&
-        !dlg().open &&
-        shape() != 'desk' &&
+        shownModel &&
+        !settingsDialog().open &&
+        screenShape() != 'desk' &&
         !(window.visualViewport && visualViewport.scale > 1.05) &&
         t.clientX > edge &&
         t.clientX < innerWidth - edge
@@ -162,30 +166,30 @@ function swipes(el) {
   el.addEventListener(
     'touchmove',
     e => {
-      if (sw && e.touches.length > 1) sw = null;
+      if (swipeStart && e.touches.length > 1) swipeStart = null;
     },
     { passive: true }
   );
   el.addEventListener(
     'touchcancel',
     () => {
-      sw = null;
+      swipeStart = null;
     },
     { passive: true }
   );
   el.addEventListener(
     'touchend',
     e => {
-      if (!sw) return;
+      if (!swipeStart) return;
       const t = e.changedTouches[0],
-        x = t.clientX - sw.x,
-        y = t.clientY - sw.y,
-        ms = Date.now() - sw.at;
-      sw = null;
+        x = t.clientX - swipeStart.x,
+        y = t.clientY - swipeStart.y,
+        ms = Date.now() - swipeStart.at;
+      swipeStart = null;
       if (Math.abs(x) > 50 && Math.abs(x) > 2 * Math.abs(y) && ms < 800) {
-        if (armed && here()) goFull(true);
-        const V = tabs();
-        go(V[V.indexOf(S.tab) + (x < 0 ? 1 : -1)], x < 0 ? 1 : -1);
+        if (fullScreenArmed && placeNow()) goFull(true);
+        const V = tabsShown();
+        goToTab(V[V.indexOf(state.tab) + (x < 0 ? 1 : -1)], x < 0 ? 1 : -1);
       }
     },
     { passive: true }

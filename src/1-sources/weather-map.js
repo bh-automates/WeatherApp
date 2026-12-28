@@ -1,15 +1,18 @@
-async function frontsNow() {
-  const L = (await get('https://api.weather.gov/products/types/COD/locations/SUS'))['@graph'].slice(0, 12),
+async function fetchFrontsNow() {
+  const L = (await getJson('https://api.weather.gov/products/types/COD/locations/SUS'))['@graph'].slice(
+      0,
+      12
+    ),
     x = L.find(x => x.wmoCollectiveId == 'ASUS02') || L.find(x => x.wmoCollectiveId == 'ASUS01');
   if (!x) throw new Error('no analysis');
-  const r = codRead((await get(x['@id'])).productText, x.issuanceTime);
+  const r = readFrontsBulletin((await getJson(x['@id'])).productText, x.issuanceTime);
   if (!r) throw new Error('analysis unread');
   return r;
 }
-async function frontsDay(n) {
+async function fetchFrontsAhead(n) {
   const u = k =>
-      `${VEC}natl_fcst_wx_chart/MapServer/${k + 12 * n}/query?where=1%3D1&outFields=feat,popupconte&outSR=4326&geometryPrecision=2&f=geojson`,
-    [a, f] = await Promise.all([get(u(1)), get(u(2))]),
+      `${NOAA_OUTLOOK_URL}natl_fcst_wx_chart/MapServer/${k + 12 * n}/query?where=1%3D1&outFields=feat,popupconte&outSR=4326&geometryPrecision=2&f=geojson`,
+    [a, f] = await Promise.all([getJson(u(1)), getJson(u(2))]),
     say = ((a.features[0] || f.features[0] || {}).properties || {}).popupconte || '',
     v = say.match(/Valid:\s*\w+\s*(.*?)\s*([A-Z][a-z]{2}) (\d+) (\d{4})/);
   if (!v) throw new Error('no chart');
@@ -27,17 +30,18 @@ async function frontsDay(n) {
       .filter(x => x.geometry)
       .flatMap(x =>
         (x.geometry.type == 'LineString' ? [x.geometry.coordinates] : x.geometry.coordinates).map(c => ({
-          k: FKIND(x.properties.feat || x.properties.popupconte || ''),
+          k: frontKind(x.properties.feat || x.properties.popupconte || ''),
           P: c.map(p => [p[1], p[0]])
         }))
       )
       .filter(f => f.P.length > 1)
   };
 }
-// every airport's latest reading, for the lines of equal pressure and the wind arrows. A big download, so it is asked for only when the map is open
-async function airports() {
+// every airport's latest reading, for the lines of equal pressure and the wind arrows. A big download, so it
+// is asked for only when the map is open
+async function fetchAirports() {
   const now = Date.now(),
-    L = (await get(IEM + 'api/1/currents.json?networkclass=ASOS&country=US', 4e4, 2)).data
+    L = (await getJson(IOWA_MESONET_URL + 'api/1/currents.json?networkclass=ASOS&country=US', 4e4, 2)).data
       .filter(
         s => s.lat > 22 && s.lat < 52 && s.lon > -127 && s.lon < -65 && now - Date.parse(s.utc_valid) < 9e6
       )
@@ -52,13 +56,14 @@ async function airports() {
   return {
     n: L.length,
     w: L.filter(s => s.s != null && s.d != null).map(s => ({ a: s.a, o: s.o, s: s.s, d: s.d })),
-    g: pressGrid(L.filter(s => s.p != null))
+    g: fetchPressureGrid(L.filter(s => s.p != null))
   };
 }
-// pressures at every whole degree, each the average of the stations around it, nearer ones counting more. A reading 5 millibars off its neighbors is left out
-const GX = 63,
-  GY = 31;
-function pressGrid(S) {
+// pressures at every whole degree, each the average of the stations around it, nearer ones counting more. A
+// reading 5 millibars off its neighbors is left out
+const PRESSURE_GRID_COLUMNS = 63,
+  PRESSURE_GRID_ROWS = 31;
+function fetchPressureGrid(S) {
   const box = q => {
       const b = new Map();
       for (const s of q) {
@@ -71,7 +76,7 @@ function pressGrid(S) {
       let w = 0,
         v = 0,
         n = 0;
-      const c = Math.cos(a * R1),
+      const c = Math.cos(a * DEGREE),
         A = Math.floor(a),
         O = Math.floor(o);
       for (let i = -4; i <= 4; i++)
@@ -94,14 +99,14 @@ function pressGrid(S) {
     };
   let b = box(S);
   b = box(S.filter(s => Math.abs(at(b, s.a, s.o) - s.p) < 5));
-  return Array.from({ length: GY }, (_, j) =>
-    Array.from({ length: GX }, (_, i) => {
+  return Array.from({ length: PRESSURE_GRID_ROWS }, (_, j) =>
+    Array.from({ length: PRESSURE_GRID_COLUMNS }, (_, i) => {
       const v = at(b, 22 + j, -127 + i);
       return isNaN(v) ? null : +v.toFixed(1);
     })
   );
 }
-const satPic = V => {
+const satellitePictureUrl = V => {
   const m = v => (v / (256 * 2 ** V.z)) * 40075016.686 - 20037508.343,
     x0 = V.c[0] - V.W / 2 / V.s,
     x1 = V.c[0] + V.W / 2 / V.s,

@@ -1,18 +1,21 @@
-// ---- moon drawing: the lit part for how far round it is (0 new, 90 first quarter, 180 full), as seen from the northern half of the world ----
+// ---- moon drawing: the lit part for how far round it is (0 new, 90 first quarter, 180 full), as seen from
+// the northern half of the world ----
 function litPath(age, r = 1) {
-  const a = mod(age),
+  const a = wrapAngle(age),
     wax = a < 180,
-    k = Math.abs(cs(a)) * r,
+    k = Math.abs(cosDeg(a)) * r,
     big = a > 90 && a < 270;
   return `M0 ${-r}A${r} ${r} 0 0 ${wax ? 1 : 0} 0 ${r}A${k.toFixed(3)} ${r} 0 0 ${big == wax ? 1 : 0} 0 ${-r}Z`;
 }
-const moonG = (age, x, y, r) =>
+const moonGroup = (age, x, y, r) =>
   `<g transform="translate(${x} ${y}) scale(${r})"><circle class="mdk" r="1"/><path class="mlt" d="${litPath(age)}"/></g>`;
-// the Moon on the page: its real face (the picture behind, from src/moon.webp) under the night side. The edge of the night is soft, as low sunlight fades there:
-// thin layers of dark, each reaching a little further into the light, and less near full, when the Sun shines straight on it, and on a thin crescent, so it stays bright
-const shade = (age, n) => {
-  const a = mod(age),
-    k = Math.min(1, Math.abs(sn(a)) * 1.6, Math.min(a, 360 - a) / 62),
+// the Moon on the page: its real face (the picture behind, from src/moon.webp) under the night side. The edge
+// of the night is soft, as low sunlight fades there:
+// thin layers of dark, each reaching a little further into the light, and less near full, when the Sun shines
+// straight on it, and on a thin crescent, so it stays bright
+const moonShade = (age, n) => {
+  const a = wrapAngle(age),
+    k = Math.min(1, Math.abs(sinDeg(a)) * 1.6, Math.min(a, 360 - a) / 62),
     o = (1 - Math.pow(0.1, 1 / n)).toFixed(3);
   let s = '';
   for (let i = 0; i < n; i++) {
@@ -22,14 +25,14 @@ const shade = (age, n) => {
   }
   return s;
 };
-const moonI = (age, z, label = '') =>
-  `<svg class="moon" width="${z}" height="${z}" viewBox="-1.04 -1.04 2.08 2.08" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><g class="mnt">${shade(age, z > 60 ? 12 : z > 30 ? 7 : 5)}</g><circle class="rim" r=".995"/></svg>`;
+const moonIcon = (age, z, label = '') =>
+  `<svg class="moon" width="${z}" height="${z}" viewBox="-1.04 -1.04 2.08 2.08" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><g class="mnt">${moonShade(age, z > 60 ? 12 : z > 30 ? 7 : 5)}</g><circle class="rim" r=".995"/></svg>`;
 // from above: the Sun far off to the right, the Moon going round us anticlockwise, always half lit
-function orbit(p) {
+function drawOrbit(p) {
   const X = 180,
     Y = 140,
     Q = 92,
-    at = (a, r) => [X + r * cs(a), Y - r * sn(a)],
+    at = (a, r) => [X + r * cosDeg(a), Y - r * sinDeg(a)],
     half = (x, y, r, c) =>
       `<circle class="${c}d" cx="${x}" cy="${y}" r="${r}"/><path class="${c}l" d="M${x} ${y - r}A${r} ${r} 0 0 1 ${x} ${y + r}Z"/>`;
   let o = '<g class="ray">';
@@ -37,7 +40,7 @@ function orbit(p) {
   o += `</g><circle class="orb" cx="${X}" cy="${Y}" r="${Q}"/>`;
   for (let k = 0; k < 8; k++) {
     const [x, y] = at(k * 45, Q);
-    if (Math.abs(near(k * 45 - p.age)) > 16) o += `<g opacity=".45">${half(x, y, 8, 'm')}</g>`;
+    if (Math.abs(signedAngle(k * 45 - p.age)) > 16) o += `<g opacity=".45">${half(x, y, 8, 'm')}</g>`;
     if (k % 2 == 0) {
       const [u, v] = at(k * 45, Q + (k % 4 ? 24 : 30));
       o += `<text class="ol" x="${k == 0 ? X + Q + 14 : k == 4 ? X - Q - 14 : u}" y="${k == 2 ? Y - Q - 16 : k == 6 ? Y + Q + 26 : Y + 4}" text-anchor="${k == 0 ? 'start' : k == 4 ? 'end' : 'middle'}">${['New', 'First quarter', 'Full', 'Last quarter'][k / 2]}</text>`;
@@ -59,20 +62,21 @@ function orbit(p) {
   o += `<path class="go" d="M${c.toFixed(1)} ${d.toFixed(1)}A${Q} ${Q} 0 0 0 ${e.toFixed(1)} ${f.toFixed(1)}"/><path class="goh" transform="translate(${e.toFixed(1)} ${f.toFixed(1)}) rotate(${(-(p.age + 34) - 90).toFixed(0)})" d="M-5-4.5 2.5 0-5 4.5"/>`;
   return `<svg class="orbit" viewBox="0 0 360 280" role="img" aria-label="The Moon's place in its orbit, seen from above. Sunlight comes from the right.">${o}<text class="ol" x="356" y="16" text-anchor="end">Sunlight</text></svg>`;
 }
-const miles = km => (Math.round(km / 1.609344 / 1000) * 1000).toLocaleString('en-US');
+const milesFromKm = km => (Math.round(km / 1.609344 / 1000) * 1000).toLocaleString('en-US');
 function moonView(ms, at, tz, sel, on = ['moon', 'orbit', 'cal'], bare) {
-  // sel: a day tapped in the calendar, as a time; on: which of its three parts to draw; bare: only what goes inside a row
+  // sel: a day tapped in the calendar, as a time; on: which of its three parts to draw; bare: only what goes
+  // inside a row
   const t = sel || ms,
-    p = phase(t),
-    z = zoned(tz),
+    p = moonPhase(t),
+    z = inTimeZone(tz),
     q = z(ms),
     nm = phaseName(t, tz),
     mt = moonTimes(t, at),
     ck = x => {
       const a = z(x);
-      return clock(a.h + a.m / 60);
+      return clockText(a.h + a.m / 60);
     },
-    dd = x => day(z(x).d),
+    dd = x => shortDay(z(x).d),
     MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
     md = x => {
       const a = z(x).d;
@@ -99,17 +103,17 @@ function moonView(ms, at, tz, sel, on = ['moon', 'orbit', 'cal'], bare) {
     const x = nine + (i - wd) * 864e5,
       g = z(x),
       on = sel ? z(sel).d == g.d : i == wd,
-      a = phase(x);
-    cal += `<button data-moon="${i == wd ? 0 : x}" class="${on ? 'on' : ''}${i < wd ? ' was' : ''}${full.includes(g.d) ? ' ph' : ''}" aria-label="${md(x)}, ${phaseName(x, tz)}">${moonI(a.age, 26)}<span>${+g.d.slice(8) == 1 || !i ? md(x) : +g.d.slice(8)}</span></button>`;
+      a = moonPhase(x);
+    cal += `<button data-moon="${i == wd ? 0 : x}" class="${on ? 'on' : ''}${i < wd ? ' was' : ''}${full.includes(g.d) ? ' ph' : ''}" aria-label="${md(x)}, ${phaseName(x, tz)}">${moonIcon(a.age, 26)}<span>${+g.d.slice(8) == 1 || !i ? md(x) : +g.d.slice(8)}</span></button>`;
   }
   const O = {
     moon: () =>
-      `<div class="mtop">${moonI(p.age, 118, nm)}<div><h2>${nm}</h2><p>${sel ? `${dd(t)} at 9 PM. ` : ''}<b>${Math.round(p.lit * 100)}% lit</b></p><p>${tm}</p><p>${miles(p.km)} miles away</p>${sel ? '<button class="chip" data-moon="0">Back to today</button>' : ''}</div></div>`,
+      `<div class="mtop">${moonIcon(p.age, 118, nm)}<div><h2>${nm}</h2><p>${sel ? `${dd(t)} at 9 PM. ` : ''}<b>${Math.round(p.lit * 100)}% lit</b></p><p>${tm}</p><p>${milesFromKm(p.km)} miles away</p>${sel ? '<button class="chip" data-moon="0">Back to today</button>' : ''}</div></div>`,
     orbit: () =>
-      `<div class="morb">${foldSec('orbit', 'Why the Moon looks that way', `${orbit(p)}<p class="cap why">${WHY.find(w => p.age < w[0])[1]}</p>`)}</div>`,
+      `<div class="morb">${foldSec('orbit', 'Why the Moon looks that way', `${drawOrbit(p)}<p class="cap why">${MOON_EXPLANATIONS.find(w => p.age < w[0])[1]}</p>`)}</div>`,
     cal: () => {
       const N = nextPhases(ms);
-      return `<div class="mcal">${foldSec('phases', 'Next Moon phases', `<div class="nx">${N.map(x => `<div>${moonI(x.k * 90, 38)}<b>${x.n}</b><span>${dd(x.ms).slice(0, 3)}, ${md(x.ms)}</span></div>`).join('')}</div>`, `${N[0].n} ${md(N[0].ms)}`)}${foldSec('weeks', 'Five weeks', `<div class="cal">${SHORT_DAY_NAMES.map(d => `<i>${d}</i>`).join('')}${cal}</div>`)}</div>`;
+      return `<div class="mcal">${foldSec('phases', 'Next Moon phases', `<div class="nx">${N.map(x => `<div>${moonIcon(x.k * 90, 38)}<b>${x.n}</b><span>${dd(x.ms).slice(0, 3)}, ${md(x.ms)}</span></div>`).join('')}</div>`, `${N[0].n} ${md(N[0].ms)}`)}${foldSec('weeks', 'Five weeks', `<div class="cal">${SHORT_DAY_NAMES.map(d => `<i>${d}</i>`).join('')}${cal}</div>`)}</div>`;
     }
   };
   const h = on.map(k => O[k]()).join('');

@@ -1,5 +1,5 @@
 // ---- the Storm Prediction Center's outlook for severe storms, for the lower 48 ----
-const SPC = {
+const STORM_RISK_WORDS = {
   TSTM: ['Storms possible', 'Thunder, but severe weather is unlikely'],
   MRGL: ['Low risk', 'Level 1 of 5'],
   SLGT: ['Some risk', 'Level 2 of 5'],
@@ -7,16 +7,16 @@ const SPC = {
   MDT: ['High risk', 'Level 4 of 5'],
   HIGH: ['Very high risk', 'Level 5 of 5']
 };
-const VEC = 'https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/';
-async function spcFor(p) {
+const NOAA_OUTLOOK_URL = 'https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/';
+async function fetchStormOutlook(p) {
   const L = (
-    await get(
-      `${VEC}SPC_wx_outlks/MapServer/1/query?geometry=${near1(p.lon)},${near1(p.lat)}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=dn,label,expire&returnGeometry=false&f=json`
+    await getJson(
+      `${NOAA_OUTLOOK_URL}SPC_wx_outlks/MapServer/1/query?geometry=${roundToTenth(p.lon)},${roundToTenth(p.lat)}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=dn,label,expire&returnGeometry=false&f=json`
     )
   ).features;
   if (!L) throw new Error('no outlook');
   const a = L.map(f => f.attributes)
-    .filter(a => SPC[a.label])
+    .filter(a => STORM_RISK_WORDS[a.label])
     .sort((a, b) => b.dn - a.dn)[0];
   return {
     v: {

@@ -1,4 +1,5 @@
-// ---- sharing: the items themselves, packed into a link or a code. No places, and nothing kept anywhere else ----
+// ---- sharing: the items themselves, packed into a link or a code. No places, and nothing kept anywhere else
+// ----
 const packOwn = L => {
   const b = new TextEncoder().encode(
     JSON.stringify(
@@ -24,7 +25,7 @@ function unpackOwn(t) {
       );
     if (!Array.isArray(a)) return null;
     const L = a
-      .slice(0, 2 * MAXOWN)
+      .slice(0, 2 * MAX_OWN_ITEMS)
       .map(e => {
         if (!Array.isArray(e)) return null;
         const t = e[0] === 'job' ? 'job' : e[0] === 'act' ? 'act' : '',
@@ -37,16 +38,17 @@ function unpackOwn(t) {
     return null;
   }
 }
-// installing: Chrome and Edge hand over their own question to show on a tap. Elsewhere the steps are said in words
-let ask = null;
+// installing: Chrome and Edge hand over their own question to show on a tap. Elsewhere the steps are said in
+// words
+let installPrompt = null;
 if (window.addEventListener) {
   addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
-    ask = e;
+    installPrompt = e;
   });
   addEventListener('appinstalled', () => {
-    ask = null;
-    toast('Installed. Open it from its own icon.');
+    installPrompt = null;
+    showToast('Installed. Open it from its own icon.');
   });
 }
 const installed = () =>
@@ -54,9 +56,9 @@ const installed = () =>
   (!isFull() &&
     ['fullscreen', 'standalone', 'minimal-ui'].some(m => matchMedia(`(display-mode:${m})`).matches));
 async function install(m) {
-  if (ask) {
-    const a = ask;
-    ask = null;
+  if (installPrompt) {
+    const a = installPrompt;
+    installPrompt = null;
     try {
       await a.prompt();
     } catch {}
@@ -70,19 +72,20 @@ async function install(m) {
         ? 'Open your browser’s menu, then tap Add to Home screen.'
         : 'In Chrome or Edge, open the menu and look for Install. In Chrome it is under Cast, save, and share.';
 }
-// ---- share: one picture with the sentence, the wheel and the 5 days. It is made of the app's own parts on a phone's width, in the app's own styles, so whatever changes on the pages changes here too ----
-function card() {
+// ---- share: one picture with the sentence, the wheel and the 5 days. It is made of the app's own parts on a
+// phone's width, in the app's own styles, so whatever changes on the pages changes here too ----
+function shareCard() {
   const W = 390,
     cls = document.documentElement.classList.contains('dark') ? 'phone dark' : 'phone',
-    from = M.obs
-      ? (M.obs.est ? 'Estimated from nearby stations now' : 'Measured now') +
+    from = shownModel.obs
+      ? (shownModel.obs.est ? 'Estimated from nearby stations now' : 'Measured now') +
         ', then weather.gov’s forecast' +
-        (M.src.adj ? ', adjusted to match' : '')
+        (shownModel.src.adj ? ', adjusted to match' : '')
       : 'Forecast from weather.gov';
   const d = document.createElement('div');
   d.className = cls;
   d.style.cssText = `width:${W}px;background:var(--bg);color:var(--ink);font:16px/1.35 Carlito,Calibri,sans-serif`;
-  d.innerHTML = `<header style="position:static"><div class="pl"><b>${esc(here().name)}</b><span>${day(M.nd)}, ${clock(M.nh)}. ${from}</span></div></header>${alertBar(alerts(), nowMs(), M.src.tz).replace(/<em>.*?<\/em>/, '')}<div class="say"><span>${M.line}</span></div><main style="padding-bottom:18px">${wheel(M, null)}${five(M)}</main>`;
+  d.innerHTML = `<header style="position:static"><div class="pl"><b>${escapeHtml(placeNow().name)}</b><span>${shortDay(shownModel.nd)}, ${clockText(shownModel.nh)}. ${from}</span></div></header>${alertBar(alertsNow(), nowMs(), shownModel.src.tz).replace(/<em>.*?<\/em>/, '')}<div class="say"><span>${shownModel.line}</span></div><main style="padding-bottom:18px">${drawWheel(shownModel, null)}${drawFiveDays(shownModel)}</main>`;
   const css = document.getElementById('css').textContent,
     box = document.createElement('div');
   box.style.cssText = `position:fixed;left:-9999px;top:0;width:${W}px`;
@@ -99,14 +102,14 @@ function card() {
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}"><style>${css}</style><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(d)}</foreignObject></svg>`
   };
 }
-async function share() {
-  if (!M) return;
-  if (SNAP) {
-    toast('Sharing works once the app has its own address');
+async function sharePicture() {
+  if (!shownModel) return;
+  if (PREVIEW_SNAPSHOT) {
+    showToast('Sharing works once the app has its own address');
     return;
   }
   try {
-    const c = card(),
+    const c = shareCard(),
       img = new Image();
     await new Promise((ok, no) => {
       img.onload = ok;
@@ -122,17 +125,17 @@ async function share() {
     const blob = await new Promise(r => k.toBlob(r, 'image/png')),
       f = new File([blob], 'weather.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [f] }))
-      await navigator.share({ files: [f], title: 'Weather for ' + here().name });
+      await navigator.share({ files: [f], title: 'Weather for ' + placeNow().name });
     else {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'weather.png';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5e3);
-      toast('Picture saved to your downloads');
+      showToast('Picture saved to your downloads');
     }
   } catch (e) {
     if (e && e.name == 'AbortError') return;
-    toast('That picture didn’t work. Try once more.');
+    showToast('That picture didn’t work. Try once more.');
   }
 }

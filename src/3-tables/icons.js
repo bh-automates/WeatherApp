@@ -1,6 +1,6 @@
 // ---- icons to pick from for your own jobs and activities, all in the app's thin line style ----
 // these 15 are Lucide's (lucide.dev, see LICENSES.txt)
-const ICO = {
+const ICONS = {
   sprout:
     '<path d="M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3"/><path d="M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4"/><path d="M5 21h14"/>',
   flower:
@@ -58,9 +58,9 @@ const ICO = {
   peak: '<path d="M2.500 19.500 9 7l4 7 2.500-3.500 6 9ZM7 11l2 1.500 2-1.500M9 7V3.500l3 1.200-3 1.200"/>',
   blinds: '<path d="M4 4h16M6 4v14h12V4M6 8h12M6 11.500h12M6 15h12M12 18v3"/>'
 };
-for (const a of ACT) ICO[a.k] = a.i;
-for (const j of JOBS) ICO[j.k] = j.i;
-const ICOS = [
+for (const a of ACTIVITIES) ICONS[a.k] = a.i;
+for (const j of HOUSE_JOBS) ICONS[j.k] = j.i;
+const ICON_GROUPS = [
   [
     'Outside',
     'walk run hike bike photo stars swim sail surf ski golf ball fish tent kite sled dog bird racket kayak peak sunrise table grill'
@@ -69,23 +69,23 @@ const ICOS = [
   ['House', 'house car window shirt ladder bin paint tap salt shovel blinds leak package'],
   ['Weather and more', 'sun sunin flake wind bolt therm clock star heart baby gift pin book']
 ].map(([t, s]) => [t, s.split(' ')]);
-const at =
+const SVG_ATTRS =
   'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-const I = {
-  re: `<svg ${at}><path d="M20 11a8 8 0 0 0-14.6-3.6L4 9M4 4v5h5M4 13a8 8 0 0 0 14.6 3.6L20 15M20 20v-5h-5"/></svg>`,
-  sh: `<svg ${at}><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>`,
-  se: `<svg ${at}><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>`,
-  x: `<svg ${at}><path d="M6 6l12 12M18 6L6 18"/></svg>`,
-  pin: `<svg ${at} class="pin"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>`,
+const UI_ICONS = {
+  re: `<svg ${SVG_ATTRS}><path d="M20 11a8 8 0 0 0-14.6-3.6L4 9M4 4v5h5M4 13a8 8 0 0 0 14.6 3.6L20 15M20 20v-5h-5"/></svg>`,
+  sh: `<svg ${SVG_ATTRS}><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>`,
+  se: `<svg ${SVG_ATTRS}><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>`,
+  x: `<svg ${SVG_ATTRS}><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+  pin: `<svg ${SVG_ATTRS} class="pin"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>`,
   tabs: [
-    `<svg ${at}><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v4.5M21 12h-4.5M12 21v-4.5M3 12h4.5"/></svg>`,
-    `<svg ${at}><path d="M5 20v-8M12 20V5M19 20v-11"/></svg>`,
-    `<svg ${at}><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14M15 5v14"/></svg>`,
-    `<svg ${at}><circle cx="12" cy="12" r="9"/><path d="M12 12 18 6M12 7.5A4.5 4.5 0 1 0 16.5 12"/><circle cx="12" cy="12" r=".6"/></svg>`,
-    `<svg ${at}><path d="M15.5 14.5A7 7 0 0 1 9 4.6a7.6 7.6 0 1 0 10 9 7 7 0 0 1-3.5.9ZM18 3v4M16 5h4"/></svg>`,
-    `<svg ${at}><path d="M4 4.5h16v5H4zM4 13h7v6.5H4zM14.5 13H20v6.5h-5.5z"/></svg>`
+    `<svg ${SVG_ATTRS}><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v4.5M21 12h-4.5M12 21v-4.5M3 12h4.5"/></svg>`,
+    `<svg ${SVG_ATTRS}><path d="M5 20v-8M12 20V5M19 20v-11"/></svg>`,
+    `<svg ${SVG_ATTRS}><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14M15 5v14"/></svg>`,
+    `<svg ${SVG_ATTRS}><circle cx="12" cy="12" r="9"/><path d="M12 12 18 6M12 7.5A4.5 4.5 0 1 0 16.5 12"/><circle cx="12" cy="12" r=".6"/></svg>`,
+    `<svg ${SVG_ATTRS}><path d="M15.5 14.5A7 7 0 0 1 9 4.6a7.6 7.6 0 1 0 10 9 7 7 0 0 1-3.5.9ZM18 3v4M16 5h4"/></svg>`,
+    `<svg ${SVG_ATTRS}><path d="M4 4.5h16v5H4zM4 13h7v6.5H4zM14.5 13H20v6.5h-5.5z"/></svg>`
   ],
-  ed: `<svg ${at}><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19ZM13.5 7l3.5 3.5"/></svg>`,
-  up: `<svg ${at}><path d="M12 19V5M6 11l6-6 6 6"/></svg>`,
-  gr: `<svg ${at}><path d="M5 9h14M5 15h14"/></svg>`
+  ed: `<svg ${SVG_ATTRS}><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19ZM13.5 7l3.5 3.5"/></svg>`,
+  up: `<svg ${SVG_ATTRS}><path d="M12 19V5M6 11l6-6 6 6"/></svg>`,
+  gr: `<svg ${SVG_ATTRS}><path d="M5 9h14M5 15h14"/></svg>`
 };

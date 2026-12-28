@@ -1,14 +1,15 @@
-// the weather map. A: fronts, highs and lows; B: which layer, 'fronts', 'clouds' or 'wind'; D: the days to pick from, i: the one picked
+// the weather map. A: fronts, highs and lows; B: which layer, 'fronts', 'clouds' or 'wind'; D: the days to
+// pick from, i: the one picked
 function weatherMap(M, at, W, H, o) {
   const { A, B, near, st, D, i, tz } = o,
-    V = wmProj(W, H, at, near),
+    V = mapProjection(W, H, at, near),
     C = centers(A, V, at),
     fc = i > 0,
     ck = x => {
-      const a = zoned(tz)(x);
-      return a.m ? clock(a.h + a.m / 60) : hr(a.h);
+      const a = inTimeZone(tz)(x);
+      return a.m ? clockText(a.h + a.m / 60) : hourLabel(a.h);
     },
-    T = around(A, at),
+    T = frontsAround(A, at),
     sat = !fc && B == 'clouds',
     wind = !fc && B == 'wind',
     n = M.now,
@@ -38,7 +39,7 @@ function weatherMap(M, at, W, H, o) {
       : fc
         ? 'Forecasters redraw this once or twice a day. It has no pressure numbers.'
         : 'Each thin line joins places with the same pressure. Where they crowd together, it’s windy.';
-  return `<section id="radar"><h2>Weather map</h2>${o.top}<p class="cap up">${wind && n.wind != null ? `Here now: ${n.dir ? n.dir + ' ' : ''}${n.wind} mph${n.gust > n.wind + 4 ? `, gusts to ${n.gust}` : ''}.` : T.f}</p><div class="map${sat ? ' satm' : ''}" style="width:${W}px;height:${H}px">${sat ? `<div class="fr on">${satPic(V)}<span class="miss"></span></div>` : ''}${wmTiles(V)}<svg viewBox="0 0 ${W} ${H}">${body}</svg><b class="tag">${tag}</b></div>${o.low}
+  return `<section id="radar"><h2>Weather map</h2>${o.top}<p class="cap up">${wind && n.wind != null ? `Here now: ${n.dir ? n.dir + ' ' : ''}${n.wind} mph${n.gust > n.wind + 4 ? `, gusts to ${n.gust}` : ''}.` : T.f}</p><div class="map${sat ? ' satm' : ''}" style="width:${W}px;height:${H}px">${sat ? `<div class="fr on">${satellitePictureUrl(V)}<span class="miss"></span></div>` : ''}${wmTiles(V)}<svg viewBox="0 0 ${W} ${H}">${body}</svg><b class="tag">${tag}</b></div>${o.low}
   <div class="tms dys" role="group" aria-label="Day">${D.map((d, k) => `<button data-wday="${k}" class="${k == i ? 'on' : ''}">${d.n}</button>`).join('')}</div>
   <div class="sg lay" role="group" aria-label="Show">${[
     ['fronts', 'Fronts'],
@@ -50,15 +51,15 @@ function weatherMap(M, at, W, H, o) {
         `<button data-wl="${k}" class="${lay == k ? 'on' : ''}" aria-pressed="${lay == k}"${fc && k != 'fronts' ? ' disabled' : ''}>${n}</button>`
     )
     .join('')}</div>
-  <p class="arn">${T.c}</p>${wind ? `<div class="fk0">${WCL.map(c => `<span><i class="${c[1]}"></i>${c[2]}</span>`).join('')}</div>` : frontKey(new Set(A.F.map(f => f.k)))}<p class="cap">${wait || more}${fc ? ' Clouds and wind are for now only.' : ''}</p></section>`;
+  <p class="arn">${T.c}</p>${wind ? `<div class="fk0">${WIND_ARROW_BANDS.map(c => `<span><i class="${c[1]}"></i>${c[2]}</span>`).join('')}</div>` : frontKey(new Set(A.F.map(f => f.k)))}<p class="cap">${wait || more}${fc ? ' Clouds and wind are for now only.' : ''}</p></section>`;
 }
 // ---- drawing ----
-const wmProj = (W, H, at, near) => {
+const mapProjection = (W, H, at, near) => {
   const span = near ? 21 : 61,
     zf = Math.log2((W * 360) / (span * 256)),
     z = Math.max(4, Math.min(near ? 7 : 6, Math.ceil(zf + 0.35))),
     s = 2 ** (zf - z),
-    c = near ? merc(at.lat, at.lon, z) : merc(38.6, -96, z);
+    c = near ? mercatorXY(at.lat, at.lon, z) : mercatorXY(38.6, -96, z);
   return {
     W,
     H,
@@ -68,7 +69,7 @@ const wmProj = (W, H, at, near) => {
     near,
     k: W > 500 ? 1.4 : near ? 1.15 : 1,
     xy: ([a, o]) => {
-      const q = merc(a, o, z);
+      const q = mercatorXY(a, o, z);
       return [(q[0] - c[0]) * s + W / 2, (q[1] - c[1]) * s + H / 2];
     }
   };
@@ -94,8 +95,9 @@ const smoothP = (P, n = 7) => {
   o.push(P[P.length - 1]);
   return o;
 };
-const FCOL = { COLD: 'qc', WARM: 'qw', OCFNT: 'qo', TROF: 'qt' };
-// a front with its teeth: triangles for cold air, half circles for warm, on the side it is moving toward, which is how the service orders its points
+const FRONT_CLASSES = { COLD: 'qc', WARM: 'qw', OCFNT: 'qo', TROF: 'qt' };
+// a front with its teeth: triangles for cold air, half circles for warm, on the side it is moving toward,
+// which is how the service orders its points
 function frontLine(f, V) {
   let P = f.P.map(V.xy);
   const m = 30;
@@ -117,7 +119,7 @@ function frontLine(f, V) {
   let o =
       f.k == 'STNRY'
         ? `<path class="fr0 qc" d="${d}"/><path class="fr0 qw" d="${d}" stroke-dasharray="${G} ${G}" stroke-dashoffset="${G / 2}"/>`
-        : `<path class="fr0 ${FCOL[f.k]}" d="${d}"/>`,
+        : `<path class="fr0 ${FRONT_CLASSES[f.k]}" d="${d}"/>`,
     acc = 0,
     n = 0;
   for (let i = 1; i < P.length; i++) {
@@ -166,7 +168,7 @@ function centers(A, V, at) {
         continue;
       used.push([x, y]);
       o.push(
-        `<g class="hl0 ${c == 'H' ? 'hh' : 'll'}"><text x="${x.toFixed(1)}" y="${(y + 7).toFixed(1)}" font-size="${22 * k}">${c}</text>${h.p ? `<text x="${x.toFixed(1)}" y="${(y + 7 + 12.5 * k).toFixed(1)}" font-size="${11.5 * Math.min(k, 1.2)}">${prN(h.p)}</text>` : ''}</g>`
+        `<g class="hl0 ${c == 'H' ? 'hh' : 'll'}"><text x="${x.toFixed(1)}" y="${(y + 7).toFixed(1)}" font-size="${22 * k}">${c}</text>${h.p ? `<text x="${x.toFixed(1)}" y="${(y + 7 + 12.5 * k).toFixed(1)}" font-size="${11.5 * Math.min(k, 1.2)}">${pressureNumber(h.p)}</text>` : ''}</g>`
       );
     }
   if (me) used.push(me);
@@ -176,8 +178,8 @@ function centers(A, V, at) {
 function isobars(Z, V, used) {
   const step = V.near ? 2 : 4,
     S = {};
-  for (let j = 0; j < GY - 1; j++)
-    for (let i = 0; i < GX - 1; i++) {
+  for (let j = 0; j < PRESSURE_GRID_ROWS - 1; j++)
+    for (let i = 0; i < PRESSURE_GRID_COLUMNS - 1; i++) {
       const c = [Z[j][i], Z[j][i + 1], Z[j + 1][i + 1], Z[j + 1][i]];
       if (c.includes(null)) continue;
       const K = [
@@ -204,7 +206,7 @@ function isobars(Z, V, used) {
   let o = '',
     tag = '';
   const put = used.concat(
-      CITY.slice(0, V.near ? 200 : 45).map(c => {
+      US_CITIES.slice(0, V.near ? 200 : 45).map(c => {
         const p = V.xy([c.lat, c.lon]);
         return [p[0], p[1] - 9];
       })
@@ -257,14 +259,14 @@ function isobars(Z, V, used) {
           );
       if (m) {
         put.push(m);
-        tag += `<text class="ibt" x="${m[0].toFixed(1)}" y="${(m[1] + 3.5).toFixed(1)}">${prN(+l)}</text>`;
+        tag += `<text class="ibt" x="${m[0].toFixed(1)}" y="${(m[1] + 3.5).toFixed(1)}">${pressureNumber(+l)}</text>`;
       }
     }
   }
   return `<path class="ib0" d="${o}"/>${tag}`;
 }
 // measured wind, one arrow for each small square of the map
-const WCL = [
+const WIND_ARROW_BANDS = [
   [0, 'wa0', 'Under 5'],
   [5, 'wa1', '5 to 11'],
   [12, 'wa2', '12 to 19'],
@@ -298,26 +300,26 @@ function windArrows(S, V, used) {
             c.x,
             c.y,
             (9 + Math.min(12, c.s * 0.45)) * Math.min(V.k, 1.25),
-            WCL.reduce((a, b) => (c.s >= b[0] ? b : a))[1]
+            WIND_ARROW_BANDS.reduce((a, b) => (c.s >= b[0] ? b : a))[1]
           )
     )
     .join('');
 }
 // what is around you, in words: the closest front, high and low
-const FNAME = { COLD: 'cold front', WARM: 'warm front', STNRY: 'stalled front', OCFNT: 'merged front' };
-function around(A, p) {
+const FRONT_NAMES = { COLD: 'cold front', WARM: 'warm front', STNRY: 'stalled front', OCFNT: 'merged front' };
+function frontsAround(A, p) {
   const far = d =>
       d < 25
         ? 'right over you'
         : `${d < 100 ? Math.max(25, Math.round(d / 25) * 25) : Math.round(d / 50) * 50} miles`,
-    by = L => L.map(h => ({ ...h, d: AWAY(p.lat, p.lon, ...h.ll) })).sort((a, b) => a.d - b.d)[0],
+    by = L => L.map(h => ({ ...h, d: milesBetween(p.lat, p.lon, ...h.ll) })).sort((a, b) => a.d - b.d)[0],
     H = by(A.H.filter(h => !h.p || h.p >= 1016)),
     L = by(A.L.filter(h => !h.p || h.p < 1018)),
     f = A.F.filter(x => x.k != 'TROF')
       .map(
         x =>
           (x.P.length < 40 ? smoothP(x.P) : x.P)
-            .map(q => ({ k: x.k, q, d: AWAY(p.lat, p.lon, ...q) }))
+            .map(q => ({ k: x.k, q, d: milesBetween(p.lat, p.lon, ...q) }))
             .sort((a, b) => a.d - b.d)[0]
       )
       .sort((a, b) => a.d - b.d)[0];
@@ -325,15 +327,15 @@ function around(A, p) {
     if (!h) return '';
     if (h.d < 60) return `A ${n} is right over you.`;
     const c = nearCity(h.ll);
-    return `The closest ${n} is ${far(h.d)} ${WAYTO(p.lat, p.lon, ...h.ll)}${c ? `, near ${c}` : ''}.`;
+    return `The closest ${n} is ${far(h.d)} ${bearingTo(p.lat, p.lon, ...h.ll)}${c ? `, near ${c}` : ''}.`;
   };
   return {
     f:
       !f || f.d >= 600
         ? 'No front within 600 miles of you.'
         : f.d < 25
-          ? `A ${FNAME[f.k]} is right over you.`
-          : `A ${FNAME[f.k]} is ${far(f.d)} ${WAYTO(p.lat, p.lon, ...f.q)} of you.`,
+          ? `A ${FRONT_NAMES[f.k]} is right over you.`
+          : `A ${FRONT_NAMES[f.k]} is ${far(f.d)} ${bearingTo(p.lat, p.lon, ...f.q)} of you.`,
     c: [one(L, 'low'), one(H, 'high')].filter(Boolean).join(' '),
     hi: H,
     lo: L
@@ -363,7 +365,7 @@ const frontKey = o => {
     .join('')}</div>`;
 };
 const cityDots = (V, skip, big) =>
-  CITY.slice(0, big ? 45 : 200)
+  US_CITIES.slice(0, big ? 45 : 200)
     .map(c => {
       const p = V.xy([c.lat, c.lon]);
       return { n: c.n, x: p[0], y: p[1] };
@@ -387,7 +389,7 @@ const cityDots = (V, skip, big) =>
         `<circle class="cd" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2"/><text class="ct" x="${c.x.toFixed(1)}" y="${(c.y - 5).toFixed(1)}">${c.n}</text>`
     )
     .join('');
-const wmTiles = V => tiles(V.W, V.H, V.c[0], V.c[1], V.z, V.s, 'c/tile.py/1.0.0/usstates', 'sta'),
+const wmTiles = V => mapTiles(V.W, V.H, V.c[0], V.c[1], V.z, V.s, 'c/tile.py/1.0.0/usstates', 'sta'),
   youDot = (V, at) => {
     const [x, y] = V.xy([at.lat, at.lon]);
     return `<circle class="you" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${V.near ? 6 : 5}"/>`;

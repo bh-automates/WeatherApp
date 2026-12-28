@@ -1,6 +1,8 @@
-// the Weather Prediction Center's analysis, drawn by its forecasters every three hours and sent as text: pressures in millibars, places in tenths of a degree
-const codLL = s => (s.length >= 6 ? [+s.slice(0, 3) / 10, -s.slice(3) / 10] : [+s.slice(0, 2), -s.slice(2)]);
-function codRead(t, issued) {
+// the Weather Prediction Center's analysis, drawn by its forecasters every three hours and sent as text:
+// pressures in millibars, places in tenths of a degree
+const latLonFromCode = s =>
+  s.length >= 6 ? [+s.slice(0, 3) / 10, -s.slice(3) / 10] : [+s.slice(0, 2), -s.slice(2)];
+function readFrontsBulletin(t, issued) {
   const v = t.match(/VALID (\d\d)(\d\d)(\d\d)Z/);
   if (!v) return null;
   const y = new Date(issued).getUTCFullYear() - (v[1] == '12' && new Date(issued).getUTCMonth() == 0 ? 1 : 0),
@@ -13,7 +15,8 @@ function codRead(t, issued) {
     const a = (R.find(x => x.startsWith(k)) || '').split(/\s+/).slice(1),
       o = [];
     for (let i = 0; i + 1 < a.length; i += 2)
-      if (/^\d{3,4}$/.test(a[i]) && /^\d{4,7}$/.test(a[i + 1])) o.push({ p: +a[i], ll: codLL(a[i + 1]) });
+      if (/^\d{3,4}$/.test(a[i]) && /^\d{4,7}$/.test(a[i + 1]))
+        o.push({ p: +a[i], ll: latLonFromCode(a[i + 1]) });
     return o;
   };
   const o = {
@@ -28,7 +31,7 @@ function codRead(t, issued) {
           P: a
             .slice(1)
             .filter(s => /^\d{4,7}$/.test(s))
-            .map(codLL)
+            .map(latLonFromCode)
         };
       })
       .filter(f => f.P.length > 1)
@@ -36,7 +39,7 @@ function codRead(t, issued) {
   return o.H.length + o.L.length ? o : null;
 }
 // the next days, from the same office's national forecast chart. No pressures on these
-const FKIND = s =>
+const frontKind = s =>
   /cold/i.test(s)
     ? 'COLD'
     : /warm/i.test(s)

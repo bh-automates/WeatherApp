@@ -1,4 +1,5 @@
-// inches at a time, and the deepest in the days before it. Measured where there are stations, carried on by the forecast's change
+// inches at a time, and the deepest in the days before it. Measured where there are stations, carried on by
+// the forecast's change
 function groundAt(g, ms, back) {
   const F = t => (g.v ? (g.v[Math.round((t - g.t) / 36e5)] ?? null) : null),
     ref = g.s ? g.s0 + g.s.last * 864e5 : 0,

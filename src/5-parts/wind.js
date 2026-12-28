@@ -1,4 +1,5 @@
-// ---- wind over the next 96 hours: the steady wind, gusts as the shaded part above it, and which way it blows every six hours ----
+// ---- wind over the next 96 hours: the steady wind, gusts as the shaded part above it, and which way it
+// blows every six hours ----
 const windArrow = (d, x, y, l, c = '') => {
   const a = ((d + 180) * Math.PI) / 180,
     dx = (Math.sin(a) * l) / 2,
@@ -12,10 +13,10 @@ function windCurve(M, W = 360, Hh = 84) {
   const H = M.H.slice(0, HOURS_AHEAD),
     n = H.length,
     G = H.map(x => (x.wind == null ? null : Math.max(x.wind, x.gust ?? x.wind)));
-  if (max(G) == null) return '';
+  if (highest(G) == null) return '';
   const p = G.reduce((a, v, i) => (v != null && (G[a] == null || v > G[a]) ? i : a), 0),
     up = Hh < 50 ? 14 : 20,
-    top = Math.max(max(G), 15),
+    top = Math.max(highest(G), 15),
     X = i => (i / Math.max(n - 1, 1)) * W,
     Y = v => up + (1 - v / top) * (Hh - up),
     runs = [];
@@ -30,5 +31,5 @@ function windCurve(M, W = 360, Hh = 84) {
   const ln = (r, f) => r.map(i => X(i).toFixed(1) + ' ' + Y(f(i)).toFixed(1)).join('L'),
     x = H[p],
     gu = G[p] > x.wind;
-  return `<div class="cv"><h3>Wind<span><b class="kw">steady</b>, gusts shaded</span></h3><svg viewBox="0 0 ${W} ${Hh + 37}" role="img" aria-label="Wind, next ${HOURS_AHEAD} hours, up to ${x.wind} mph with gusts to ${G[p]}">${axisOf(H, W, Hh)}${runs.map(r => `<path class="gsh" d="M${ln(r, i => G[i])}L${ln(r.slice().reverse(), i => H[i].wind)}Z"/><path class="kw gst" d="M${ln(r, i => G[i])}"/><path class="kw li" d="M${ln(r, i => H[i].wind)}"/>`).join('')}<text class="pk" x="${Math.min(Math.max(X(p), 24), W - 24).toFixed(1)}" y="${(Y(G[p]) - 6).toFixed(1)}">${G[p]} mph</text>${H.map((x, i) => (i % 6 == 3 && x.dir && x.wind ? windArrow(COMPASS_DEGREES[x.dir], X(i), Hh + 28, 15) : '')).join('')}</svg><p class="cap wcp">Strongest ${p ? `around ${hr(x.h)} ${x.d == M.nd ? 'today' : day(x.d).slice(0, 3)}` : 'now'}: ${x.wind} mph${gu ? ` with gusts to ${G[p]}` : ''}${x.dir ? `, from the ${x.dir}` : ''}.</p></div>`;
+  return `<div class="cv"><h3>Wind<span><b class="kw">steady</b>, gusts shaded</span></h3><svg viewBox="0 0 ${W} ${Hh + 37}" role="img" aria-label="Wind, next ${HOURS_AHEAD} hours, up to ${x.wind} mph with gusts to ${G[p]}">${hourAxis(H, W, Hh)}${runs.map(r => `<path class="gsh" d="M${ln(r, i => G[i])}L${ln(r.slice().reverse(), i => H[i].wind)}Z"/><path class="kw gst" d="M${ln(r, i => G[i])}"/><path class="kw li" d="M${ln(r, i => H[i].wind)}"/>`).join('')}<text class="pk" x="${Math.min(Math.max(X(p), 24), W - 24).toFixed(1)}" y="${(Y(G[p]) - 6).toFixed(1)}">${G[p]} mph</text>${H.map((x, i) => (i % 6 == 3 && x.dir && x.wind ? windArrow(COMPASS_DEGREES[x.dir], X(i), Hh + 28, 15) : '')).join('')}</svg><p class="cap wcp">Strongest ${p ? `around ${hourLabel(x.h)} ${x.d == M.nd ? 'today' : shortDay(x.d).slice(0, 3)}` : 'now'}: ${x.wind} mph${gu ? ` with gusts to ${G[p]}` : ''}${x.dir ? `, from the ${x.dir}` : ''}.</p></div>`;
 }

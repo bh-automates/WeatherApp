@@ -50,7 +50,7 @@ function iceAhead(M) {
     b++;
   }
   b = Math.min(b, H.length - 1);
-  const lo = min(H.slice(e.a, b + 1).map(x => x.t));
+  const lo = lowest(H.slice(e.a, b + 1).map(x => x.t));
   if (b <= i0 || (e.k != 'zr' && lo > 31)) return (M.ice = null);
   return (M.ice = { ...e, b, lo, from: H[e.a].ms, to: H[b].ms, now: e.a <= i0 });
 }
@@ -58,8 +58,8 @@ function iceAlert(M) {
   const e = iceAhead(M);
   if (!e) return null;
   const H = M.src.hours,
-    w = x => (x.d == M.nd ? (x.h < 5 && M.nh < 5 ? 'this morning' : 'today') : day(x.d).slice(0, 3)),
-    at = x => `${hr(x.h)} ${w(x)}`,
+    w = x => (x.d == M.nd ? (x.h < 5 && M.nh < 5 ? 'this morning' : 'today') : shortDay(x.d).slice(0, 3)),
+    at = x => `${hourLabel(x.h)} ${w(x)}`,
     a = H[e.a],
     b = H[e.b],
     F = degreesText(32, SHOW_CELSIUS ? '°C' : '°'),
@@ -68,7 +68,7 @@ function iceAlert(M) {
     e.k == 'zr'
       ? 'Freezing rain is in the forecast. It turns to ice as it lands.'
       : e.k == 'rain'
-        ? `About ${winch(e.v) == '0' ? 'a trace' : winch(e.v) + ' inches'} of rain ${last.ms < M.now.ms ? 'has fallen' : `falls by ${at(last)}`}, and then it ${e.now ? 'has dropped' : 'drops'} to freezing${e.now ? '' : ` around ${at(a)}`}, on the way to ${degreesText(e.lo)}. Water that hasn’t dried can freeze.`
+        ? `About ${rainAmountText(e.v) == '0' ? 'a trace' : rainAmountText(e.v) + ' inches'} of rain ${last.ms < M.now.ms ? 'has fallen' : `falls by ${at(last)}`}, and then it ${e.now ? 'has dropped' : 'drops'} to freezing${e.now ? '' : ` around ${at(a)}`}, on the way to ${degreesText(e.lo)}. Water that hasn’t dried can freeze.`
         : `Snow ${last.ms < M.now.ms ? 'has been melting' : 'melts'} above freezing, and then it ${e.now ? 'has dropped' : 'drops'} below ${F}${e.now ? '' : ` around ${at(a)}`}, on the way to ${degreesText(e.lo)}. Meltwater can freeze again.`;
   return {
     event: 'Possible ice',

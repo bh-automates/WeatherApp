@@ -55,5 +55,5 @@ says what changed for the reader, push to `main`, and wait for GitHub's run of t
 
 ## Known leftovers
 
-- Full names are done for the core tables only. Elsewhere names are short, and some long functions do more than one job.
+- Top-level names are written in full. Names inside functions are still short, and some long functions do more than one job.
 - `styles` is five files in a fixed order, not one per part: the order decides which rule wins.

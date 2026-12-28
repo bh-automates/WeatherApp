@@ -4,7 +4,7 @@
 - **Writes:** each service's answer, kept on the device under that place.
 - **Checked by:** "services down", "odd answers", "retries slow down" and "only talks to the services in ALLOWED" in `tools/check.py`.
 
-Requests for data go through `get()` in `ask.js`. Two fetch on their own: the place search in `places.js` and the
+Requests for data go through `getJson()` in `ask.js`. Two fetch on their own: the place search in `places.js` and the
 radar picture in `5-parts/radar.js`. A new service also goes into `ALLOWED` in `tools/check.py`,
 `3-tables/services.js` and the README, after reading its terms.
 

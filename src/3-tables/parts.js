@@ -1,5 +1,7 @@
-// four small heatmaps under the 7 days, side by side: a day in each row, its four parts across, stronger in color the higher it is within the whole week. No numbers in the boxes: a tap tells them
-// key, name, unit, its value in a part of a day, and the least that counts as a full color, so a dry or calm week stays pale
+// four small heatmaps under the 7 days, side by side: a day in each row, its four parts across, stronger in
+// color the higher it is within the whole week. No numbers in the boxes: a tap tells them
+// key, name, unit, its value in a part of a day, and the least that counts as a full color, so a dry or calm
+// week stays pale
 const HEATMAPS = [
   ['ht', 'Temperature', 'degrees', x => x.tx ?? null],
   ['hc', 'Cloud cover', 'percent', x => x.sky ?? null, 10],
@@ -7,7 +9,8 @@ const HEATMAPS = [
   ['hw', 'Wind', 'mph', x => x.wind ?? null, 5]
 ];
 const CHART_KEYS = ['temp', 'amt', 'pop', 'wind', 'uv', 'air', 'press'];
-// the charts in groups that fold: key, title, its charts. A closed one says what is ahead, in bold when it stands out
+// the charts in groups that fold: key, title, its charts. A closed one says what is ahead, in bold when it
+// stands out
 const CHART_GROUPS = [
   ['gtemp', 'Temperature', ['temp']],
   ['gwet', 'Rain and snow', ['amt', 'pop']],
@@ -15,11 +18,12 @@ const CHART_GROUPS = [
   ['gsun', 'UV and air', ['uv', 'air']],
   ['gpress', 'Air pressure', ['press']]
 ];
-const SKYK = ['kc', 'km', 'ks'],
+const SKY_ROW_KEYS = ['kc', 'km', 'ks'],
   GROUPS_SHUT_AT_FIRST = ['gwind', 'gsun', 'gpress'];
 // the parts that show the hours ahead or today, so the readings correct them
 const PARTS_CORRECTED_BY_READINGS = ['wheel', 'today', 'five', 'seven', 'temp', 'heat', 'doing', 'jobs'];
-// ---- what can be shown: every part, its name and the tab it lives on. Each tab, and My page, can leave parts out; My page has its own order ----
+// ---- what can be shown: every part, its name and the tab it lives on. Each tab, and My page, can leave
+// parts out; My page has its own order ----
 const PARTS = [
   ['doing', 'Best times outside', 0],
   ['jobs', 'Around the house', 0],
@@ -50,7 +54,8 @@ const ALL_PART_KEYS = PARTS.map(p => p[0]),
   MY_PAGE_TAB = 5,
   knownPartKeys = a => (Array.isArray(a) ? ALL_PART_KEYS.filter(x => a.includes(x)) : []);
 const TAB_NAMES = ['24 hours', '5 days', '7 days', 'Radar', 'Sky', 'My page'];
-// My page: the parts in their own order. Curves that follow each other share one heading, moon parts that follow the moon sit in its row, and wide screens fill the shortest column next
+// My page: the parts in their own order. Curves that follow each other share one heading, moon parts that
+// follow the moon sit in its row, and wide screens fill the shortest column next
 const PART_HEIGHTS = {
   uvd: 240,
   uv: 130,

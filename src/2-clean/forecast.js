@@ -1,10 +1,10 @@
 // ---- weather.gov: turn a grid forecast into one record per hour, in the place's own time ----
-const span = v => {
+const timeSpanOf = v => {
   const [s, d] = v.split('/'),
     m = d.match(/P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/);
   return [Date.parse(s), ((+m[1] || 0) * 24 + (+m[2] || 0) + (+m[3] || 0) / 60) * 36e5];
 };
-function zoned(tz) {
+function inTimeZone(tz) {
   const f = new Intl.DateTimeFormat('en-US', {
     timeZone: tz,
     hourCycle: 'h23',
@@ -22,12 +22,12 @@ function zoned(tz) {
 }
 function hoursFrom(grid, tz) {
   const P = grid.properties,
-    z = zoned(tz),
+    z = inTimeZone(tz),
     map = new Map();
   const put = (key, name, fn) => {
     for (const x of (P[key] && P[key].values) || []) {
       if (x.value == null) continue;
-      const [s, n] = span(x.validTime),
+      const [s, n] = timeSpanOf(x.validTime),
         v = fn(x.value, P[key].uom || '');
       if (v == null) continue;
       for (let t = Math.ceil(s / 36e5) * 36e5; t < s + n; t += 36e5) {
@@ -65,11 +65,12 @@ function hoursFrom(grid, tz) {
                 ? 'rain'
                 : null;
   });
-  // rain and snow come as amounts over a block of hours, usually six: each hour gets its even share, and remembers which block it is from
+  // rain and snow come as amounts over a block of hours, usually six: each hour gets its even share, and
+  // remembers which block it is from
   const blocks = (sn, k, b) => {
     for (const x of (sn && sn.values) || []) {
       if (x.value == null) continue;
-      const [s, n] = span(x.validTime),
+      const [s, n] = timeSpanOf(x.validTime),
         hrs = Math.max(Math.round(n / 36e5), 1),
         inch = /:m$/.test(sn.uom || '')
           ? x.value / 0.0254
@@ -86,7 +87,8 @@ function hoursFrom(grid, tz) {
   };
   blocks(P.snowfallAmount, 'snow', 'sb');
   blocks(P.quantitativePrecipitation, 'qp', 'rb');
-  // weather.gov's water amount counts melted snow too, so the rain is what is left once the snow is taken out (about ten inches of snow to one of water)
+  // weather.gov's water amount counts melted snow too, so the rain is what is left once the snow is taken out
+  // (about ten inches of snow to one of water)
   const rain = x =>
     x.qp == null
       ? null
@@ -120,7 +122,8 @@ function hoursFrom(grid, tz) {
       };
     });
 }
-// ---- a forecast kept on this device is checked before it is used. One the app can't read is left out, and asked for again ----
+// ---- a forecast kept on this device is checked before it is used. One the app can't read is left out, and
+// asked for again ----
 function cleanData(o) {
   const r = {};
   if (!o || typeof o != 'object') return r;
@@ -128,7 +131,7 @@ function cleanData(o) {
     const d = o[k];
     try {
       if (!d || !Array.isArray(d.hours) || !(d.at > 0) || typeof d.tz != 'string') continue;
-      zoned(d.tz)(0);
+      inTimeZone(d.tz)(0);
       const H = d.hours.filter(
         x => x && x.ms > 0 && typeof x.t == 'number' && typeof x.d == 'string' && x.h >= 0
       );
