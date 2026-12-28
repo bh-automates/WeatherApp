@@ -3,7 +3,7 @@
 const FRESH=15*6e4,OLDEST=100*6e4,NEAR=12,REACH=25; // minutes: shown as measured, and still of use. Miles: near enough to show as it is, and near enough to help
 const stationId=s=>/^K.{3}$/.test(s)?s.slice(1):s; // Iowa State leaves off the K of the lower 48
 async function obsFor(p){
-  const k=id(p),o=S.obs[k]||{},el=(S.data[k]||{}).el,near=o.near||(await get(`https://api.weather.gov/points/${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}/stations`)).features.map(f=>({id:f.properties.stationIdentifier,mi:f.properties.distance.value/1609.34,el:(f.properties.elevation||{}).value??null})).filter(s=>s.mi<=REACH).sort((a,b)=>a.mi-b.mi).slice(0,8);
+  const k=id(p),o=S.obs[k]||{},el=(S.data[k]||{}).el,near=o.near||(await stationsNear(p)).filter(s=>s.mi<=REACH).sort((a,b)=>a.mi-b.mi).slice(0,8);
   const use=near.filter(s=>el==null||s.el==null||Math.abs(el-s.el)<=200),L=[],now=nowMs(); // 650 feet up or down is other weather
   let bad=0;if(!use.length)return {near,L};
   // Iowa State passes the airports' reports on within minutes. weather.gov checks them first, which can take most of an hour, so it is the second place to ask

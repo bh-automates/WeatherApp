@@ -1030,7 +1030,7 @@ const sameItem=(a,b)=>{const f=x=>{const {k,l,...y}=x;return JSON.stringify(Obje
 const FRESH=15*6e4,OLDEST=100*6e4,NEAR=12,REACH=25; // minutes: shown as measured, and still of use. Miles: near enough to show as it is, and near enough to help
 const stationId=s=>/^K.{3}$/.test(s)?s.slice(1):s; // Iowa State leaves off the K of the lower 48
 async function obsFor(p){
-  const k=id(p),o=S.obs[k]||{},el=(S.data[k]||{}).el,near=o.near||(await get(`https://api.weather.gov/points/${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}/stations`)).features.map(f=>({id:f.properties.stationIdentifier,mi:f.properties.distance.value/1609.34,el:(f.properties.elevation||{}).value??null})).filter(s=>s.mi<=REACH).sort((a,b)=>a.mi-b.mi).slice(0,8);
+  const k=id(p),o=S.obs[k]||{},el=(S.data[k]||{}).el,near=o.near||(await stationsNear(p)).filter(s=>s.mi<=REACH).sort((a,b)=>a.mi-b.mi).slice(0,8);
   const use=near.filter(s=>el==null||s.el==null||Math.abs(el-s.el)<=200),L=[],now=nowMs(); // 650 feet up or down is other weather
   let bad=0;if(!use.length)return {near,L};
   // Iowa State passes the airports' reports on within minutes. weather.gov checks them first, which can take most of an hour, so it is the second place to ask
@@ -1117,7 +1117,7 @@ function metAt(m,ms,f='p'){if(!m)return null;const x=(ms-m.t)/36e5,H=m.h,i=H.fin
 const layersOf=o=>{const L=(o.cloudLayers||[]).filter(c=>c.amount),R=o.rawMessage||'';if(L.length)return L.filter(c=>/FEW|SCT|BKN|OVC|VV/.test(c.amount)&&c.base&&c.base.value!=null).map(c=>({a:c.amount,f:Math.round(c.base.value*3.28084/100)*100}));
   const m=[...R.replace(/ RMK.*/,'').matchAll(/\b(FEW|SCT|BKN|OVC|VV)(\d{3})/g)].map(x=>({a:x[1],f:+x[2]*100}));return m.length?m:/\b(CLR|SKC)\b/.test(R)?[]:null};
 async function stnFor(p,ms){
-  const k=id(p),st=(S.stn[k]||{}).st||(await get(`https://api.weather.gov/points/${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}/stations`)).features.map(f=>({id:f.properties.stationIdentifier,mi:f.properties.distance.value/1609.34})).filter(s=>s.mi<=45&&/^[KP]/.test(s.id)).slice(0,4);let bad=0;
+  const k=id(p),st=(S.stn[k]||{}).st||(await stationsNear(p)).map(s=>({id:s.id,mi:s.mi})).filter(s=>s.mi<=45&&/^[KP]/.test(s.id)).slice(0,4);let bad=0;
   for(const s of st){try{
     const O=(await get(`https://api.weather.gov/stations/${s.id}/observations?start=${new Date(ms-7*36e5).toISOString().slice(0,19)}Z`,12e3,2)).features.map(f=>f.properties).map(o=>({...o,ms:Date.parse(o.timestamp)})).sort((a,b)=>b.ms-a.ms),v=(o,f)=>o[f]&&o[f].value!=null?o[f].value:null,first=f=>{const o=O.find(o=>v(o,f)!=null);return o&&ms-o.ms<9e6?v(o,f):null};
     // pressure as at sea level where the station gives it, so it matches the map and the forecast. Otherwise the altimeter setting, which is close
@@ -1606,7 +1606,7 @@ function ownLink(){if(!/^#add=/i.test(location.hash))return;const L=unpackOwn(lo
 const SNAP=window.SNAP||null,KEY='bh-weather-v1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
-const saved=store.get(),OWN=setOwn(saved.own),S={own:OWN,places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:saved.data||{},full:saved.full!==false,xl:saved.xl,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,cl:saved.cl!==false,al:saved.al||{},frame:0,moon:0,dark:0,
+const saved=store.get(),OWN=setOwn(saved.own),S={own:OWN,places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:cleanData(saved.data),grid:saved.grid&&typeof saved.grid=='object'?saved.grid:{},full:saved.full!==false,xl:saved.xl,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,cl:saved.cl!==false,al:saved.al||{},frame:0,moon:0,dark:0,
   look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),home:saved.home===true,first:saved.first===true,ed:saved.ed!==false,c:saved.c===true,act:cleanAct(saved.act),shut:Array.isArray(saved.shut)?['best','jobs','uvd','baro','norm','nums','good','orbit','phases','weeks','look',...GRP.map(g=>g[0]),...SKYK].filter(k=>saved.shut.includes(k)||k=='nums'&&!(saved.fk>1)||!(saved.fk>2)&&GSHUT.includes(k)||!(saved.fk>3)&&SKYK.includes(k)):(saved.icons===false?['good']:[]).concat('nums',GSHUT,SKYK),act7:saved.act7!==false,job:cleanJob(saved.job),done:saved.done&&typeof saved.done=='object'?saved.done:{},undo:null,air:saved.air||{},gnd:saved.gnd||{},obs:saved.obs||{},past:saved.past||{},met:saved.met||{},stn:saved.stn||{},norm:saved.norm||{},spc:saved.spc||{},warn:{ice:!saved.warn||saved.warn.ice!==false,air:!saved.warn||saved.warn.air!==false},rv:'radar',wide:false,wday:0,wl:'fronts'};
 // ---- what can be shown: every part, its name and the tab it lives on. Each tab, and My page, can leave parts out; My page has its own order ----
 const PARTS=[['doing','Best times outside',0],['jobs','Around the house',0],['wheel','24-hour wheel',0],['today','Today in four parts',0],['uvd','UV today',0],['baro','Air pressure',0],['norm','How today compares',0],['nums','More numbers',0],['five','Next 5 days',1],['temp','Temperature curve',1],['amt','Rain and snow bars',1],['pop','Rain chance and cloud',1],['wind','Wind, gusts and direction',1],['uv','UV curve',1],['air','Air quality',1],['press','Air pressure curve',1],['radar','Radar',3],['seven','7 days by time of day',2],['heat','Heatmaps',2],['clouds','Clouds now',4],['moon','Moon tonight',4],['orbit','Why the Moon looks that way',4],['cal','Moon phases and calendar',4],['sky','Night sky',4]];
@@ -1617,30 +1617,46 @@ S.ord=Array.isArray(saved.ord)?[...new Set(saved.ord.filter(x=>ALL.includes(x)))
 S.noTab=Array.isArray(saved.noTab)?[0,1,2,3,4,5].filter(i=>saved.noTab.includes(i)):[];if(S.noTab.length>5)S.noTab=[];
 if(S.bands)TEMP=S.bands;CELS=S.c;SHUT=S.shut;
 if(S.at>=S.places.length)S.at=0;
-const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,cl:S.cl,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,first:S.first,ed:S.ed,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,shut:S.shut,act7:S.act7,own:S.own,job:S.job,done:S.done,air:S.air,gnd:S.gnd,obs:S.obs,past:S.past,met:S.met,stn:S.stn,norm:S.norm,spc:S.spc,warn:S.warn,fk:4});
+const here=()=>S.places[S.at],id=p=>p.lat+','+p.lon,save=()=>store.set({places:S.places,at:S.at,data:S.data,full:S.full,xl:S.xl,face:S.face,cl:S.cl,al:S.al,look:S.look,amt:S.amt,bands:S.bands,home:S.home,first:S.first,ed:S.ed,c:S.c,off:S.off,myOff:S.myOff,ord:S.ord,noTab:S.noTab,act:S.act,shut:S.shut,act7:S.act7,own:S.own,job:S.job,done:S.done,air:S.air,gnd:S.gnd,obs:S.obs,past:S.past,met:S.met,stn:S.stn,norm:S.norm,spc:S.spc,grid:S.grid,warn:S.warn,fk:4});
 const nowMs=()=>SNAP?SNAP.now:Date.now();
-const get=async(u,ms=15e3,tries=3)=>{for(let i=0;;i++){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(r.ok)return await r.json();if(r.status==404)throw Object.assign(new Error('not found'),{stop:1});throw new Error(r.status)}catch(e){if(e.stop||i>=tries-1)throw e;await new Promise(z=>setTimeout(z,700*(i+1)))}finally{clearTimeout(t)}}};
+// ---- a forecast kept on this device is checked before it is used. One the app can't read is left out, and asked for again ----
+function cleanData(o){const r={};if(!o||typeof o!='object')return r;
+  for(const k in o){const d=o[k];try{if(!d||!Array.isArray(d.hours)||!(d.at>0)||typeof d.tz!='string')continue;zoned(d.tz)(0);
+    const H=d.hours.filter(x=>x&&x.ms>0&&typeof x.t=='number'&&typeof x.d=='string'&&x.h>=0);if(H.length)r[k]={...d,hours:H}}catch{}}
+  return r}
+// a failed request is tried again after a moment. A "too many requests" answer (429) waits as long as the service asks, at least 5 seconds: weather.gov's limit clears in about that long
+const get=async(u,ms=15e3,tries=3)=>{for(let i=0;;i++){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);let wait=700*(i+1);try{const r=await fetch(u,{signal:c.signal});if(r.ok)return await r.json();if(r.status==404)throw Object.assign(new Error('not found'),{stop:1});if(r.status==429)wait=Math.min(Math.max((+r.headers.get('retry-after')||0)*1e3,5e3),15e3);throw new Error(r.status)}catch(e){if(e.stop||i>=tries-1)throw e;await new Promise(z=>setTimeout(z,wait))}finally{clearTimeout(t)}}};
+// ---- when a service keeps failing, the app asks it less often: the forecast after 1, 2, 5 and then every 10 minutes, warnings after 1, 2 and then every 4.5.
+// A tap on refresh, another place or coming back online asks at once ----
+const fail={k:'',n:0,at:0},held=(n,at,W)=>n>0&&nowMs()-at<W[Math.min(n,W.length)-1]*6e4-5e3;
+// the weather stations near a place: asked for once, and shared by the parts that need them
+const stnAsk={},stationsNear=p=>stnAsk[id(p)]||(stnAsk[id(p)]=get(`https://api.weather.gov/points/${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}/stations`).then(j=>j.features.map(f=>({id:f.properties.stationIdentifier,mi:f.properties.distance.value/1609.34,el:(f.properties.elevation||{}).value??null}))).catch(e=>{delete stnAsk[id(p)];throw e}));
+// weather.gov gives each place the address of its forecast. That address is asked for once and kept for a week, which halves the requests for a forecast.
+// It is asked for again when weather.gov no longer knows it, can't be read, or has failed three times in a row
 async function load(p){
-  const pt=(await get(`https://api.weather.gov/points/${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}`)).properties,grid=await get(pt.forecastGridData);
-  const tz=pt.timeZone,fresh=hoursFrom(grid,tz);if(!fresh.length)throw new Error('empty');
+  const k=id(p),ask=async()=>{const pt=(await get(`https://api.weather.gov/points/${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}`)).properties,c=pt.relativeLocation&&pt.relativeLocation.properties;return S.grid[k]={u:pt.forecastGridData,tz:pt.timeZone,city:c?`${c.city}, ${c.state}`:'',at:Date.now()}};
+  let g=S.grid[k],grid,fresh;const kept=!!g&&typeof g.u=='string'&&g.u.startsWith('https://api.weather.gov/gridpoints/')&&typeof g.tz=='string'&&Date.now()-g.at<7*864e5;
+  if(!kept)g=await ask();
+  try{grid=await get(g.u)}catch(e){if(!kept)throw e;if(!e.stop){if(fail.k==k&&fail.n>1)delete S.grid[k];throw e}delete S.grid[k];g=await ask();grid=await get(g.u)}
+  try{fresh=hoursFrom(grid,g.tz)}catch(e){delete S.grid[k];throw e}
+  const tz=g.tz;if(!fresh.length){delete S.grid[k];throw new Error('empty')}
   // keep the last two days that weather.gov has already dropped, from the last copy on this device: today’s earlier hours, and snow that has just ended
   const old=S.data[id(p)],first=fresh[0].ms,keep=old?old.hours.filter(x=>x.ms<first&&x.ms>Date.now()-48*36e5):[];
-  const c=pt.relativeLocation&&pt.relativeLocation.properties;
-  return {hours:keep.concat(fresh),f0:first,el:((grid.properties||{}).elevation||{}).value??null,tz,lat:+p.lat,lon:+p.lon,at:Date.now(),city:c?`${c.city}, ${c.state}`:''};
+  return {hours:keep.concat(fresh),f0:first,el:((grid.properties||{}).elevation||{}).value??null,tz,lat:+p.lat,lon:+p.lon,at:Date.now(),city:g.city||''};
 }
 const LATE=6e3; // after this long without an answer, the page says it is still waiting
 async function refresh(){
   if(S.busy||SNAP||!here())return;S.busy=true;S.late=false;const p=here(),slow=setTimeout(()=>{S.late=true;draw()},LATE);draw();
   if(p.me)await follow(p);
   checkAlerts();checkSides();if(wantsRadar())loadRadar();
-  try{S.data[id(p)]=await load(p);S.err=false;if(!p.name)p.name=S.data[id(p)].city;const ids=S.places.map(id);for(const k in S.data)if(!ids.includes(k))delete S.data[k];for(const k in S.al)if(!ids.includes(k))delete S.al[k];for(const o of [S.air,S.gnd,S.obs,S.past,S.met,S.stn,S.norm,S.spc])for(const k in o)if(!ids.includes(k))delete o[k];save();checkSides()}catch(e){S.err=e&&e.stop?'far':true;console.warn("forecast:",e&&e.message)}
+  try{S.data[id(p)]=await load(p);S.err=false;fail.n=0;if(!p.name)p.name=S.data[id(p)].city;const ids=S.places.map(id);for(const k in S.data)if(!ids.includes(k))delete S.data[k];for(const k in S.al)if(!ids.includes(k))delete S.al[k];for(const o of [S.air,S.gnd,S.obs,S.past,S.met,S.stn,S.norm,S.spc,S.grid])for(const k in o)if(!ids.includes(k))delete o[k];save();checkSides()}catch(e){S.err=e&&e.stop?'far':true;fail.n=fail.k==id(p)?fail.n+1:1;fail.k=id(p);fail.at=nowMs();console.warn("forecast:",e&&e.message)}
   clearTimeout(slow);S.busy=S.late=false;draw();if(p!==here())refresh();
 }
 // ---- warnings are asked for on their own, every few minutes, so a failed forecast can't hide them ----
 let asking='',alLate='';
 async function checkAlerts(){
   const p=here(),k=p&&id(p);if(!p||SNAP||asking==k)return;asking=k;const o=S.al[k]||{L:[],at:0},slow=setTimeout(()=>{alLate=k;draw()},LATE);
-  try{S.al[k]={L:alertList(await get(`https://api.weather.gov/alerts/active?point=${+(+p.lat).toFixed(4)},${+(+p.lon).toFixed(4)}`)),at:Date.now()}}catch(e){S.al[k]={...o,err:1}}
+  try{S.al[k]={L:alertList(await get(`https://api.weather.gov/alerts/active?point=${+(+p.lat).toFixed(4)},${+(+p.lon).toFixed(4)}`)),at:Date.now()}}catch(e){S.al[k]={...o,err:1,ef:(o.err?o.ef||1:0)+1,et:Date.now()}}
   clearTimeout(slow);if(alLate==k)alLate='';if(asking==k)asking='';if(S.places.some(x=>id(x)==k))save();else delete S.al[k];draw();
 }
 // ---- air quality and snow on the ground, each asked for on its own: the air every hour, the snow every six and only when it could matter for skiing ----
@@ -1767,7 +1783,17 @@ function fit(){
 let shown='',tabNow=-1,io=null;
 // on My page the radar pictures wait until you scroll near them
 function feedSoon(el){const m=document.querySelector('.map');if(io){io.disconnect();io=null}if(!m)return;if(S.tab!=MY||!window.IntersectionObserver)return feed(el);io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){io.disconnect();feed(el)}},{rootMargin:'500px'});io.observe(m)}
+// ---- the page must never stay blank. If a forecast can't be drawn, it is dropped from this device and asked for again;
+// if the new one can't be drawn either, the page says so. Places and settings are never touched ----
+let mendAt=0;
+const sorry=()=>{shown=null;document.getElementById('app').innerHTML='<main class="load"><div>This forecast can’t be shown right now. Your places and settings are safe.</div><button data-do="refresh">Try again</button></main>'};
 function draw(){
+  try{return draw0()}catch(e){console.warn('draw:',e&&e.message);const p=here(),k=p&&id(p);
+    if(!k||SNAP||nowMs()-mendAt<10*6e4)return sorry();
+    mendAt=nowMs();for(const o of [S.data,S.al,S.air,S.gnd,S.obs,S.past,S.met,S.stn,S.norm,S.spc,S.grid])delete o[k];save();shown=null;M=null;
+    try{draw0()}catch{sorry()}if(!S.busy)refresh()}
+}
+function draw0(){
   fit();const was=PT,html=view();if(html===shown){tourFit();return}shown=html;
   const el=document.getElementById('app'),f=document.activeElement,on=f&&el.contains&&el.contains(f)&&f.closest&&f.closest('[data-do],[data-tab],[data-edit],[data-face],[data-dark],[data-moon],[data-frame],[data-play],[data-rv],[data-wide],[data-wday],[data-wl],[data-fold],[data-info],[data-job],.wheel'),key=on&&['face','dark','moon','frame','play','rv','wide','wday','wl','fold','info','job'].find(x=>on.dataset[x]!=null),k=on&&(key?`[data-${key}="${on.dataset[key]}"]`:on.dataset.do?`.${on.className.split(' ')[0]}[data-do="${on.dataset.do}"]`:on.dataset.tab?`[data-tab="${on.dataset.tab}"]`:'.wheel');
   const mn=tabNow==S.tab&&document.querySelector('main'),y=mn?mn.scrollTop:0;tabNow=S.tab;
@@ -1967,7 +1993,7 @@ function boot(){
   const link=()=>{const i=['24','5','7','radar','sky','my'].indexOf(location.hash.slice(1).toLowerCase());if(i>=0)go(i)};link();addEventListener('hashchange',link);
   draw();refresh();ownLink();addEventListener('hashchange',ownLink);
   addEventListener('resize',draw);swipes(document.getElementById('app'));drags(dlg());holds();
-  const tick=()=>{if(!here())return;const d=S.data[id(here())];if(!d||nowMs()-d.at>20*6e4)refresh();else{const a=S.al[id(here())];if(!a||a.err||nowMs()-a.at>4.5*6e4)checkAlerts();checkSides();if(wantsRadar())loadRadar();draw()}};
+  const tick=()=>{if(!here())return;const k=id(here()),d=S.data[k];if((!d||nowMs()-d.at>20*6e4)&&!(fail.k==k&&held(fail.n,fail.at,[1,2,5,10])))return refresh();const a=S.al[k];if(!a||(a.err?!held(a.ef||1,a.et||0,[1,2,4.5]):nowMs()-a.at>4.5*6e4))checkAlerts();checkSides();if(wantsRadar())loadRadar();draw()};
   setInterval(()=>{if(!document.hidden&&!dlg().open)tick()},6e4);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});addEventListener('online',()=>refresh());
   document.addEventListener('keydown',e=>{if(!e.target.closest||!e.target.closest('.wheel'))return;const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(d){e.preventDefault();S.sel=S.sel==null?(d>0?0:23):(S.sel+d+M.n24.length)%M.n24.length}else if(e.key=='Escape')S.sel=null;else return;rim();document.querySelector('.wheel').focus()});

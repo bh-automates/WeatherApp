@@ -54,6 +54,8 @@ Pressure ahead and cloud heights are based on data from [MET Norway](https://www
 
 The app opens from the copy on your device, with your last forecast and its age, while the new one loads. A new version of the app is fetched at the same time and shows the next time you open it.
 
-To change the app, edit the files in `src/`, then run `python3 build.py`.
+If a service doesn't answer, the app keeps showing what it has and asks again less and less often: the forecast after 1, 2, 5 and then every 10 minutes, storm warnings after 1, 2 and then every 4.5 minutes. A tap on refresh asks at once. The address of each place's forecast at weather.gov is kept on your device for a week, so a refresh is one request, not two. A forecast kept on your device that the app can't read or draw is dropped and fetched again, so the page never stays blank; places and settings are left alone.
+
+To change the app, edit the files in `src/`, then run `python3 build.py --publish`. That builds the page and copies it, with `manifest.webmanifest`, `sw.js` and `tour-radar.webp`, to the top of the repo, which is what GitHub Pages serves. `python3 build.py` alone builds into `dist/` and changes nothing on the live site, and `python3 build.py --check` says whether the published files still match `src/`. The build needs Python only: the two font files (`src/carlito-400.woff2`, `src/carlito-700.woff2`) come with the repo, and `python3 build.py --fonts` makes them again from the Carlito font.
 
 The embedded font is Carlito, under the SIL Open Font License.

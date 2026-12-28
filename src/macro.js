@@ -12,7 +12,7 @@ function metAt(m,ms,f='p'){if(!m)return null;const x=(ms-m.t)/36e5,H=m.h,i=H.fin
 const layersOf=o=>{const L=(o.cloudLayers||[]).filter(c=>c.amount),R=o.rawMessage||'';if(L.length)return L.filter(c=>/FEW|SCT|BKN|OVC|VV/.test(c.amount)&&c.base&&c.base.value!=null).map(c=>({a:c.amount,f:Math.round(c.base.value*3.28084/100)*100}));
   const m=[...R.replace(/ RMK.*/,'').matchAll(/\b(FEW|SCT|BKN|OVC|VV)(\d{3})/g)].map(x=>({a:x[1],f:+x[2]*100}));return m.length?m:/\b(CLR|SKC)\b/.test(R)?[]:null};
 async function stnFor(p,ms){
-  const k=id(p),st=(S.stn[k]||{}).st||(await get(`https://api.weather.gov/points/${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}/stations`)).features.map(f=>({id:f.properties.stationIdentifier,mi:f.properties.distance.value/1609.34})).filter(s=>s.mi<=45&&/^[KP]/.test(s.id)).slice(0,4);let bad=0;
+  const k=id(p),st=(S.stn[k]||{}).st||(await stationsNear(p)).map(s=>({id:s.id,mi:s.mi})).filter(s=>s.mi<=45&&/^[KP]/.test(s.id)).slice(0,4);let bad=0;
   for(const s of st){try{
     const O=(await get(`https://api.weather.gov/stations/${s.id}/observations?start=${new Date(ms-7*36e5).toISOString().slice(0,19)}Z`,12e3,2)).features.map(f=>f.properties).map(o=>({...o,ms:Date.parse(o.timestamp)})).sort((a,b)=>b.ms-a.ms),v=(o,f)=>o[f]&&o[f].value!=null?o[f].value:null,first=f=>{const o=O.find(o=>v(o,f)!=null);return o&&ms-o.ms<9e6?v(o,f):null};
     // pressure as at sea level where the station gives it, so it matches the map and the forecast. Otherwise the altimeter setting, which is close
