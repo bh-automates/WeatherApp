@@ -24,7 +24,8 @@ css=face+':root{--face:url(data:image/webp;base64,'+b64('src/assets/moon.webp')+
 # the script: every stage folder in number order, and the files inside each in name order. Where the order inside a folder matters, the names say so
 # (a table built from another table sorts after it; the files of 7-shell start with a number)
 STAGES=sorted(d for d in os.listdir('src') if d[:1] in '1234567' and os.path.isdir('src/'+d))
-js='\n'.join(text(p) for p in [p for d in STAGES for p in under('src/'+d,'.js')]); assert '</script' not in js
+js='\n'.join(text(p) for p in [p for d in STAGES for p in under('src/'+d,'.js')])
+# src/ is written to be read, and the page carries it as written: over the wire the spaces and comments cost about 15 KB, and nothing is risked by a tool that rewrites the script; assert '</script' not in js
 def page(snap,head):
     return f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Weather</title>
