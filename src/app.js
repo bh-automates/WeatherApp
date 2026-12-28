@@ -130,7 +130,7 @@ function extras(p){
   M.ms=ms;M.met=ok(S.met,12);M.stn=s&&s.v&&ms-s.v.ms<3*36e5?s.v:null;M.norm=!SNAP&&S.norm[k]?S.norm[k].v:null;M.spc=c&&c.v;M.uv=a&&a.uv&&a.uv.length?{t:a.t,v:a.uv}:null;M.metErr=!M.met&&!!(S.met[k]||{}).err;M.stnErr=!M.stn&&!!(S.stn[k]||{}).err;
   M.smoke=((S.al[k]||{}).L||[]).some(x=>/air quality|smoke|dust|fire weather/i.test(x.event)&&(!x.off||x.off>ms))}
 function view(){
-  mk=0;PT=null;
+  PT=null;
   if(!here())return welcome();
   const p=here(),src=S.data[id(p)],ob=src&&obsNow();M=src?model(adjusted(src,ob,pastNow(),nowMs()),nowMs(),S.amt,airNow(),ob):null;if(M){M.stop=stops((S.al[id(p)]||{L:[]}).L,nowMs());M.gnd=gndNow();M.airErr=!airNow()&&!!(S.air[id(p)]||{}).err;M.gndErr=!M.gnd&&skiable(p)&&!!(S.gnd[id(p)]||{}).err;extras(p)}
   if(M&&S.sel!=null){const i=M.n24.findIndex(x=>x.ms==S.selMs);S.sel=i<0?null:i} // a tapped hour stays the same hour as time moves on
