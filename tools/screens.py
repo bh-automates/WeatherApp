@@ -6,7 +6,7 @@
     python3 tools/screens.py record after.json
     python3 tools/screens.py compare before.json after.json
 
-    python3 tools/screens.py pictures before/       96 pictures: every tab and sheet, three sizes, light and dark
+    python3 tools/screens.py pictures before/       132 pictures: every tab and sheet, three sizes, light and dark
     python3 tools/screens.py compare-pictures before/ after/
 
 It opens the published page with made-up weather services and a fixed clock, and writes down what every tab and the
@@ -118,16 +118,26 @@ def pictures(folder):
                     for tab in TABS:
                         js(f"location.hash='#{tab}'")
                         shot('tab-' + tab, whole=True)
-                    js("location.hash='#24'")
+                    js("location.hash='#sky';state.dark=1;state.moon=1;draw()")
+                    shot('sky-at-night', whole=True)
+                    js("state.dark=0;state.moon=0;location.hash='#radar'")
+                    pg.wait_for_timeout(400)
+                    js("document.querySelector('#app button[data-rv=map]').click()")
+                    shot('weather-map', whole=True)
+                    js("document.querySelector('#app button[data-rv=radar]').click();location.hash='#24'")
                     pg.wait_for_timeout(300)
                     for name, steps in (
                             ('settings', "document.querySelector('.ib[data-do=settings]').click()"),
                             ('settings-open', "document.querySelectorAll('#set details').forEach(d=>d.open=true);settingsDialog().querySelector('.sheet').scrollTop=600"),
                             ('bands', "tempBandsOpen=true;stepEditorOpen='w';paintSheet();document.querySelectorAll('#set details').forEach(d=>d.open=true);"
                                       "document.querySelector('#set details[data-k=wbands]').scrollIntoView()"),
+                            ('reset-armed', "setSteps('w',[9,12,19]);paintSheet();document.querySelectorAll('#set details').forEach(d=>d.open=true);"
+                                            "document.querySelector('#set details[data-k=wbands]').scrollIntoView();document.querySelector('#set [data-reset=w]').click()"),
+                            ('reset-done', "document.querySelector('#set [data-reset=w]').click()"),
                             ('activity', "stepEditorOpen='';tempBandsOpen=false;activityEditorOpen='walk';paintSheet();document.querySelectorAll('#set details').forEach(d=>d.open=true);"
                                          "document.querySelector('#set [data-lims=walk]').scrollIntoView()"),
                             ('add-more', "activityEditorOpen='';document.querySelector('#set [data-own=\"more:0\"]').click()"),
+                            ('own-form', "document.querySelector('#set [data-own=new]').click()"),
                             ('tour', "settingsDialog().close();document.querySelector('.ib[data-do=settings]').click();document.querySelectorAll('#set details').forEach(d=>d.open=true);"
                                      "document.querySelector('#set [data-do=tour]').click()"),
                             ('about', "settingsDialog().close();document.querySelector('#app .inf').click()"),
@@ -136,6 +146,15 @@ def pictures(folder):
                             ('note', "settingsDialog().close();showToast('A note that pops up at the bottom')")):
                         js(steps)
                         shot(name)
+                    ctx.close()
+                    # the same page when no service answers
+                    ctx = browser.new_context(viewport={'width': w, 'height': h}, color_scheme=look)
+                    pg = ctx.new_page()
+                    pg.route('**/*', check.Net(mode='down'))
+                    pg.add_init_script(f"if(!sessionStorage.seeded){{sessionStorage.seeded=1;localStorage.setItem({json.dumps(check.KEY)},{saved})}}")
+                    pg.goto(f'http://127.0.0.1:{port}/index.html')
+                    pg.wait_for_timeout(2500)
+                    shot('services-down')
                     ctx.close()
             browser.close()
     finally:
