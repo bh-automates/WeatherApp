@@ -1,4 +1,4 @@
-# makes src/moon.webp, the near side of the Moon as seen from Earth, north up, from NASA's color map (CGI Moon Kit, lroc_color_2k.jpg, centered on 0 degrees longitude)
+# makes src/assets/moon.webp, the near side of the Moon as seen from Earth, north up, from NASA's color map (CGI Moon Kit, lroc_color_2k.jpg, centered on 0 degrees longitude)
 # usage: python3 moonface.py map.png out.webp [size]. The map may have black bars above and below, as in a browser window
 import sys,numpy as np
 from PIL import Image

@@ -1,0 +1,26 @@
+# 1 Sources: ask each weather service
+
+- **Reads:** the place (latitude and longitude) and the clock.
+- **Writes:** each service's answer, kept on the device under that place.
+- **Checked by:** "services down", "odd answers", "retries slow down" and "only talks to the services in ALLOWED" in `tools/check.py`.
+
+Requests for data go through `get()` in `ask.js`. Two fetch on their own: the place search in `places.js` and the
+radar picture in `5-parts/radar.js`. A new service also goes into `ALLOWED` in `tools/check.py`,
+`3-tables/services.js` and the README, after reading its terms.
+
+| File | What it asks |
+| --- | --- |
+| `ask.js` | The one shared request function, the rule that slows retries in an outage, and the shared lookup of nearby stations |
+| `forecast.js` | weather.gov: where the place is, then its hour-by-hour forecast |
+| `alerts.js` | weather.gov: alerts for the place |
+| `observations.js` | weather.gov stations: what was measured now and earlier today |
+| `pressure-and-cloud.js` | Open-Meteo: pressure, cloud layers and precipitation from NOAA's models |
+| `air.js` | Open-Meteo: air quality and UV |
+| `snow.js` | Snow on the ground, from nearby stations (ACIS) and Open-Meteo |
+| `normals.js` | ACIS: normal and record temperatures |
+| `storm-outlook.js` | NOAA's storm outlook, with its level names |
+| `radar.js` | Iowa State mesonet: when the newest radar picture and radar forecast were made |
+| `weather-map.js` | Fronts, the pressure grid, airports and the satellite picture |
+| `places.js` | Open-Meteo: finds a town or zip code |
+
+Some functions here still tidy their own answer before returning it. Splitting those is left for the readable rewrite.

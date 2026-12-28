@@ -1,0 +1,23 @@
+# 3 Tables: bands, colours, words, lists, limits, defaults
+
+- **Reads:** nothing.
+- **Writes:** named tables, and the small functions that look a value up in them or check a table a reader saved.
+- **Checked by:** "bands change, save and reset" and "damaged saved data" in `tools/check.py`.
+
+A number or word that decides a colour, a step, a label or a limit belongs here, once. Files are joined in
+name order, so a table built from another table must sort after it (`icons.js` after `activities.js` and `house-jobs.js`).
+
+| File | What it holds |
+| --- | --- |
+| `bands.js` | Temperature, wind, cloud, UV and air bands, their colours, and how a value finds its band |
+| `words.js` | Compass points and day names |
+| `limits.js` | How old a reading may be, how far ahead to look, and similar limits |
+| `parts.js` | The list of parts and tabs, the charts and how they group |
+| `icons.js` | Every icon |
+| `activities.js` | The ready-made activities and their limits |
+| `house-jobs.js` | The ready-made house and yard jobs and their limits |
+| `own-items.js` | The rules and the ready-made library for a reader's own activities and jobs |
+| `sky.js` | Stars, constellations, planets, Moon phase names and the Moon's explanations |
+| `clouds.js` | Cloud kinds and their words |
+| `cities.js` | Cities shown on the maps, and state names |
+| `services.js` | The services credited in About |

@@ -1,0 +1,32 @@
+# 5 Parts: draw one thing on screen each
+
+- **Reads:** the dataset `M` (stage 4) and tables (stage 3).
+- **Writes:** the drawing of one part, as text the page shows. A part asks no service and saves nothing.
+- **Checked by:** "every tab has something on it" and "every tab opens whole at every hour of the day" in `tools/check.py`.
+  How a part looks at three screen sizes, light and dark, is checked by eye from pictures.
+
+The share picture and the tour are built from these same parts. Each part's look is in `src/styles/`.
+
+| File | What it draws |
+| --- | --- |
+| `shared.js` | Small pieces many parts use: droplet, flake, arrows, sky icon, fold header, rain and snow amounts |
+| `wheel.js` | The 24-hour wheel |
+| `today.js` | Today in four parts, and the heat map |
+| `five-days.js` | The 5 days |
+| `seven-days.js` | The 7 days by time of day |
+| `charts.js` | The hour-by-hour curves and bars |
+| `now.js` | The line about the temperature now |
+| `alerts.js` | The alert bar and the alert sheet |
+| `activities.js` | Best times outside |
+| `house-jobs.js` | Around the house |
+| `air.js` | Air quality |
+| `uv.js` | UV |
+| `wind.js` | Wind |
+| `pressure.js` | Pressure |
+| `normals.js` | Normal and record temperatures |
+| `numbers.js` | The numbers card |
+| `clouds.js` | Clouds |
+| `moon.js` | The Moon |
+| `sky-dome.js` | The night sky |
+| `radar.js` | Radar |
+| `weather-map.js` | The weather map |

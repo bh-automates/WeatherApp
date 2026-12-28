@@ -1,4 +1,4 @@
-Star positions and constellation lines (src/stars.js) come from d3-celestial:
+Star positions and constellation lines (src/3-tables/sky.js) come from d3-celestial:
 
 Copyright (c) 2015, Olaf Frohn
 All rights reserved.
@@ -23,7 +23,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Some of the icons (src/icons.js) come from Lucide (https://lucide.dev), under the ISC License:
+Some of the icons (src/3-tables/icons.js) come from Lucide (https://lucide.dev), under the ISC License:
 
 Copyright (c) Lucide Icons and Contributors
 
@@ -35,4 +35,4 @@ Part of Lucide comes from Feather (https://feathericons.com), under the MIT Lice
 
 Copyright (c) 2013-present Cole Bemis
 
-The Moon's face (src/moon.webp) is made from the color map in the CGI Moon Kit (https://science.nasa.gov/svs/cgi-moon-kit/). Credit: NASA's Scientific Visualization Studio, by Ernie Wright (USRA) and Noah Petro (NASA/GSFC), from Lunar Reconnaissance Orbiter Camera data (NASA/GSFC/Arizona State University). NASA's images are generally not subject to copyright in the United States (https://www.nasa.gov/nasa-brand-center/images-and-media/). NASA does not endorse this app.
+The Moon's face (src/assets/moon.webp) is made from the color map in the CGI Moon Kit (https://science.nasa.gov/svs/cgi-moon-kit/). Credit: NASA's Scientific Visualization Studio, by Ernie Wright (USRA) and Noah Petro (NASA/GSFC), from Lunar Reconnaissance Orbiter Camera data (NASA/GSFC/Arizona State University). NASA's images are generally not subject to copyright in the United States (https://www.nasa.gov/nasa-brand-center/images-and-media/). NASA does not endorse this app.

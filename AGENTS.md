@@ -1,0 +1,59 @@
+# Weather app: the map
+
+A weather page for one or more places: a 24-hour wheel, 5 days, 7 days, radar, the sky and a page of your own.
+It is one web page with no server. The browser asks free weather services, keeps the answers on the device and
+draws everything itself. GitHub Pages serves it from the top of this repo.
+
+## Where everything lives
+
+The code is in `src/`, in the order the data moves. Each folder has one job and a `README.md` that lists its files.
+
+| Folder | Its one job | In workbook terms |
+| --- | --- | --- |
+| `src/1-sources/` | Ask each weather service | Data tables |
+| `src/2-clean/` | Turn each answer into plain records | Cleaning steps |
+| `src/3-tables/` | Bands, colours, words, lists, limits, defaults | Mapping and colour tables |
+| `src/4-model/` | Build the one forecast every tab reads | The master tab |
+| `src/5-parts/` | Draw one thing on screen each | Graph setup |
+| `src/6-pages/` | Tabs, Settings, About, the tour | The dashboard |
+| `src/7-shell/` | Saved settings, refreshing, taps, start-up | No equivalent |
+| `src/styles/` | How everything looks | Formatting |
+| `src/assets/` | Fonts, the Moon's face, the tour picture, the offline helper | |
+| `tools/check.py` | The saved checks | |
+| `build.py`, `docs/` | Joins `src/` into the page; how the app came to be | |
+| Top of the repo | What GitHub Pages serves. Built, never edited by hand | |
+
+## Where to go for a change
+
+| To change | Go to |
+| --- | --- |
+| A band, colour, word, list or limit | `3-tables` |
+| How a number is worked out | `4-model` |
+| How one part looks | `5-parts`, and its rules in `styles` |
+| What a tab, Settings or About holds | `6-pages` |
+| What is saved, when it refreshes, what a tap does | `7-shell` |
+| A new service | `1-sources` and `2-clean`. Read its terms first. Then add it to `ALLOWED` in `tools/check.py`, to `3-tables/services.js` and to the README |
+
+## How the page is put together
+
+- `build.py` joins the stage folders in number order, and the files inside each in name order, into one script.
+- Order only matters while the page loads: a table built from another sorts after it, and `7-shell/9-start.js` stays last.
+- Never edit `index.html`, `sw.js` or `manifest.webmanifest` at the top of the repo. Change `src/` and build.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `python3 build.py` | Builds a draft into `dist/site`. Changes nothing live |
+| `python3 build.py --publish` | Builds, then copies the page to the top of the repo |
+| `python3 build.py --check` | Says whether the published files match `src/` |
+| `python3 tools/check.py` | Runs every check in a real browser with made-up services (about 4 minutes) |
+
+For any change: pull, change `src/`, build a draft and look at it, publish, run the checks, commit with one plain sentence that
+says what changed for the reader, push to `main`, and wait for GitHub's run of the same checks.
+
+## Known leftovers
+
+- The code is still written compactly. Moving it into stages changed no code; a readable rewrite is a later pass.
+- Some functions in `1-sources` still tidy their own answer. Splitting them belongs to that rewrite.
+- `styles` is five files in a fixed order, not one per part: the order decides which rule wins.

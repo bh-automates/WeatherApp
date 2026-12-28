@@ -1,0 +1,22 @@
+# 4 Model: build the one forecast every tab reads
+
+- **Reads:** clean records (stage 2) and tables (stage 3).
+- **Writes:** `model()` in `forecast.js` builds the one dataset, called `M`. The other files add to it or answer questions about it.
+- **Checked by:** "every tab has something on it" and "every tab opens whole at every hour of the day" in `tools/check.py`.
+
+Nothing here draws. A formula belongs here, not in a part.
+
+| File | What it works out |
+| --- | --- |
+| `forecast.js` | The dataset itself: hours, days, parts of the day, feels-like, sun times, sums |
+| `now.js` | The temperature now, corrected by what nearby stations measured |
+| `astronomy.js` | Where the Sun, Moon, planets and stars are |
+| `activities.js` | Which hours suit each activity |
+| `house-jobs.js` | Which house and yard jobs are due, and when |
+| `own-items.js` | The same for a reader's own activities and jobs, and the sentences that describe them |
+| `pressure.js` | Pressure now and its trend |
+| `clouds.js` | Which clouds are overhead |
+| `air.js` | When the air is unhealthy |
+| `snow.js` | Snow on the ground |
+| `ice.js` | The app's own guess at ice |
+| `geo.js` | Distance and direction between two points, and the nearest city |
