@@ -1,6 +1,5 @@
 // ---- the app ----
 const SNAP=window.SNAP||null,KEY='bh-weather-v1';
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
 const saved=store.get(),OWN=setOwn(saved.own),S={own:OWN,places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:cleanData(saved.data),grid:saved.grid&&typeof saved.grid=='object'?saved.grid:{},full:saved.full!==false,xl:saved.xl,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,cl:saved.cl!==false,al:saved.al||{},frame:0,moon:0,dark:0,
   look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),wb:cleanStarts(saved.wb,99),sb:cleanStarts(saved.sb,100),home:saved.home===true,first:saved.first===true,ed:saved.ed!==false,c:saved.c===true,act:cleanAct(saved.act),shut:Array.isArray(saved.shut)?['best','jobs','uvd','baro','norm','nums','good','orbit','phases','weeks','look',...GRP.map(g=>g[0]),...SKYK].filter(k=>saved.shut.includes(k)||k=='nums'&&!(saved.fk>1)||!(saved.fk>2)&&GSHUT.includes(k)||!(saved.fk>3)&&SKYK.includes(k)):(saved.icons===false?['good']:[]).concat('nums',GSHUT,SKYK),act7:saved.act7!==false,job:cleanJob(saved.job),done:saved.done&&typeof saved.done=='object'?saved.done:{},undo:null,air:saved.air||{},gnd:saved.gnd||{},obs:saved.obs||{},past:saved.past||{},met:saved.met||{},stn:saved.stn||{},norm:saved.norm||{},spc:saved.spc||{},warn:{ice:!saved.warn||saved.warn.ice!==false,air:!saved.warn||saved.warn.air!==false},rv:'radar',wide:false,wday:0,wl:'fronts'};
@@ -71,23 +70,6 @@ async function loadAirports(force){
 const frontsOk=()=>WM.now&&nowMs()-WM.now.ms<10*36e5?WM.now:null;
 const halt=()=>{clearInterval(play);play=0};
 function frame(i){S.frame=i;const m=document.querySelector('.map'),f=RD.F[i];if(!m||!f)return;m.querySelectorAll('.fr').forEach((x,k)=>x.classList.toggle('on',k==i));m.querySelector('.tag').textContent=radarTag(f,M.src.tz);document.querySelector('.leg').outerHTML=legend(f);document.querySelectorAll('[data-frame]').forEach((b,k)=>b.classList.toggle('on',k==i));shown=view()}
-const seg2=(k,v,L,n)=>`<div class="sg" role="group" aria-label="${n}">${L.map(([a,t])=>`<button data-${k}="${a}" class="${v==a?'on':''}" aria-pressed="${v==a}">${t}</button>`).join('')}</div>`;
-function radar(L,cw){
-  const p=here(),map=S.rv=='map',top=seg2('rv',S.rv,[['radar','Radar'],['map','Weather map']],'Which map'),low=seg2('wide',S.wide?1:0,[[0,'Near me'],[1,'Whole country']],'How much to show'),none=t=>`<section><h2>${map?'Weather map':'Radar, next 6 hours'}</h2><p>${t}</p></section>`;
-  if(SNAP)return none('Radar works once the app has its own address.');
-  if(!covers(p))return none('The maps cover the lower 48 states only.');
-  // the map stays the same size on every view, so the buttons under it never move
-  const r=x=>Math.round(x),bar=alerts().length?1:0,w=cw?[r(cw),r(min([cw*.9,400,max([260,G.H-150])]))]:L=='desk'?[860,r(max([440,min([720,G.H-90-bar*62])]))]:L=='side'?[r(G.W*.41),max([220,r(G.H-68-bar*50)])]:(q=>[q,r(min([q*.94,max([255,G.H-412-bar*56])]))])(r(min([innerWidth,640]))-24);
-  // waiting, or no answer: the same frame, so nothing jumps when the picture comes
-  const A=frontsOk(),frame=(t,b)=>`<section id="radar"><h2>${map?'Weather map':'Radar, next 6 hours'}</h2>${top}<p class="cap up"></p><div class="map mt0" style="width:${w[0]}px;height:${w[1]}px"><p>${t}</p>${b?'<button class="wide" data-do="radar">Try again</button>':''}</div>${low}</section>`;
-  if(map){
-    const D=[{n:'Now',A},...WM.days.filter(d=>d.d>M.nd).slice(0,2).map(d=>({n:d.d==nextDate(M.nd)?'Tomorrow':nm(d.d),A:d}))],i=min([S.wday,D.length-1]);
-    if(!D[i].A)return WM.busy||!WM.at?frame('Getting the weather map…'):frame('The weather map didn’t come through.',1);
-    return weatherMap(M,p,w[0],w[1],{A:D[i].A,B:S.wl,near:!S.wide,st:WM.st,stErr:WM.serr&&!WM.sbusy,D,i,top,low,tz:M.src.tz})}
-  const old=nowMs()-RD.at>40*6e4;
-  if(!RD.F.length||old)return RD.err&&!RD.busy?frame('The radar service didn’t answer.',1):frame('Getting the radar…');
-  return radarView(M,p,RD.F,min([S.frame,RD.F.length-1]),w[0],w[1],M.src.tz,{top,low,wide:S.wide,A:S.wide?A:null,late:WM.busy||!WM.at?'Adding the fronts…':'The fronts didn’t come through.'});
-}
 let M=null;
 const FORM='<form class="add"><input name="q" placeholder="Zip code or town" aria-label="Zip code or town" autocomplete="off"><button>Add</button></form>';
 const LOC=`<button class="wide" data-do="locate">${I.pin}Use my location</button>`;

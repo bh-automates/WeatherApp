@@ -1070,92 +1070,36 @@ function groundAt(g,ms,back){
   const now=at(ms);if(now==null)return null;let top=now;for(let k=1;k<=back*4;k++){const v=at(ms-k*216e5);if(v>top)top=v}return {now,top}}
 const snowSay=(g,ms,back)=>{const x=g&&groundAt(g,ms,back);return !x?'':x.top<.5?`No snow on the ground near you${g.s?', by the nearest weather stations':', by a computer estimate'}.`:`Near you: about ${x.now<.5?'no snow':Math.round(x.now)+' in'} now, ${Math.round(x.top)} in at its deepest in the last ${back} days${g.s?`, measured at ${g.s.n} weather station${g.s.n>1?'s':''}`:', by a computer estimate'}.`};
 
-// the foot of a bar: the low in bold, and the day's highest dew point beside it, softer, each under a quiet label. The degree sign hangs a little, so the labels sit over the digits
-const foot=(x,c)=>{const ink=inkOn(c)=='#fff'?'#ffffff':'#1a1a1a',bg=deep(c),l=`style="color:${quiet(ink,bg,.36,3.7)}"`;return `<div class="lw"><span><em ${l}>low</em><b>${dgs(x.lo)}</b></span><span style="color:${quiet(ink,bg,.24,4.1)}"><em ${l}>dew</em><b>${dgs(x.dew)}</b></span></div>`};
-const uvTag=v=>{const b=uvB(v);return `<span class="uvt" style="background:${b[3]};color:${b[4]}">UV ${Math.round(v)}</span>`};
-const drop=(z=14)=>`<svg class="dp" width="${z}" height="${z}" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6C10.4 5 12.6 7.5 12.6 10.100a4.6 4.6 0 0 1-9.2 0C3.4 7.5 5.6 5 8 1.600Z"/></svg>`;
-const flake=(z=14)=>`<svg class="fk" width="${z}" height="${z}" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2v13.6M2.1 4.6l11.8 6.8M2.1 11.4l11.8-6.8M6.2 2.4 8 4l1.8-1.6M6.2 13.6 8 12l1.8 1.6M2.2 7l2.3-.8-.4-2.4M13.8 9l-2.3.8.4 2.4M2.2 9l2.3.8-.4 2.4M13.8 7l-2.3-.8.4-2.4"/></svg>`;
-// ---- drawing ----
-// every section that folds, on every page: its title, a short word on what is inside while it is closed, and the same arrow. SHUT lists the closed ones
-let SHUT=[];
-const foldSec=(k,t,body,sum='')=>{const open=!SHUT.includes(k);return `<div class="fs${open?'':' shut'}"><h3><button data-fold="${k}" aria-expanded="${open}">${t}${!open&&sum?`<span>${sum}</span>`:''}<i></i></button></h3>${open?`<div class="fb">${body}</div>`:''}</div>`};
-// how each kind of amount is written and drawn. 'min' is the least that counts as any at all
-const AMT={rain:{min:.005,say:winch,ic:drop,name:'Rain',row:'rnw',box:'rbk',txt:'kr'},snow:{min:.02,say:inch,ic:flake,name:'Snow',row:'snw',box:'sbk',txt:'ks'}},KINDS=['rain','snow'];
-const P=(r,a)=>{const x=(a-90)*Math.PI/180;return [200+r*Math.cos(x),200+r*Math.sin(x)]};
-const seg=(r0,r1,a0,a1)=>{const [a,b]=P(r1,a0),[c,d]=P(r1,a1),[e,f]=P(r0,a1),[g,h]=P(r0,a0);return `M${a.toFixed(1)} ${b.toFixed(1)}A${r1} ${r1} 0 0 1 ${c.toFixed(1)} ${d.toFixed(1)}L${e.toFixed(1)} ${f.toFixed(1)}A${r0} ${r0} 0 0 0 ${g.toFixed(1)} ${h.toFixed(1)}Z`};
-const arrow=(x,y,dir,w,s=1)=>{if(!dir||w==null)return '';const k=`M0 5V-5M-3-1.8 0-5 3-1.8`;return `<g class="wi" transform="translate(${x} ${y}) rotate(${DEG[dir]+180}) scale(${s})">${w>WINDB[0]?`<path d="${k}" transform="translate(-2.6 0)"/><path d="${k}" transform="translate(2.6 0)"/>`:`<path d="${k}"/>`}</g>`};
-const arrowI=(dir,w,s=16)=>!dir||w==null?'':`<svg class="ar" width="${s}" height="${s}" viewBox="-8 -8 16 16" role="img" aria-label="wind from ${dir}, ${w} mph">${arrow(0,0,dir,w)}</svg>`;
-function skyI(s,night,z=20){if(s==null)return '';const l=skyLvl(s),cl='M6 17h10a3.6 3.6 0 0 0 .4-7.2A5.2 5.2 0 0 0 6.6 11 3.1 3.1 0 0 0 6 17Z';
-  const sunp=night?'<path class="mo" d="M15.5 13.2A6 6 0 0 1 8.6 4.6a6 6 0 1 0 6.9 8.6Z"/>':'<g class="su"><circle cx="11" cy="11" r="4"/><path d="M11 3.2v2M11 16.8v2M3.2 11h2M16.8 11h2M5.5 5.5l1.4 1.4M15.1 15.1l1.4 1.4M16.5 5.5l-1.4 1.4M6.9 15.1l-1.4 1.4"/></g>';
-  return `<svg class="sk" width="${z}" height="${z}" viewBox="0 0 22 22" role="img" aria-label="${SKY[l]} sky">${l==3?'':`<g transform="${l==2?'translate(4.5 -1.5) scale(.75)':l==1?'translate(1.5 0) scale(.9)':''}">${sunp}</g>`}${l>=2?`<path class="cl${l==3?' dk':''}" d="${cl}"/>`:l==1?`<path class="cl" transform="translate(7 9) scale(.6)" d="${cl}"/>`:''}</svg>`}
-function wheel(M,sel){
-  const OUT=203.5; // just outside the rings: the dot at the end of the hand, and the line that runs from it to midnight
-  const R={sky:[177,197],hour:[156,175],rain:[131,154],temp:[104,130],wind:[80,103]};let o='';
-  const na=(M.nh-12)*15,[x1,y1]=P(OUT,na),[x2,y2]=P(79,na),hand=`<path class="hand" d="M${x1} ${y1}L${x2} ${y2}"/>`;
-  for(let i=0;i<24;i++){const x=M.n24[i];if(!x)continue;const a=(x.h-12)*15,m=a+7.5,g=.55,lit=x.h+.5>=M.sun[0]&&x.h+.5<M.sun[1],b=band(x.t);
-    const box=(r,k,fill)=>`<path ${fill?`fill="${fill}"`:`class="${k}"`} d="${seg(...r,a+g,a+15-g)}"/>`,halo=c=>i?'':`;paint-order:stroke;stroke:${c};stroke-width:5px;stroke-linejoin:round`;
-    const t=(r,txt,c,f,bg,st='')=>{const [X,Y]=P(r,m);return `<text x="${X.toFixed(1)}" y="${(Y+f*.35).toFixed(1)}" class="${c}" font-size="${f}" style="${st}${halo(bg)}">${txt}</text>`};
-    const rk='r'+rainLvl(x.pop),wk='wd'+windLvl(x.wind),[X,Y]=P(187,m),[U,V]=P(96.5,m);
-    o+=`<g class="hr${sel===i?' sel':''}" data-i="${i}">`+
-     (x.sky==null?box(R.sky,'r0'):box(R.sky,'s'+skyLvl(x.sky)))+(lit&&x.uv>=2.5?box(R.hour,'',uvB(x.uv)[3]):box(R.hour,lit?'day':'nite'))+box(R.rain,x.pop>=10?rk:'r0')+box(R.temp,'',b[2])+box(R.wind,wk)+(i?'':hand)+
-     `<g transform="translate(${(X-8).toFixed(1)} ${(Y-8).toFixed(1)})">${skyI(x.sky,!lit,16)}</g>`+(lit&&x.uv>=2.5?t(165.5,hr(x.h,1),'hu',12,uvB(x.uv)[3],'fill:'+uvB(x.uv)[4]):t(165.5,hr(x.h,1),lit?'hd':'hn',12,lit?'var(--day)':'var(--nite)'))+
-     (x.pop>=10||x.pop==null?t(142.5,val(x.pop,'%'),'rt'+rainLvl(x.pop),11.5,`var(--${rk})`):'')+
-     t(117,dgs(x.t),'tt',14,b[2],'font-weight:700;fill:'+inkOn(b[2]))+arrow(U.toFixed(1),V.toFixed(1),x.dir,x.wind,.72)+t(85.8,val(x.wind),'wt',10,['var(--soft)','var(--windbg)','color-mix(in srgb,var(--wind) 32%,var(--bg))','color-mix(in srgb,var(--wind) 55%,var(--bg))'][wk[2]])+
-     `<path class="hit" d="${seg(80,198,a,a+15)}"/></g>`}
-  const c=sel!=null?M.n24[sel]:M.cur,b=band(c.t);
-  const [ux,uy]=P(OUT,Math.max(na,-179.7)); // at midnight itself a full circle would start where it ends, and not draw
-  o+=`<path class="until" d="M${ux.toFixed(1)} ${uy.toFixed(1)}A${OUT} ${OUT} 0 ${na<0?1:0} 1 200 ${200+OUT}v-6"/>`;
-  o+=`<circle class="handb" cx="${x1}" cy="${y1}" r="4.5"/>`;
-  const C=(y,s,t,k='',w=400)=>`<text x="200" y="${y}" font-size="${s}" font-weight="${w}" class="${k}">${t}</text>`,on=sel!=null;
-  if(!on||c.was!=null)o+=C(134,11.5,on?`Adjusted from ${dgs(c.was)}`:M.obs?M.obs.est?'Estimated':'Measured':'Forecast','mid');
-  o+=C(149,14,on?`${day(c.d)}, ${hr(c.h)}`:`${day(M.nd)}, ${clock(M.nh)}`,'mid')+`<text x="${CELS?200:204}" y="201" font-size="58" font-weight="700" style="fill:${tint(b)}">${dgs(c.t)}${CELS?'<tspan font-size="26">C</tspan>':''}</text>`+C(222,18,b[1],'',700)+C(241,14,on?(c.feels!=null?c.uv>=.5?`Feels ${dgs(c.fx)}, UV ${Math.round(c.uv)}`:`Feels like ${dgs(c.fx)}`:c.sky==null?'':`${SKY[skyLvl(c.sky)]} sky`):`High ${dgs(Math.max(M.hiH.t,M.cur.t))}, low ${dgs(Math.min(M.loH.t,M.cur.t))}`,'mid')+C(258,14,c.wind==null?'Wind –':`${c.dir||''} ${c.wind} mph`,'wtx',700);
-  const nd=nextDate(M.nd);
-  return `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" aria-label="Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
-   <text class="cor" x="-3" y="10">Sunrise</text><text class="cob" x="-3" y="27">${clock(M.sun[0])}</text><text class="cor e" x="403" y="10">Sunset</text><text class="cob e" x="403" y="27">${clock(M.sun[1])}</text>
-   <text class="cob" x="-3" y="396">${day(nd)}</text><text class="cor" x="-3" y="411">After Midnight Until Now</text><text class="cob e" x="403" y="396">${day(M.nd)}</text><text class="cor e" x="403" y="411">Now Until Midnight</text></svg>`}
-const key=M=>`Rings, outside in: sky, hour, <b class="kr">rain or snow %</b>, <b class="kt">temperature</b>, <b class="kw">wind mph</b>. ${M&&M.H.some(x=>x.uv!=null)?`</p><p>The hour ring also shows the sun’s strength. Night is gray, and pale yellow is daylight with low UV. It turns gold at UV 3, orange at 6, red at 8 and purple at 11. `:''}Tap an hour for its details.`;
-const amtRow=(k,s)=>{const A=AMT[k],on=s&&s.v>=A.min,t=on&&A.say(s.v);return `<div class="${A.row}${on?' on':''}">${on?A.ic(13)+t+(s.part?'+':'')+(t=='trace'?'':' in'):!s||s.part?'–':'0 in'}</div>`};
-// when nothing is coming, one line says so and how far the amounts reach. Snow is only named when it is cold enough to wonder
-const noAmt=(D,ks)=>{const cold=min(D.map(x=>x.lo))<=40,L=ks.filter(k=>D[0][k]&&!D[0][k].part&&(k=='rain'||cold));if(!L.length)return '';let n=0;while(n<D.length&&L.every(k=>D[n][k]&&!D[n][k].part))n++;
-  return `<p class="nosnow">${AMT[L[L.length-1]].ic(14)}0 inches of ${L.join(' or ')} expected ${n==1?'today':'through '+day(D[n-1].d)}</p>`};
-// a day as a hill inside its bar, midnight to midnight, on the bars' own scale: its top is the bar's top (the high) and its foot the day's low. up(t): how many pixels tall a temperature is
-// Hours come in whole degrees, so the steps are softened first. An hour nobody has, like the early ones on a place just added, stays level with the first that is known
-function hill(M,x,up,h,fill){const L=Array(25).fill(null);(M.src.early||[]).forEach(([k,t])=>{if(x.d==M.nd)L[k]=t});M.src.hours.forEach(q=>{if(q.t==null)return;if(q.d==x.d)L[q.h]=q.t;else if(q.h==0&&q.d==nextDate(x.d))L[24]=q.t});
-  const K=L.map((t,k)=>t==null?null:[k,t]).filter(Boolean);if(K.length<3)return '';let V=K.map(q=>q[1]);for(let r=0;r<2;r++)V=V.map((v,i)=>((V[i-1]??v)+2*v+(V[i+1]??v))/4);
-  const a=min(V),w=max(V)-a,y=v=>h-up(w<.01?x.hi:x.lo+(v-a)/w*(x.hi-x.lo)),P=K.map(([k],i)=>[k/24*100,y(V[i])]),z=P[P.length-1];if(P[0][0]>0)P.unshift([0,P[0][1]]);if(z[0]<100)P.push([100,z[1]]);
-  return `<svg class="hil" viewBox="0 0 100 ${h}" preserveAspectRatio="none" aria-hidden="true"><path fill="${fill}" d="M0 ${h}L${P.map(q=>q.map(n=>n.toFixed(1)).join(' ')).join('L')}L100 ${h}Z"/></svg>`}
-// the sky of a day and of its night, as two icons under Day and Night: the average cloud cover of the same hours as the chance of rain above them
-const skyPair=x=>{const one=(s,night)=>s==null?'<span class="none">–</span>':skyI(s,night,22);return `<div class="sky2">${one(x.skyD,false)}${one(x.skyN,true)}</div>`};
-function five(M,under=''){ // under: what goes right below the days
-  const D=M.days.slice(0,5).filter(Boolean),want=KINDS.filter(k=>M.amt[k]),K=want.filter(k=>D.some(x=>x[k]&&x[k].v>=AMT[k].min)),ns=K.length?'':noAmt(D,want),hi=max(D.map(x=>x.hi)),lo=min(D.map(x=>x.lo)),sp=Math.max(hi-lo,1),sun=D.some(x=>x.uv!=null);
-  return `<section id="five"><h2>5 days</h2><div class="cols">${D.map((x,i)=>{const b=band(x.hi),up=t=>69+(t-lo)/sp*62,h=Math.round(up(x.hi));
-   return `<div class="c"><b>${i?day(x.d):'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOn(b[2])}">${hill(M,x,up,h,deep(b[2]))}<strong>${dgs(x.hi)}</strong>${foot(x,b[2])}</div></div>${sun?x.uv==null?'<span class="uvt no">–</span>':uvTag(x.uv):''}
-   <div class="rn"><i class="r${rainLvl(x.popD||0)}"><em>Day</em>${x.popD==null?'–':x.popD+'%'}</i><i class="r${rainLvl(x.popN||0)}"><em>Night</em>${x.popN==null?'–':x.popN+'%'}</i></div>${K.map(k=>amtRow(k,x[k])).join('')}${skyPair(x)}
-   <small>${arrowI(x.dir,x.wind,14)}${val(x.wind)}${x.gust>=x.wind+10&&x.gust>=20?`<u> to ${x.gust}</u>`:''}</small></div>`}).join('')}</div>${under}${ns}</section>`}
-// id: a name for the shape's gradient, its own on the page and the same at every drawing
-function hump(p,lo,sp,id){const n=p.ln.length-1,L=p.ln.map((v,i)=>v==null?null:[n?i/n*100:0,Math.max(2,Math.min(100,100-(v-lo)/sp*100)),v]).filter(Boolean);if(!L.length)return '';if(L.length<2)L.push([100,L[0][1],L[0][2]]);const f=v=>v.toFixed(1),S=[];
-  // colors four times an hour, so a fast change still blends; the ones that repeat both neighbors are left out
-  L.forEach((q,i)=>{const r=L[i+1];for(let k=0;k<(r?4:1);k++)S.push([((q[0]+(r?(r[0]-q[0])*k/4:0))/100).toFixed(3),blend(q[2]+(r?(r[2]-q[2])*k/4:0)).join()])});
-  const G=S.filter((q,i)=>!i||i==S.length-1||q[1]!=S[i-1][1]||q[1]!=S[i+1][1]).map(([x,c])=>{const [a,b,k]=c.split(',');return `<stop offset="${x}" style="--a:${a}${b?`;--b:${b};--k:${k}%" class="bl`:''}"/>`}).join('');
-  return `<svg class="shp" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${f(L[0][0])} 100L${L.map(q=>f(q[0])+' '+f(q[1])).join('L')}L${f(L[L.length-1][0])} 100Z" fill="url(#${id})"/><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0">${G}</linearGradient></svg>`}
-function cell(p,lo,sp,id){if(!p)return '<td class="none">–</td>';if(p.empty)return '<td class="none past">Past</td>';return `<td class="hs${p.night?' ov':''}${p.past?' past':''}">${hump(p,lo,sp,id)}<div><b style="color:${tint(band(p.t))}">${dgs(p.tx)}</b>${arrowI(p.dir,p.wind,16)}</div><div>${skyI(p.sky,p.dark,20)}<i class="r${rainLvl(p.pop)}">${val(p.pop,"%")}</i></div></td>`}
-function seven(M,G){ // G: what is good to do each day, a last column when it is given
-  // one scale for the whole week: the warmest hour of all the days stands highest and the coldest lowest, so the days can be compared, and no shape reaches the edge of its row
-  const S=M.days.filter(Boolean).map(swing).filter(x=>x[1]!=null),wl=min(S.map(x=>x[0]))||0,wd=Math.max(8,(max(S.map(x=>x[0]+x[1]))||0)-wl);
-  return `<section id="seven"><h2>7 days by time of day</h2><table class="grid${G?' gA':''}"><thead><tr><th><span class="vh">Day</span></th>${M.parts.map((p,i)=>`<th scope="col" class="${i==M.curP?'cur':''}">${p[0]}<small><b>${Cap1(p[4])}</b> ${p[1]}</small></th>`).join('')}${G?'<th scope="col" class="gh">Good<small>to do</small></th>':''}</tr></thead><tbody>${M.days.map((d,i)=>d?`<tr><th scope="row">${i?day(d.d).replace(' ',' <br>'):'Today'}${d.uv==null?'':`<span class="dUV">${uvTag(d.uv)}</span>`}</th>${d.per.map((p,j)=>cell(p,wl-wd*.14,wd*1.24,`gw${i}${j}`)).join('')}${G?G[i]:''}</tr>`:'').join('')}</tbody></table></section>`}
-function heat(M){
-  const D=M.days.map((d,i)=>[i?day(d?d.d:M.nd):'Today',d]).filter(x=>x[1]);
-  const tell=(i,j)=>{const p=D[i][1].per[j],n=`${D[i][0]}, ${M.parts[j][0].toLowerCase()}`;if(!p||p.empty)return `${n}: ${p?'already over':'no forecast yet'}`;return `${n}: ${[p.tx==null?'':M.parts[j][4]+' '+dgs(p.tx),p.sky==null?'':Math.round(p.sky)+'% cloud',p.pop==null?'':p.pop+'% chance of rain or snow',p.wind==null?'':`wind up to ${p.wind} mph`].filter(Boolean).join(', ')}`};
-  const map=([cl,name,unit,of,least])=>{
-    const V=D.map(([,d])=>d.per.map(p=>!p||p.empty?null:of(p))),A=V.flat().filter(v=>v!=null);if(!A.length)return '';
-    const hi=Math.max(...A),lo=Math.min(...A),T=!least,at=v=>T?hi-lo<1?.5:.07+.93*(v-lo)/(hi-lo):v<.5?0:.07+.93*v/Math.max(hi,least),say=v=>T?dgs(v).replace('°',''):Math.round(v);
-    const box=(v,i,j)=>`<i${v==null?' class="hn"':` style="--a:${at(v).toFixed(2)}"`} data-hb="${i*4+j}" data-say="${tell(i,j)}"></i>`;
-    return `<div class="hm ${cl}" role="img" aria-label="${name} by part of the day over 7 days, ${T?`${say(lo)} to ${say(hi)} degrees`:`up to ${say(hi)} ${unit}`}"><h4>${name}</h4>${V.map((r,i)=>r.map((v,j)=>box(v,i,j)).join('')).join('')}</div>`};
-  const o=HMAP.map(map).join('');return o&&`<section class="hms" id="heat"><h3 class="hmt">Heatmaps</h3><div class="hm3"><div class="hd"><h4></h4>${D.map(x=>`<b>${x[0].split(' ')[0]}</b>`).join('')}</div>${o}</div></section>`}
-// inches under the percent in one of today's blocks, only for the kinds that are switched on and on the way
-const blockAmt=(M,x)=>KINDS.filter(k=>M.amt[k]&&x[k]&&x[k].v>=AMT[k].min).map(k=>{const t=AMT[k].say(x[k].v);return `<small>${AMT[k].ic(12)}<span class="vh">${AMT[k].name} </span>${t}${x[k].part?'+':''}${t=='trace'?'':' in'}</small>`}).join('');
-function today(M){const d=M.days[0],[lo,w]=swing(d),sp=Math.max(8,w||0);return `<section id="today"><h2>Today</h2><div class="big4">${M.parts.map((p,i)=>{const x=d.per[i];if(!x)return '';const n=`<span class="nm">${p[0]}<small>${x.past?'Earlier today':i==M.curP?'Now to '+hr(p[3]%24).replace(' ','').toLowerCase():p[1]}</small></span>`;
-  return x.empty?`<div class="p past">${n}<span class="gone">Already over</span></div>`:`<div class="p${i==M.curP?' now':''}${x.past?' past':''}">${hump(x,lo-sp*.15,sp*1.3,'gt'+i)}${n}<span class="T">${dgs(x.tx)}${x.at==null?'':`<small>${p[4]}<u>, ${hr(x.at)}</u></small>`}</span><span class="m"><span>${skyI(x.sky,x.dark,24)}${x.sky==null?'–':SKY[skyLvl(x.sky)]}</span><span>${arrowI(x.dir,x.wind,16)}${x.dir||''} ${val(x.wind)}</span>${!x.past&&x.uv>=.5?uvTag(x.uv):''}</span><i class="r${rainLvl(x.pop)}">${val(x.pop,"%")}${x.past?'':blockAmt(M,x)}</i></div>`}).join('')}</div></section>`}
+const actI=(a,z=24)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${a.i}</svg>`;
+// one icon to tap for its name and hours. A dashed edge: it fits as far as anyone can tell, but a forecast stops short
+const actB=(M,d,[a,r,g],z)=>{const t=`${a.n}, ${d==M.nd?'today':day(d)}: ${longSpan(r)}${g?`. The ${g} forecast doesn’t reach that far yet`:''}`;return `<button data-say="${t}" aria-label="${t}" title="${t}"${g?' class="du"':''}>${actI(a,z)}</button>`};
+// under the 5 days: just the icons, two across, in a section that folds
+function dayIcons(M,o){
+  if(!actsOn(o).length)return '';const A=dayActs(M,o),D=M.days.slice(0,5).map((x,i)=>x&&[x.d,A[i]]).filter(Boolean),told=d=>M.H.some(h=>h.d==d&&h.wind!=null&&h.pop!=null);
+  const N=[M.airErr?'Air quality didn’t answer, so it isn’t counted.':'',M.gndErr?`${actsOn(o).filter(a=>a.snow!=null).map(a=>a.n).join(' and ')} left out, because the snow readings didn’t come.`:''].filter(Boolean).join(' ');
+  return foldSec('good','Good to do',`<div class="d5">${D.map(([d,L])=>`<div>${L.map(x=>actB(M,d,x,24)).join('')||`<em>${told(d)?'None':'–'}</em>`}</div>`).join('')}</div>${N?`<p class="cap">${N}</p>`:''}`)}
+// at the end of each row of the 7 days: small icons (on a phone, eight at most in the space of six), and one tap on a day names them all with their hours
+function weekIcons(M,o){
+  if(!actsOn(o).length)return null;return dayActs(M,o).map((L,i)=>{const x=M.days[i];if(!x)return '';const n=i?day(x.d):'Today',t=L.length?`${n}: ${L.map(([a,r])=>`${a.s.toLowerCase()} ${r.a==0?'now ':''}${span2(r)}`).join(', ')}`:'';
+    return `<td class="ga">${t?`<button data-say="${t}" aria-label="Good to do, ${t}"${L.length>6?' class="mny"':''}>${L.map(([a,,g],k)=>`<span class="${g?'du':''}${L.length>8&&k>6?' xt':''}">${actI(a,19)}</span>`).join('')}${L.length>8?`<em class="mr">+${L.length-7}</em>`:''}</button>`:`<em>${M.H.some(h=>h.d==x.d&&h.wind!=null&&h.pop!=null)?'None':'–'}</em>`}</td>`})}
+
+const axisOf=(H,W,Hh,y0=6)=>H.map((x,i)=>x.h%12==0&&i>3&&i<HRS-3?`<path class="gl" d="M${i/(H.length-1)*W} ${y0}V${Hh}"/><text x="${i/(H.length-1)*W}" y="${Hh+14}">${x.h?'Noon':day(x.d)}</text>`:'').join('');
+const airHead=H=>{const n=H[0];return n&&n.air!=null?`<span><b class="ki">${n.air}</b> now, ${airB(n.air)[1].toLowerCase()}</span>`:''};
+const peakOf=H=>H.reduce((a,x,i)=>x.air!=null&&(a<0||x.air>H[a].air)?i:a,-1);
+// a line over the index's own bands; hours without a number are marked as not given, and no answer at all is said out loud
+function airCurve(M,W=360,Hh=84){const H=M.H.slice(0,HRS),p=peakOf(H);if(p<0)return M.airErr?'<div class="cv"><h3>Air quality<span>no answer right now</span></h3></div>':'';
+  const n=H.length,top=Math.max(122,H[p].air*1.18),X=i=>i/Math.max(n-1,1)*W,Y=v=>Hh-v/top*(Hh-6),f=v=>v.toFixed(1),runs=[];let r=null;H.forEach((x,i)=>{if(x.air==null)r=null;else{if(!r)runs.push(r=[]);r.push([X(i),Y(x.air)])}});
+  const last=H.reduce((a,x,i)=>x.air==null?a:i,0),end=last<n-1?X(last):W,px=Math.max(Math.min(X(p),end-14),14),up=Y(H[p].air)-6,py=up<15?Y(H[p].air)+16:up,P=runs.flat();
+  const B=AIRB.map((b,i)=>({n:b[1],c:b[2],a:i?b[0]-1:0,z:AIRB[i+1]?AIRB[i+1][0]-1:500})).filter(b=>b.a<top).map(b=>({...b,y0:Math.max(Y(b.z),6),y1:Y(b.a)}));
+  // each band's name goes in whichever corner of it the line and the number leave free
+  const free=(x0,x1,y)=>!P.some(q=>q[0]>x0-3&&q[0]<x1+3&&q[1]>y-13&&q[1]<y+5)&&!(px+14>x0&&px-14<x1&&Math.abs(py-y)<14);
+  const name=b=>{const w=b.n.length*6+4;if(b.y1-b.y0<13)return '';const at=[[4,b.y0+11],[4,b.y1-3.5],[end-w-4,b.y0+11],[end-w-4,b.y1-3.5]];if(!b.a)at.unshift(at.splice(1,1)[0]);const s=at.find(q=>free(q[0],q[0]+w,q[1]));return s?`<text class="bn" x="${f(s[0])}" y="${f(s[1])}">${b.n}</text>`:''};
+  return `<div class="cv"><h3>Air quality${airHead(H)}</h3><svg viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="Air quality, next ${HRS} hours, highest ${H[p].air}, ${airB(H[p].air)[1].toLowerCase()}">${B.map(b=>`<rect class="ab0" x="0" y="${f(b.y0)}" width="${f(end)}" height="${f(b.y1-b.y0)}" fill="${b.c}"/>`).join('')}${W-end<12?'':`<rect class="nay" x="${f(end)}" y="6" width="${f(W-end)}" height="${Hh-6}" rx="4"/>${W-end<80?'':`<text x="${f((end+W)/2)}" y="${f(Hh/2+8)}">Not given yet</text>`}`}${axisOf(H,W,Hh)}${B.map(name).join('')}${runs.map(q=>`<path class="ka li" d="M${q.map(z=>z.map(f).join(' ')).join('L')}"/>`).join('')}<text class="pk" x="${f(px)}" y="${f(py)}">${H[p].air}</text></svg></div>`}
+
+const endWords=(a,ms,tz,brief)=>{if(a.brief)return a.brief+(brief?'':'.');if(!a.ends)return brief?'In effect now':'No end time given.';const z=zoned(tz),q=z(a.ends),n=z(ms),t=q.m?clock(q.h+q.m/60):hr(q.h),w=WEEK[new Date(q.d+'T12:00Z').getUTCDay()];return `Until ${t}${q.d==n.d?' today':' '+(brief?w.slice(0,3):w)}${brief?'':'.'}`};
+const alertBar=(A,ms,tz)=>!A.length?'':`<button class="alert ${LEVEL(A[0].event)}" data-do="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19Z"/><path d="M12 9.5v5M12 17.2v.3"/></svg><span><b>${esc(A[0].event)}</b><small>${endWords(A[0],ms,tz,1)}${A.length>1?`, and ${A.length-1} more`:''}</small></span><em>Details</em></button>`;
+const alertSheet=(A,ms,tz)=>`<div class="sheet"><h2>Weather warnings<button class="ib" data-do="close" aria-label="Close warnings">${I.x}</button></h2>${CELS&&A.some(a=>a.parts.some(p=>/\bdegrees?\b|°|below zero|wind chill|heat ind|temperature/i.test(p[1])))?'<p>These are weather.gov’s own words, so temperatures in them are in Fahrenheit.</p>':''}${A.map(a=>`<div class="fold al ${LEVEL(a.event)}"><h3>${esc(a.event)}</h3><p>${endWords(a,ms,tz)} ${a.air?'This is the app’s own heads-up, from a computer forecast for the area around you.':`From the National Weather Service${a.office?', '+esc(a.office):''}.`}</p>${a.parts.map(([h,t])=>`${h?`<h4>${esc(h)}</h4>`:''}<div>${esc(t)}</div>`).join('')}</div>`).join('')}</div>`;
+
 function curve(M,t,ks,unit,lab,W=360,Hh=84){const H=M.H.slice(0,HRS),main=ks[0][0],all=ks.flatMap(k=>H.map(x=>x[k[0]]));if(max(H.map(x=>x[main]))==null)return '';let lo=unit=='%'?0:min(all),hi=unit=='%'?100:max(all);if(unit==' mph')lo=0;const X=i=>i/Math.max(H.length-1,1)*W,up=Hh<50?14:22,Y=v=>up+(1-(v-lo)/((hi-lo)||1))*(Hh-up-4);
   const runs=k=>{const r=[];let c=null;H.forEach((x,i)=>{if(x[k]==null)c=null;else{if(!c)r.push(c=[]);c.push([X(i),Y(x[k])])}});return r},ln=r=>'M'+r.map(p=>p.map(n=>n.toFixed(1)).join(' ')).join('L');
   let ax='';H.forEach((x,i)=>{if(x.h%12==0&&i>3&&i<HRS-3)ax+=`<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh+14}">${x.h?'Noon':day(x.d)}</text>`});
@@ -1179,230 +1123,6 @@ function curves(M,W,Hh,Hs,ids=CHARTS,folds=0){const am=ids.includes('amt')?KINDS
     const t=g[0]=='gsun'&&r.length<2?(r[0]=='uv'?'UV index':'Air quality'):g[1];if(b.split('<h3>').length==2)b=b.replace(`<h3>${t}<span>`,'<h3><span>');o+=foldSec(g[0],t,b,grpSum(M,g[0],r))}
   return o&&`<section id="ahead"><h2>Next ${HRS} hours</h2>${o}</section>`}
 
-// ---- moon drawing: the lit part for how far round it is (0 new, 90 first quarter, 180 full), as seen from the northern half of the world ----
-function litPath(age,r=1){const a=mod(age),wax=a<180,k=Math.abs(cs(a))*r,big=a>90&&a<270;return `M0 ${-r}A${r} ${r} 0 0 ${wax?1:0} 0 ${r}A${k.toFixed(3)} ${r} 0 0 ${big==wax?1:0} 0 ${-r}Z`}
-const moonG=(age,x,y,r)=>`<g transform="translate(${x} ${y}) scale(${r})"><circle class="mdk" r="1"/><path class="mlt" d="${litPath(age)}"/></g>`;
-// the Moon on the page: its real face (the picture behind, from src/moon.webp) under the night side. The edge of the night is soft, as low sunlight fades there:
-// thin layers of dark, each reaching a little further into the light, and less near full, when the Sun shines straight on it, and on a thin crescent, so it stays bright
-const shade=(age,n)=>{const a=mod(age),k=Math.min(1,Math.abs(sn(a))*1.6,Math.min(a,360-a)/62),o=(1-Math.pow(.1,1/n)).toFixed(3);let s='';for(let i=0;i<n;i++){const d=(i/(n-1)*20-5)*k,b=a<180?Math.max(.01,Math.min(180,a-d)):Math.min(359.99,Math.max(180,a+d));s+=`<path d="${litPath(b+180)}" opacity="${o}"/>`}return s};
-const moonI=(age,z,label='')=>`<svg class="moon" width="${z}" height="${z}" viewBox="-1.04 -1.04 2.08 2.08" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}><g class="mnt">${shade(age,z>60?12:z>30?7:5)}</g><circle class="rim" r=".995"/></svg>`;
-// from above: the Sun far off to the right, the Moon going round us anticlockwise, always half lit
-function orbit(p){
-  const X=180,Y=140,Q=92,at=(a,r)=>[X+r*cs(a),Y-r*sn(a)],half=(x,y,r,c)=>`<circle class="${c}d" cx="${x}" cy="${y}" r="${r}"/><path class="${c}l" d="M${x} ${y-r}A${r} ${r} 0 0 1 ${x} ${y+r}Z"/>`;
-  let o='<g class="ray">';for(let y=30;y<=250;y+=44)o+=`<path d="M352 ${y}H322M327 ${y-4}L322 ${y}l5 4"/>`;o+=`</g><circle class="orb" cx="${X}" cy="${Y}" r="${Q}"/>`;
-  for(let k=0;k<8;k++){const [x,y]=at(k*45,Q);if(Math.abs(near(k*45-p.age))>16)o+=`<g opacity=".45">${half(x,y,8,'m')}</g>`;if(k%2==0){const [u,v]=at(k*45,Q+ (k%4?24:30));o+=`<text class="ol" x="${k==0?X+Q+14:k==4?X-Q-14:u}" y="${k==2?Y-Q-16:k==6?Y+Q+26:Y+4}" text-anchor="${k==0?'start':k==4?'end':'middle'}">${['New','First quarter','Full','Last quarter'][k/2]}</text>`}}
-  const [x,y]=at(p.age,Q),r=15,ux=(X-x)/Q,uy=(Y-y)/Q;
-  o+=`<path class="see" d="M${X} ${Y}L${(x-uy*r).toFixed(1)} ${(y+ux*r).toFixed(1)}L${(x+uy*r).toFixed(1)} ${(y-ux*r).toFixed(1)}Z"/>`+half(X,Y,19,'e')+`<text class="ot" x="${X}" y="${Y+36}">Earth</text>`+half(x,y,r,'m')+
-   `<path class="face" d="M${(x-uy*(r+3.5)).toFixed(1)} ${(y+ux*(r+3.5)).toFixed(1)}A${r+3.5} ${r+3.5} 0 0 0 ${(x+uy*(r+3.5)).toFixed(1)} ${(y-ux*(r+3.5)).toFixed(1)}"/>`;
-  // which way it moves
-  const [c,d]=at(p.age+20,Q),[e,f]=at(p.age+34,Q);o+=`<path class="go" d="M${c.toFixed(1)} ${d.toFixed(1)}A${Q} ${Q} 0 0 0 ${e.toFixed(1)} ${f.toFixed(1)}"/><path class="goh" transform="translate(${e.toFixed(1)} ${f.toFixed(1)}) rotate(${(-(p.age+34)-90).toFixed(0)})" d="M-5-4.5 2.5 0-5 4.5"/>`;
-  return `<svg class="orbit" viewBox="0 0 360 280" role="img" aria-label="The Moon's place in its orbit, seen from above. Sunlight comes from the right.">${o}<text class="ol" x="356" y="16" text-anchor="end">Sunlight</text></svg>`;
-}
-const miles=km=>(Math.round(km/1.609344/1000)*1000).toLocaleString('en-US');
-function moonView(ms,at,tz,sel,on=['moon','orbit','cal'],bare){ // sel: a day tapped in the calendar, as a time; on: which of its three parts to draw; bare: only what goes inside a row
-  const t=sel||ms,p=phase(t),z=zoned(tz),q=z(ms),nm=phaseName(t,tz),mt=moonTimes(t,at),ck=x=>{const a=z(x);return clock(a.h+a.m/60)},dd=x=>day(z(x).d),MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),md=x=>{const a=z(x).d;return MON[+a.slice(5,7)-1]+' '+ +a.slice(8)};
-  const T=[mt.up&&['Rises',mt.up],mt.down&&['Sets',mt.down]].filter(Boolean).sort((a,b)=>a[1]-b[1]),dn=x=>z(x).d==z(t).d?'':' '+dd(x).slice(0,3),one=T.length==2&&dn(T[0][1])==dn(T[1][1]),tm=T.map(([a,b],i)=>`${i?a.toLowerCase():a} ${ck(b)}${one&&!i?'':dn(b)}`).join(', ');
-  // calendar: five weeks from this Sunday, each day as it looks at 9 PM
-  const noon=Date.parse(q.d+'T12:00Z'),wd=new Date(noon).getUTCDay(),nine=ms+((21-q.h)*60-q.m)*6e4,full=[0,1,2,3].flatMap(k=>{const a=nextPhase(ms-8*864e5,k);return [a,nextPhase(a+5*864e5,k)]}).map(x=>z(x).d);
-  let cal='';for(let i=0;i<35;i++){const x=nine+(i-wd)*864e5,g=z(x),on=sel?z(sel).d==g.d:i==wd,a=phase(x);cal+=`<button data-moon="${i==wd?0:x}" class="${on?'on':''}${i<wd?' was':''}${full.includes(g.d)?' ph':''}" aria-label="${md(x)}, ${phaseName(x,tz)}">${moonI(a.age,26)}<span>${+g.d.slice(8)==1||!i?md(x):+g.d.slice(8)}</span></button>`}
-  const O={moon:()=>`<div class="mtop">${moonI(p.age,118,nm)}<div><h2>${nm}</h2><p>${sel?`${dd(t)} at 9 PM. `:''}<b>${Math.round(p.lit*100)}% lit</b></p><p>${tm}</p><p>${miles(p.km)} miles away</p>${sel?'<button class="chip" data-moon="0">Back to today</button>':''}</div></div>`,
-  orbit:()=>`<div class="morb">${foldSec('orbit','Why the Moon looks that way',`${orbit(p)}<p class="cap why">${WHY.find(w=>p.age<w[0])[1]}</p>`)}</div>`,
-  cal:()=>{const N=nextPhases(ms);return `<div class="mcal">${foldSec('phases','Next Moon phases',`<div class="nx">${N.map(x=>`<div>${moonI(x.k*90,38)}<b>${x.n}</b><span>${dd(x.ms).slice(0,3)}, ${md(x.ms)}</span></div>`).join('')}</div>`,`${N[0].n} ${md(N[0].ms)}`)}${foldSec('weeks','Five weeks',`<div class="cal">${DOW.map(d=>`<i>${d}</i>`).join('')}${cal}</div>`)}</div>`}};
-  const h=on.map(k=>O[k]()).join('');return !h?'':bare?`<div class="moonv">${h}</div>`:`<section id="moon" class="moonv">${h}</section>`;
-}
-const stars=(L,s=1)=>L.map(p=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(Math.max(.55,2.75-.52*p.m)*s).toFixed(2)}"/>`).join('');
-function labels(L,W,H,inside,used=[]){const o=[];for(const t of L){const w=t.n.length*t.f*.48+4;for(const [u,v] of t.c=='cn'?[[0,0],[0,-15],[0,15],[-26,0],[26,0],[-22,-22],[22,-22],[-22,22],[22,22],[0,-32],[0,30],[-46,14],[46,14],[-46,-14],[46,-14]]:t.c=='sn'?[[0,0],[0,-20]]:[[0,0]]){const x=t.x+u,y=t.y+v,box=[x-w/2,y-t.f,x+w/2,y+3];if(box[0]<2||box[2]>W-2||box[1]<2||box[3]>H-2||(inside&&!inside(box))||used.some(u=>box[0]<u[2]&&box[2]>u[0]&&box[1]<u[3]&&box[3]>u[1]))continue;used.push(box);o.push(`<text class="${t.c}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${t.f}">${t.n}</text>`);break}}return o.join('')}
-function names(S,pr,W,H,inside){const w=c=>{const i=FAME.indexOf(c.n);return i<0?50+c.k*10:i},L=[],keep=S.planets.concat(S.moon).filter(p=>p.alt>0).map(p=>[pr(p),p===S.moon?10:5]).filter(a=>a[0]).map(([a,r])=>[a.x-r,a.y-r,a.x+r,a.y+r]);
-  S.planets.forEach(p=>{const a=pr(p);if(a)L.push({n:p.n,x:a.x,y:a.y-8,f:13.5,c:'pn'})});if(S.moon.alt>3){const a=pr(S.moon);if(a)L.push({n:'Moon',x:a.x,y:a.y-15,f:13.5,c:'pn'})}
-  S.con.filter(c=>c.up>.6&&c.k<3).sort((a,b)=>w(a)-w(b)).forEach(c=>{const a=pr(c);if(a)L.push({n:c.n,x:a.x,y:a.y,f:13,c:'cn'})});S.named.forEach(s=>{const a=pr(s);if(a)L.push({n:s.n,x:a.x,y:a.y+14,f:11.5,c:'sn'})});return labels(L,W,H,inside,keep)}
-const conLines=(S,pr)=>S.con.map(c=>c.lines.map(l=>{let d='',pen=0;for(const p of l){const a=p.alt>0&&pr(p);if(!a){pen=0;continue}d+=(pen?'L':'M')+a.x.toFixed(1)+' '+a.y.toFixed(1);pen=1}return d}).join('')).join('');
-const bodies=(S,pr)=>S.planets.map(p=>{const a=pr(p);return a?`<circle class="plt" cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="3.6"/>`:''}).join('')+(S.moon.alt>0&&pr(S.moon)?(a=>moonG(S.moon.age,a.x.toFixed(1),a.y.toFixed(1),9,0))(pr(S.moon)):'');
-// the whole sky as a circle, as when you look up: straight up in the middle, the horizon round the edge. The way you face is at the bottom
-const WAYS=['north','northeast','east','southeast','south','southwest','west','northwest'],SHORT=['N','NE','E','SE','S','SW','W','NW'];
-function dome(S,face=0,over=''){const R=184,C=200,on=(r,az)=>({x:C-r*sn(az-face+180),y:C-r*cs(az-face+180)}),pr=p=>on(R*(90-p.alt)/90,p.az),inside=b=>[[0,1],[2,1],[0,3],[2,3]].every(([i,j])=>Math.hypot(b[i]-C,b[j]-C)<R-2);
-  return `<svg class="nsky" viewBox="0 0 400 400" role="img" aria-label="The whole sky, with ${WAYS[face/45]} at the bottom."><circle class="nbg" cx="${C}" cy="${C}" r="${R}"/><g class="str">${stars(S.stars.map(p=>({...pr(p),m:p.m})))}</g><path class="cl0" d="${conLines(S,pr)}"/>${bodies(S,pr)}${over}${names(S,pr,400,400,inside)}${SHORT.map((n,k)=>{if(k%2&&k*45!=face)return '';const p=on(193,k*45);return `<text class="cmp${k*45==face?' me':''}" x="${p.x.toFixed(1)}" y="${(p.y+5).toFixed(1)}">${n}</text>`}).join('')}</svg>`}
-// where to look, from the way you face
-const aside=(az,face)=>{const d=near(az-face),a=Math.abs(d),s=d<0?'left':'right';return a<23?'straight ahead':a<68?`ahead to your ${s}`:a<113?`to your ${s}`:a<158?`behind you, to the ${s}`:'behind you'};
-function skyView(M,ms,at,tz,o={}){ // o: {t: which time, face: the way you face, in degrees}
-  const T=darkTimes(ms,at,tz),i=Math.min(o.t||0,T.length-1),t=T[i].ms,z=zoned(tz),q=z(t),S=heavens(t,at),face=o.face||0,ck=x=>{const a=z(x);return a.m?clock(a.h+a.m/60):hr(a.h)};
-  const h=M&&M.H.find(x=>x.ms<=t&&x.ms+36e5>t),cn=M&&T[i].now?cloudNow(M):null,sky=cn?cn.cov:h?h.sky:null,br=S.moon.alt>5&&S.moon.lit>.5,when=T[i].now?'right now':'at '+ck(t);
-  const say=sky==null?`The sky ${when}`:sky<30?`Good stargazing ${when}, ${Math.round(sky)}% cloud${br?', but the Moon is bright':''}.`:sky<65?`Patchy clouds ${when}, ${Math.round(sky)}% of the sky.`:`Clouds hide most of the sky ${when}, ${Math.round(sky)}% covered.`;
-  const up=S.con.filter(c=>c.up>.75&&FAME.includes(c.n)).sort((a,b)=>FAME.indexOf(a.n)-FAME.indexOf(b.n)).slice(0,5),place=c=>c.mean>68?'almost overhead':`${c.mean>42?'high':c.mean>22?'halfway up':'low'}, ${aside(c.az,face)}`,w=WAYS[face/45],CL=M&&(T[i].now&&cn?cn:cloudsAt(M,t,sky,h&&h.t)),cl=CL&&CL.S.length?CL:null;
-  if(o.head)return {t,cl:o.cl?cl:null,now:T[i].now,when,sky,S,face,w,name:SEASON[+q.d.slice(5,7)-1]+' sky',next:(T.find(x=>!x.now)||{ms:ms+108e5}).ms,ck};
-  const out=`<div class="dm">${o.bare?'':`<h2>${SEASON[+q.d.slice(5,7)-1]} night sky</h2>`}<p class="cap up">${say}</p><div class="chips" role="group" aria-label="Time">${T.map((x,k)=>`<button class="chip${k==i?' on':''}" data-dark="${k}">${x.now?'Now':ck(x.ms)}</button>`).join('')}</div>
-  <p class="cap up fl"><b>You’re facing ${w}.</b> Tap to turn the sky.</p><div class="fc" role="group" aria-label="The way you face">${SHORT.map((n,k)=>`<button data-face="${k*45}" class="${k*45==face?'on':''}" aria-label="Face ${WAYS[k]}"${k*45==face?' aria-pressed="true"':''}>${n}</button>`).join('')}</div><div class="dw">${dome(S,face,o.cl?domeClouds(cl,face,'dq'):'')}${cl&&o.cl!=null?`<button class="ccb" data-do="clouds" aria-pressed="${!!o.cl}" aria-label="Clouds over the stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.6 4.3 4.3 0 0 0 7 18Z"/>${o.cl?'':'<path d="M4 4l16 17"/>'}</svg>${o.cl?'Hide':'Show'}</button>`:''}</div></div>
-  <div class="upl">${foldSec('look',`Where to look, facing ${w}`,`<ul class="ups">${up.map(c=>`<li><b>${c.n}</b>${AKA[c.n]?`, ${AKA[c.n]}`:''}: ${place(c)}</li>`).join('')}${S.planets.map(p=>`<li><b>${p.n}</b>, a planet: ${place({mean:p.alt,az:p.az})}</li>`).join('')}</ul>`)}</div>`;return o.bare?out:`<section id="stars">${out}</section>`;
-}
-// the whole sky again, small enough for a round picture: the brighter stars, the best known constellations, the planets and the Moon
-function domeMini(S,face,over=''){const pr=p=>({x:200-184*sn(p.az-face+180)*(90-p.alt)/90,y:200-184*cs(p.az-face+180)*(90-p.alt)/90}),f=v=>v.toFixed(1),m=S.moon.alt>0&&pr(S.moon);
-  return `<svg class="nsky mini" viewBox="16 16 368 368" aria-hidden="true"><circle class="nbg" cx="200" cy="200" r="184"/><g class="str">${stars(S.stars.filter(p=>p.m<3.3).map(p=>({...pr(p),m:p.m})),2.3)}</g><path class="cl0" d="${conLines({con:S.con.filter(c=>c.up>.6&&FAME.indexOf(c.n)>=0&&FAME.indexOf(c.n)<14)},pr)}"/>${S.planets.filter(p=>p.alt>0).map(p=>{const a=pr(p);return `<circle class="plt" cx="${f(a.x)}" cy="${f(a.y)}" r="9"/>`}).join('')}${m?moonG(S.moon.age,f(m.x),f(m.y),21,0):''}${over}</svg>`}
-// the Sky page: clouds, the Moon and the stars, a row each. on: which parts are switched on
-function skyRows(M,ms,at,tz,o,on,all){
-  const K=skyView(M,ms,at,tz,{...o,head:1}),cov=t=>{const x=M.H.find(x=>x.ms<=t&&x.ms+36e5>t);return x&&x.sky!=null?Math.round(x.sky):null},later=cov(K.next),sk=K.sky==null?null:Math.round(K.sky);
-  return {clouds:()=>on('clouds')?safe(cloudCard,M,later==null?'':`${later}% at ${K.ck(K.next)}`,all):'',
-  moon:()=>{const P=['moon','orbit','cal'].filter(on);if(!P.length)return '';const p=phase(ms),mt=moonTimes(ms,at),z=zoned(tz),d=z(ms).d,T=[mt.up&&['Rises',mt.up],mt.down&&['Sets',mt.down]].filter(Boolean).sort((a,b)=>a[1]-b[1]).map(([n,t])=>{const a=z(t);return `${n} ${clock(a.h+a.m/60)}${a.d==d?'':' '+day(a.d).slice(0,3)}`});
-    return skyRow('km','Moon',{all,name:phaseName(ms,tz),pic:moonI(p.age,118,''),L:[`${Math.round(p.lit*100)}% lit`,...T],body:()=>moonView(ms,at,tz,o.moon,P,1)})},
-  sky:()=>on('sky')?skyRow('ks','Stars',{all,name:K.name,pic:domeMini(K.S,K.face,domeClouds(K.cl,K.face,'dm',1)),L:[sk==null?'':sk<30?'Good stargazing':sk<65?'Patchy clouds':'Mostly hidden by clouds',`${K.now?'Right now':'At '+K.ck(K.t)}${sk==null?'':`, ${sk}% cloud`}`,`Facing ${K.w}`],body:()=>`<div id="stars">${skyView(M,ms,at,tz,{...o,bare:1})}</div>`}):''}}
-// the pictures come a few at a time, the one on screen first, and any that fails is asked for again. A gap could look like dry weather, so it is said out loud
-let feedNo=0;
-function feed(root){const no=++feedNo,L=[...root.querySelectorAll('.map [data-u]:not([data-ok])')],rank=e=>e.closest('.fr')?(e.closest('.fr').classList.contains('on')?1:2):0;next=()=>{let b=0;L.forEach((e,i)=>{if(rank(e)<rank(L[b]))b=i});return L.splice(b,1)[0]};
-  const one=async(e,n=0)=>{const u=(e.dataset.u.startsWith('http')?'':IEM)+e.dataset.u+(n?(e.dataset.u.includes('?')?'&':'?')+'r='+n:'');try{if(e.tagName=='CANVAS')await paintNow(e,u);else await new Promise((ok,bad)=>{e.onload=ok;e.onerror=bad;e.src=u});e.dataset.ok=1;const f=e.closest('.fr');if(f&&!f.querySelector('[data-u]:not([data-ok])'))f.classList.add('full')}catch{if(no!=feedNo)return;if(n<4){await new Promise(r=>setTimeout(r,500*2**n));return one(e,n+1)}e.style.visibility='hidden';const f=e.closest('.fr');if(f)f.classList.add('gap')}};
-  const run=async()=>{while(L.length&&no==feedNo)await one(next())};for(let i=0;i<10;i++)run()}
-async function paintNow(c,u){const r=await fetch(u);if(!r.ok)throw 0;const b=await createImageBitmap(await r.blob()),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0);const d=x.getImageData(0,0,256,256);clean(d.data);x.putImageData(d,0,0)}
-const legend=f=>f.now?'<p class="leg"><i class="ln"></i>Rain or snow<span>light to heavy</span></p>':'<p class="leg"><i class="ls"></i>Snow<i class="lr"></i>Rain<i class="li0"></i>Ice or mix<span>darker is heavier</span></p>';
-const merc=(lat,lon,z)=>{const n=2**z*256;return [(lon+180)/360*n,(1-Math.asinh(Math.tan(lat*R1))/Math.PI)/2*n]};
- // when the real picture was taken
-const covers=p=>p.lat>23&&p.lat<50.5&&p.lon>-126&&p.lon<-66;
- // the forecast radar stops at the lower 48
-function radarFrames(run,ms,seen){const h=Math.floor(ms/36e5)*36e5,F=[{ms,now:1,seen,src:'nexrad-n0q-900913',q:'?t='+Math.floor(ms/3e5)}];for(let i=1;i<=6;i++){const t=h+i*36e5,m=Math.round((t-run)/6e4);if(m<=1080)F.push({ms:t,src:`hrrr::REFP-F${String(m).padStart(4,'0')}-0`,q:'?run='+run/6e4,run})}return F}
-const tiles=(W,H,cx,cy,z,s,u,cls,q='')=>{const T=256*s,ox=cx*s-W/2,oy=cy*s-H/2;let o='';for(let x=Math.floor(ox/T);x*T<ox+W;x++)for(let y=Math.floor(oy/T);y*T<oy+H;y++){const at=`data-u="${u}/${z}/${x}/${y}.png${q}" style="left:${(x*T-ox).toFixed(1)}px;top:${(y*T-oy).toFixed(1)}px;width:${T+.3}px;height:${T+.3}px"`;o+=cls=='now'?`<canvas class="rad" width="256" height="256" ${at}></canvas>`:`<img class="${cls}" alt="" ${at}>`}return o};
-const radarTag=(f,tz)=>{const a=zoned(tz)(f.ms);const b=f.seen&&zoned(tz)(f.seen);return f.now?(b?clock(b.h+b.m/60)+', measured':'Now, measured'):hr(a.h)+', forecast'};
-// o: {top, low: the controls above and below the map, wide: the whole country, A: the fronts to draw on the picture of now, late: what to say while they are missing}
-function radarView(M,at,F,i,W=366,H=366,tz,o={}){const z6=merc(at.lat,at.lon,6),z7=merc(at.lat,at.lon,7),ck=x=>{const a=zoned(tz)(x);return a.m?clock(a.h+a.m/60):hr(a.h)},f=F[i],V=o.wide?wmProj(W,H,at):null,C=V&&o.A?centers(o.A,V,at):{s:'',used:[]},dot=(x,y,n)=>`<circle class="cd" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2"/><text class="ct" x="${x.toFixed(1)}" y="${(y-5).toFixed(1)}">${n}</text>`;
-  const c=V?cityDots(V,C.used,1):CITY.map(c=>{const p=merc(c.lat,c.lon,6);return {...c,x:p[0]-z6[0]+W/2,y:p[1]-z6[1]+H/2}}).filter(c=>c.x>20&&c.x<W-20&&c.y>18&&c.y<H-12&&!(c.x<190&&c.y>H-42)&&Math.hypot(c.x-W/2,c.y-H/2)>26).reduce((a,c)=>a.some(b=>Math.abs(b.x-c.x)<62&&Math.abs(b.y-c.y)<20)?a:a.concat(c),[]).map(c=>dot(c.x,c.y,c.n)).join('');
-  const six=M?M.H.slice(0,7):[],pk=six.reduce((a,b)=>b.pop>(a?a.pop:-1)?b:a,null),say=!pk?'':pk.pop<15?`Little chance of rain or snow here through ${ck(F[F.length-1].ms)}.`:`${pk.pop}% chance of ${pk.kind||'rain or snow'} here, highest around ${hr(pk.h)}.`,src=g=>['cache/tile.py/1.0.0/'+g.src,g.now?'now':'rad',g.q],pic=g=>V?tiles(W,H,V.c[0],V.c[1],V.z,V.s,...src(g))+(g.now&&o.A?`<svg viewBox="0 0 ${W} ${H}">${o.A.F.map(f=>frontLine(f,V)).join('')}${C.s}</svg>`:''):tiles(W,H,...z6,6,1,...src(g));
-  return `<section id="radar"><h2>Radar, next 6 hours</h2>${o.top||''}<p class="cap up">${say}</p><div class="map" style="width:${W}px;height:${H}px">${V?wmTiles(V):['uscounties','usstates'].map(b=>tiles(W,H,...(W>500?[...z6,6,1]:[...z7,7,.5]),'c/tile.py/1.0.0/'+b,b=='usstates'?'sta':'cty')).join('')}${F.map((g,k)=>`<div class="fr${k==i?' on':''}${g.now?' real':''}">${pic(g)}<span class="miss"></span></div>`).join('')}
-  <svg viewBox="0 0 ${W} ${H}">${c}${V?youDot(V,at):`<circle class="you" cx="${W/2}" cy="${H/2}" r="6"/>`}</svg><b class="tag">${radarTag(f,tz)}</b></div>${o.low||''}
-  <div class="tms" role="group" aria-label="Time">${F.map((g,k)=>`<button data-frame="${k}" class="${k==i?'on':''}">${g.now?'Now':ck(g.ms).replace(' ','<small>')+'</small>'}</button>`).join('')}<button data-play="1" class="ply" aria-label="Play the six hours"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7Z"/></svg></button></div>
-  ${legend(f)}${!o.wide?'':o.A?frontKey(new Set(o.A.F.map(f=>f.k)))+`<p class="cap">Fronts, highs and lows are on the picture of now, as they stood at ${ck(o.A.ms)}.</p>`:`<p class="cap">${o.late||''}</p>`}</section>`}
-// the weather map. A: fronts, highs and lows; B: which layer, 'fronts', 'clouds' or 'wind'; D: the days to pick from, i: the one picked
-function weatherMap(M,at,W,H,o){
-  const {A,B,near,st,D,i,tz}=o,V=wmProj(W,H,at,near),C=centers(A,V,at),fc=i>0,ck=x=>{const a=zoned(tz)(x);return a.m?clock(a.h+a.m/60):hr(a.h)},T=around(A,at),sat=!fc&&B=='clouds',wind=!fc&&B=='wind',n=M.now,lay=fc?'fronts':B;
-  const lines=!fc&&!sat&&st?isobars(st.g,V,C.used):'',body=`${lines}${wind?(st?windArrows(st.w,V,C.used):''):A.F.map(f=>frontLine(f,V)).join('')}${wind||sat?'':cityDots(V,C.used,!near)}${C.s}${youDot(V,at)}`;
-  const tag=fc?`${D[i].n}${/morning|evening|afternoon|night/.test(A.part||'')?' '+A.part:''}, forecast`:sat?`Clouds now, fronts at ${ck(A.ms)}`:wind?'Measured in the last hour or so':`${ck(A.ms)}, drawn by forecasters`;
-  const wait=!fc&&!sat&&!st?(o.stErr?'The airport readings didn’t come through, so '+(wind?'there are no wind arrows right now.':'the pressure lines are missing.'):wind?'Getting the wind from every airport…':'Adding the pressure lines…'):'';
-  const more=wind?'Air circles a low counterclockwise and a high clockwise, and it blows hardest where the pressure lines crowd together.':sat?'White is cold, high cloud. Gray is low cloud or cold ground.':fc?'Forecasters redraw this once or twice a day. It has no pressure numbers.':'Each thin line joins places with the same pressure. Where they crowd together, it’s windy.';
-  return `<section id="radar"><h2>Weather map</h2>${o.top}<p class="cap up">${wind&&n.wind!=null?`Here now: ${n.dir?n.dir+' ':''}${n.wind} mph${n.gust>n.wind+4?`, gusts to ${n.gust}`:''}.`:T.f}</p><div class="map${sat?' satm':''}" style="width:${W}px;height:${H}px">${sat?`<div class="fr on">${satPic(V)}<span class="miss"></span></div>`:''}${wmTiles(V)}<svg viewBox="0 0 ${W} ${H}">${body}</svg><b class="tag">${tag}</b></div>${o.low}
-  <div class="tms dys" role="group" aria-label="Day">${D.map((d,k)=>`<button data-wday="${k}" class="${k==i?'on':''}">${d.n}</button>`).join('')}</div>
-  <div class="sg lay" role="group" aria-label="Show">${[['fronts','Fronts'],['clouds','Clouds'],['wind','Wind']].map(([k,n])=>`<button data-wl="${k}" class="${lay==k?'on':''}" aria-pressed="${lay==k}"${fc&&k!='fronts'?' disabled':''}>${n}</button>`).join('')}</div>
-  <p class="arn">${T.c}</p>${wind?`<div class="fk0">${WCL.map(c=>`<span><i class="${c[1]}"></i>${c[2]}</span>`).join('')}</div>`:frontKey(new Set(A.F.map(f=>f.k)))}<p class="cap">${wait||more}${fc?' Clouds and wind are for now only.':''}</p></section>`}
-const radarAbout=tz=>{const f=RD.F[1],q=f&&zoned(tz)(f.run);return `<b>Radar:</b> the first picture is real radar, without the faintest flurries. The rest are a computer forecast${q?` made at ${q.m?clock(q.h+q.m/60):hr(q.h)}`:''} of what radar will show, so treat the edges as a guess.</p><p><b>Weather map:</b> H is high pressure, which usually brings settled weather. L is low pressure, which brings cloud, wind and rain or snow. Fronts are where two kinds of air meet, and the weather often changes as one passes. Forecasters at the Weather Prediction Center redraw the map every three hours, and it arrives about an hour and a half after the time on it. The thin lines and the wind come from airport readings across the country.`};
-const endWords=(a,ms,tz,brief)=>{if(a.brief)return a.brief+(brief?'':'.');if(!a.ends)return brief?'In effect now':'No end time given.';const z=zoned(tz),q=z(a.ends),n=z(ms),t=q.m?clock(q.h+q.m/60):hr(q.h),w=WEEK[new Date(q.d+'T12:00Z').getUTCDay()];return `Until ${t}${q.d==n.d?' today':' '+(brief?w.slice(0,3):w)}${brief?'':'.'}`};
-const alertBar=(A,ms,tz)=>!A.length?'':`<button class="alert ${LEVEL(A[0].event)}" data-do="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19Z"/><path d="M12 9.5v5M12 17.2v.3"/></svg><span><b>${esc(A[0].event)}</b><small>${endWords(A[0],ms,tz,1)}${A.length>1?`, and ${A.length-1} more`:''}</small></span><em>Details</em></button>`;
-const alertSheet=(A,ms,tz)=>`<div class="sheet"><h2>Weather warnings<button class="ib" data-do="close" aria-label="Close warnings">${I.x}</button></h2>${CELS&&A.some(a=>a.parts.some(p=>/\bdegrees?\b|°|below zero|wind chill|heat ind|temperature/i.test(p[1])))?'<p>These are weather.gov’s own words, so temperatures in them are in Fahrenheit.</p>':''}${A.map(a=>`<div class="fold al ${LEVEL(a.event)}"><h3>${esc(a.event)}</h3><p>${endWords(a,ms,tz)} ${a.air?'This is the app’s own heads-up, from a computer forecast for the area around you.':`From the National Weather Service${a.office?', '+esc(a.office):''}.`}</p>${a.parts.map(([h,t])=>`${h?`<h4>${esc(h)}</h4>`:''}<div>${esc(t)}</div>`).join('')}</div>`).join('')}</div>`;
-
-const axisOf=(H,W,Hh,y0=6)=>H.map((x,i)=>x.h%12==0&&i>3&&i<HRS-3?`<path class="gl" d="M${i/(H.length-1)*W} ${y0}V${Hh}"/><text x="${i/(H.length-1)*W}" y="${Hh+14}">${x.h?'Noon':day(x.d)}</text>`:'').join('');
-const airHead=H=>{const n=H[0];return n&&n.air!=null?`<span><b class="ki">${n.air}</b> now, ${airB(n.air)[1].toLowerCase()}</span>`:''};
-const peakOf=H=>H.reduce((a,x,i)=>x.air!=null&&(a<0||x.air>H[a].air)?i:a,-1);
-// a line over the index's own bands; hours without a number are marked as not given, and no answer at all is said out loud
-function airCurve(M,W=360,Hh=84){const H=M.H.slice(0,HRS),p=peakOf(H);if(p<0)return M.airErr?'<div class="cv"><h3>Air quality<span>no answer right now</span></h3></div>':'';
-  const n=H.length,top=Math.max(122,H[p].air*1.18),X=i=>i/Math.max(n-1,1)*W,Y=v=>Hh-v/top*(Hh-6),f=v=>v.toFixed(1),runs=[];let r=null;H.forEach((x,i)=>{if(x.air==null)r=null;else{if(!r)runs.push(r=[]);r.push([X(i),Y(x.air)])}});
-  const last=H.reduce((a,x,i)=>x.air==null?a:i,0),end=last<n-1?X(last):W,px=Math.max(Math.min(X(p),end-14),14),up=Y(H[p].air)-6,py=up<15?Y(H[p].air)+16:up,P=runs.flat();
-  const B=AIRB.map((b,i)=>({n:b[1],c:b[2],a:i?b[0]-1:0,z:AIRB[i+1]?AIRB[i+1][0]-1:500})).filter(b=>b.a<top).map(b=>({...b,y0:Math.max(Y(b.z),6),y1:Y(b.a)}));
-  // each band's name goes in whichever corner of it the line and the number leave free
-  const free=(x0,x1,y)=>!P.some(q=>q[0]>x0-3&&q[0]<x1+3&&q[1]>y-13&&q[1]<y+5)&&!(px+14>x0&&px-14<x1&&Math.abs(py-y)<14);
-  const name=b=>{const w=b.n.length*6+4;if(b.y1-b.y0<13)return '';const at=[[4,b.y0+11],[4,b.y1-3.5],[end-w-4,b.y0+11],[end-w-4,b.y1-3.5]];if(!b.a)at.unshift(at.splice(1,1)[0]);const s=at.find(q=>free(q[0],q[0]+w,q[1]));return s?`<text class="bn" x="${f(s[0])}" y="${f(s[1])}">${b.n}</text>`:''};
-  return `<div class="cv"><h3>Air quality${airHead(H)}</h3><svg viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="Air quality, next ${HRS} hours, highest ${H[p].air}, ${airB(H[p].air)[1].toLowerCase()}">${B.map(b=>`<rect class="ab0" x="0" y="${f(b.y0)}" width="${f(end)}" height="${f(b.y1-b.y0)}" fill="${b.c}"/>`).join('')}${W-end<12?'':`<rect class="nay" x="${f(end)}" y="6" width="${f(W-end)}" height="${Hh-6}" rx="4"/>${W-end<80?'':`<text x="${f((end+W)/2)}" y="${f(Hh/2+8)}">Not given yet</text>`}`}${axisOf(H,W,Hh)}${B.map(name).join('')}${runs.map(q=>`<path class="ka li" d="M${q.map(z=>z.map(f).join(' ')).join('L')}"/>`).join('')}<text class="pk" x="${f(px)}" y="${f(py)}">${H[p].air}</text></svg></div>`}
-const actI=(a,z=24)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${a.i}</svg>`;
-// one icon to tap for its name and hours. A dashed edge: it fits as far as anyone can tell, but a forecast stops short
-const actB=(M,d,[a,r,g],z)=>{const t=`${a.n}, ${d==M.nd?'today':day(d)}: ${longSpan(r)}${g?`. The ${g} forecast doesn’t reach that far yet`:''}`;return `<button data-say="${t}" aria-label="${t}" title="${t}"${g?' class="du"':''}>${actI(a,z)}</button>`};
-// under the 5 days: just the icons, two across, in a section that folds
-function dayIcons(M,o){
-  if(!actsOn(o).length)return '';const A=dayActs(M,o),D=M.days.slice(0,5).map((x,i)=>x&&[x.d,A[i]]).filter(Boolean),told=d=>M.H.some(h=>h.d==d&&h.wind!=null&&h.pop!=null);
-  const N=[M.airErr?'Air quality didn’t answer, so it isn’t counted.':'',M.gndErr?`${actsOn(o).filter(a=>a.snow!=null).map(a=>a.n).join(' and ')} left out, because the snow readings didn’t come.`:''].filter(Boolean).join(' ');
-  return foldSec('good','Good to do',`<div class="d5">${D.map(([d,L])=>`<div>${L.map(x=>actB(M,d,x,24)).join('')||`<em>${told(d)?'None':'–'}</em>`}</div>`).join('')}</div>${N?`<p class="cap">${N}</p>`:''}`)}
-// at the end of each row of the 7 days: small icons (on a phone, eight at most in the space of six), and one tap on a day names them all with their hours
-function weekIcons(M,o){
-  if(!actsOn(o).length)return null;return dayActs(M,o).map((L,i)=>{const x=M.days[i];if(!x)return '';const n=i?day(x.d):'Today',t=L.length?`${n}: ${L.map(([a,r])=>`${a.s.toLowerCase()} ${r.a==0?'now ':''}${span2(r)}`).join(', ')}`:'';
-    return `<td class="ga">${t?`<button data-say="${t}" aria-label="Good to do, ${t}"${L.length>6?' class="mny"':''}>${L.map(([a,,g],k)=>`<span class="${g?'du':''}${L.length>8&&k>6?' xt':''}">${actI(a,19)}</span>`).join('')}${L.length>8?`<em class="mr">+${L.length-7}</em>`:''}</button>`:`<em>${M.H.some(h=>h.d==x.d&&h.wind!=null&&h.pop!=null)?'None':'–'}</em>`}</td>`})}
-
-function ahead(M,o){
-  const R=outRuns(M,o),A=dayActs(M,o),D=M.days.map(x=>x&&x.d),of=d=>A[D.indexOf(d)]||[],tm=nextDate(M.nd),ico=(d,L=of(d))=>L.length?`<i>${L.map(x=>actB(M,d,x,22)).join('')}</i>`:'';
-  const row=(t,d)=>{const r=runOn(R,d),L=of(d),y=r?'':whyNot(M,o,d);if(!r&&!L.length&&!y)return '';const b=!r&&L.slice().sort((x,z)=>(z[1].e-z[1].a)-(x[1].e-x[1].a))[0];
-    return `<div class="la${r||b?'':' no'}"><b>${t}</b><span><strong>${r?`${r.a==0?'Now':'Best'} ${span2(r)}, ${degs(M,r)}`:b?`${b[0].n} ${spanN(b[1])}`:y}</strong>${b&&y?`<small>${y}</small>`:''}${ico(d)}</span></div>`};
-  const dark=!M.up&&M.nh>12,st=dark&&of(M.nd).filter(([a])=>a.lit=='night'),rows=[dark?(st.length?`<div class="la"><b>Tonight</b><span><strong>${st[0][0].k=='stars'?'Stars':st[0][0].n} ${spanN(st[0][1])}</strong>${ico(M.nd,st)}</span></div>`:''):row('Today',M.nd),row('Tomorrow',tm)];
-  // the weekend: which day to pick, and whether an earlier one is better than both
-  const w=wkd(M.nd),sat=D.find(d=>d&&wkd(d)==6),sun=D.find(d=>d&&wkd(d)==0);
-  if(w==0){if(sat&&reaches(M,sat))rows.push(row('Saturday',sat))}
-  else if(sat&&!(w==6&&dark)){
-    const a=runOn(R,sat),b=sun&&runOn(R,sun),n=r=>r?r.e-r.a:0,say=d=>dayWord(M,d),kb=sun&&reaches(M,sun),new_=[sat,sun].filter(d=>d&&d!=M.nd&&d!=tm);
-    const because=d=>{const i=M.H.findIndex(x=>x.d==d&&x.pop>=50&&x.h<20),x=M.H[i];if(x&&!(i&&M.H[i-1].pop>=50))return `${Cap(x.kind=='storms'?'storms':x.kind||(x.t<=33?'snow':'rain'))} ${x.kind=='storms'?'start':'starts'} ${say(d)} around ${hr(x.h)}.`;const y=runOn(R,d)?'':whyNot(M,o,d);return y?`${nm(d)}: ${y[0].toLowerCase()+y.slice(1)}.`:`${Cap(say(d))} has fewer good hours.`};
-    const early=longest(R.filter(r=>r.d<sat&&(r.d!=M.nd||!dark))),list=[sat,sun].filter(d=>d&&new_.includes(d)).map(d=>{const r=runOn(R,d);return r?`${nm(d)} ${span2(r)}, ${degs(M,r)}`:''}).filter(Boolean).join('. ');let v,s=list,pick=null;
-    if(!reaches(M,sat)){v='';}
-    else if(!kb){v=a?'Saturday looks good.':`Saturday: ${whyNot(M,o,sat).replace(/^./,c=>c.toLowerCase())||'no good stretch'}.`;s=[list,'Sunday’s forecast isn’t in yet'].filter(Boolean).join('. ');pick=a&&sat}
-    else if(!a&&!b){v=early?`Do it before the weekend. Best is ${say(early.d)}.`:'Neither day is good for long outside.';s=early?`${Cap(say(early.d))} ${spanN(early)}, ${degs(M,early)}. ${nm(sat)}: ${(whyNot(M,o,sat)||'no good stretch').replace(/^./,c=>c.toLowerCase())}`:whyNot(M,o,sat)}
-    else if(n(a)>n(b)+2){v=`Do it ${say(sat)=='tomorrow'?'Saturday':say(sat)}. ${because(sun)}`;pick=sat}
-    else if(n(b)>n(a)+2){v=`${w==6?'Tomorrow':'Sunday'} is the better day. ${a&&n(a)>3?'':because(sat)}`.trim();pick=sun}
-    else{v='Either day works.';pick=n(a)>=n(b)?sat:sun}
-    if(v)rows.push(`<div class="la wk"><b>Weekend</b><span><strong>${v}</strong>${s?`<small>${s}</small>`:''}${pick&&new_.includes(pick)?ico(pick):''}</span></div>`)}
-  const t=!dark&&runOn(R,M.nd),u=runOn(R,tm),h=rows.filter(Boolean).join('');
-  return h&&foldSec('best','Best times outside',`<div class="las">${h}</div>`,t?'Today '+spanN(t):u?'Tomorrow '+span2(u):'')}
-const jobI=(j,z=26)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${j.i}</svg>`;
-function house(M,o,done,undo){
-  if(o.show===false)return ''; // the one switch for all of them. The single switches and limits are kept while it is off
-  const L=jobsLeft(M,o,done);if(!L.length&&!undo)return '';
-  return foldSec('jobs','Around the house',L.map(j=>`<div class="jb">${jobI(JOBS.find(x=>x.k==j.k))}<span><b>${j.t}</b><strong>${j.by}</strong><small>${j.y}</small></span><button class="tick" data-job="${j.k}" aria-label="${j.t}: tick off"><i></i></button></div>`).join('')+(undo?`<p class="undo">${undo} is ticked off. <button data-job="undo">Undo</button></p>`:''),L.length?L.length+' to do':'All done')}
-
-// ---- sharing: the items themselves, packed into a link or a code. No places, and nothing kept anywhere else ----
-const packOwn=L=>{const b=new TextEncoder().encode(JSON.stringify(L.map(([t,x])=>{const {k,...y}=x;return [t,y]})));let s='';b.forEach(c=>s+=String.fromCharCode(c));return 'W1'+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
-function unpackOwn(t){ // takes a whole link or just its code. Gives null for anything that isn't one
-  t=String(t).slice(0,60000);const m=/(?:#add=|^\s*)(W1[A-Za-z0-9_-]+)\s*$/.exec(t.replace(/\s+/g,''));if(!m)return null;
-  try{const s=atob(m[1].slice(2).replace(/-/g,'+').replace(/_/g,'/')),a=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(s,c=>c.charCodeAt(0))));if(!Array.isArray(a))return null;
-    const L=a.slice(0,2*MAXOWN).map(e=>{if(!Array.isArray(e))return null;const t=e[0]==='job'?'job':e[0]==='act'?'act':'',x=t&&cleanItem(e[1],t=='job');return x&&[t,x]}).filter(Boolean);return L.length?L:null}catch{return null}}
-
-function nowLine(){
-  const k=id(here()),o=S.obs[k]||{},T=`<b>${dgs(M.cur.t)}</b>`,z=ms=>{const q=zoned(M.src.tz)(ms);return clock(q.h+q.m/60)},m=M.obs;
-  if(m&&m.est)return `${T} is an estimate for ${z(m.ms)}, worked out from ${m.n>1?`${m.n} weather stations within ${away(m.far)}`:'the nearest weather station'} and the forecast’s change since they reported. The closest last measured ${dgs(m.last.t)} at ${z(m.last.ms)}, ${away(m.last.mi)} away. The number is worked out again every minute, and new readings are looked for every 5.`;
-  return `${m?`${T} was measured at ${z(m.ms)}, ${away(m.mi)} away.`:`${T} is the forecast for this hour. ${SNAP?'':asked['o'+k]&&!o.err?'Checking the weather stations…':o.err>(o.at||0)?'The weather stations didn’t answer.':'No station nearby has a fresh reading.'}`}`;
-}
-
-function adjText(M){
-  const a=M.src.adj,at=h=>Math.round(keepAt(h)*100)+'%';
-  return `${a&&Math.abs(a.gap)>=.5?`Right now it’s ${gapSay(a.gap)} than weather.gov’s forecast, so the hours until ${hourSay(M,a.to)} are ${a.gap>0?'raised':'lowered'}. `:'When it’s warmer or colder than weather.gov’s forecast, the next hours are corrected. Right now the two agree. '}The whole gap counts now, ${at(1)} of it in an hour, ${at(3)} in 3 hours, ${at(6)} in 6 and none after 9. Those shares made past forecasts in Minnesota and Wisconsin the most accurate. Dew point is corrected the same way. Tap an hour on the clock to see what it was before.</p><p>Today’s earlier hours are what the nearest station measured. Wind, clouds and rain, the days ahead and official warnings are weather.gov’s own.`}
-
-const baroWay=d=>`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="${Math.abs(d)<.7?'M3 12h17M14 6l6 6-6 6':d>0?'M5 18 18 6M9 6h9v9':'M5 6l13 12M18 9v9H9'}"/></svg>`;
-function baroCard(M){
-  const z=pressOf(M);if(!z)return M.metErr&&M.stnErr?foldSec('baro','Air pressure','<p class="cap">The pressure readings didn’t come through. They’re asked for again in a few minutes.</p>'):'';
-  const W=350,H=96,t0=z.has?Math.max(z.P[0][0],z.now[0]-6*36e5):z.now[0],t1=z.F.length?z.now[0]+864e5:z.now[0],past=z.P.filter(p=>p[0]>=t0),next=[z.now,...z.F.filter(p=>p[0]<=t1)],all=[...past,...next].map(p=>p[1]),mid=(min(all)+max(all))/2,half=Math.max((max(all)-min(all))/2+1,2.5),X=t=>(t-t0)/Math.max(t1-t0,1)*W,Y=v=>H/2+8-(v-mid)/half*(H/2-14),L=a=>'M'+a.map(p=>X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('L');
-  const hours=[...new Map([...M.src.hours,...M.H].map(x=>[x.ms,x])).values()].filter(x=>x.h%12==0&&x.ms>t0&&x.ms<t1),nx=X(z.now[0]),ny=Y(z.now[1]),pk=next.reduce((a,b)=>Math.abs(b[1]-z.now[1])>Math.abs(a[1]-z.now[1])?b:a),q=zoned(M.src.tz)(z.now[0]),far=Math.abs(X(pk[0])-nx)>62&&Math.abs(pk[1]-z.now[1])>=1;
-  const svg=past.length+next.length<4?'':`<svg class="bch" viewBox="0 0 ${W} ${H+20}" role="img" aria-label="Air pressure over the last hours and the next 24">${hours.map(x=>`<path class="gl" d="M${X(x.ms).toFixed(1)} 4V${H}"/>${X(x.ms)>16&&X(x.ms)<W-16?`<text x="${X(x.ms).toFixed(1)}" y="${H+15}">${x.h?'Noon':day(x.d)}</text>`:''}`).join('')}${past.length>1?`<path class="ln0" d="${L(past)}"/>`:''}${next.length>1?`<path class="ln0 dots" d="${L(next)}"/>`:''}<circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="5"/><text class="pk" x="${Math.min(W-16,Math.max(16,nx)).toFixed(1)}" y="${(far&&pk[1]>z.now[1]||ny<24?ny+20:ny-11).toFixed(1)}">Now</text>${far?`<text class="pk" x="${Math.min(W-18,X(pk[0])).toFixed(1)}" y="${(pk[1]>z.now[1]?Y(pk[1])-7:Y(pk[1])+17).toFixed(1)}">${prN(pk[1])}</text>`:''}</svg>`;
-  return foldSec('baro','Air pressure',`<div class="bar0"><b>${prN(z.now[1])}</b><small>${CELS?'millibars':`inches<br>${Math.round(z.now[1])} mb`}</small>${z.word?`<span>${baroWay(z.d3)}${z.word}</span>`:''}</div><p class="bsay">${baroSay(z)}</p>${svg}<p class="cap">${z.has?`Measured at ${clock(q.h+q.m/60)}, ${away(M.stn.mi)} away.${z.F.length?' The dots are a computer forecast.':' The forecast line didn’t come through.'}`:'A computer forecast. No station nearby has a fresh reading.'}</p>`,prS(z.now[1])+(z.word?', '+z.word.toLowerCase():''))}
-// the same over the next 96 hours, on 5 days. Small wiggles stay small: the chart always spans at least 10 millibars
-function pressCurve(M,W=360,Hh=84){
-  const z=pressOf(M);if(!z||z.F.length<6)return M.metErr?'<div class="cv"><h3>Air pressure<span>no answer right now</span></h3></div>':'';
-  const H=M.H.slice(0,HRS),n=H.length,P=H.map((x,i)=>i?z.at(x.ms):z.now[1]),K=P.map((v,i)=>[i,v]).filter(p=>p[1]!=null),v=K.map(p=>p[1]),mid=(max(v)+min(v))/2,half=Math.max((max(v)-min(v))/2,5),up=Hh<50?14:20,X=i=>i/Math.max(n-1,1)*W,Y=a=>up+(mid+half-a)/(2*half)*(Hh-up-12),hi=K.reduce((a,b)=>b[1]>a[1]?b:a),lo=K.reduce((a,b)=>b[1]<a[1]?b:a),t=(p,d)=>`<text class="pk" x="${Math.min(Math.max(X(p[0]),18),W-18).toFixed(1)}" y="${(Y(p[1])+d).toFixed(1)}">${prN(p[1])}</text>`,end=X(K[K.length-1][0]);
-  return `<div class="cv"><h3>Air pressure<span>${prS(z.now[1])} now${z.word?', '+z.word.toLowerCase():''}</span></h3><svg viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="Air pressure, next ${HRS} hours, from ${prS(lo[1])} to ${prS(hi[1])}">${W-end<12?'':`<rect class="nay" x="${end.toFixed(1)}" y="6" width="${(W-end).toFixed(1)}" height="${Hh-6}" rx="4"/>`}${axisOf(H,W,Hh)}<path class="kp li" d="M${K.map(p=>X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('L')}"/>${t(hi,-6)}${hi[1]-lo[1]>=1.5?t(lo,Hh<50?12:15):''}</svg></div>`}
-// ---- wind over the next 96 hours: the steady wind, gusts as the shaded part above it, and which way it blows every six hours ----
-const windArrow=(d,x,y,l,c='')=>{const a=(d+180)*Math.PI/180,dx=Math.sin(a)*l/2,dy=-Math.cos(a)*l/2,h=Math.max(3.2,l*.34),q=t=>[x+dx-Math.sin(a+t)*h,y+dy+Math.cos(a+t)*h].map(v=>v.toFixed(1)).join(' '),e=(x+dx).toFixed(1)+' '+(y+dy).toFixed(1);return `<path class="wa ${c}" d="M${(x-dx).toFixed(1)} ${(y-dy).toFixed(1)}L${e}M${q(.52)}L${e}L${q(-.52)}"/>`};
-function windCurve(M,W=360,Hh=84){
-  const H=M.H.slice(0,HRS),n=H.length,G=H.map(x=>x.wind==null?null:Math.max(x.wind,x.gust??x.wind));if(max(G)==null)return '';const p=G.reduce((a,v,i)=>v!=null&&(G[a]==null||v>G[a])?i:a,0),up=Hh<50?14:20,top=Math.max(max(G),15),X=i=>i/Math.max(n-1,1)*W,Y=v=>up+(1-v/top)*(Hh-up),runs=[];let c=null;
-  H.forEach((x,i)=>{if(x.wind==null)c=null;else{if(!c)runs.push(c=[]);c.push(i)}});const ln=(r,f)=>r.map(i=>X(i).toFixed(1)+' '+Y(f(i)).toFixed(1)).join('L'),x=H[p],gu=G[p]>x.wind;
-  return `<div class="cv"><h3>Wind<span><b class="kw">steady</b>, gusts shaded</span></h3><svg viewBox="0 0 ${W} ${Hh+37}" role="img" aria-label="Wind, next ${HRS} hours, up to ${x.wind} mph with gusts to ${G[p]}">${axisOf(H,W,Hh)}${runs.map(r=>`<path class="gsh" d="M${ln(r,i=>G[i])}L${ln(r.slice().reverse(),i=>H[i].wind)}Z"/><path class="kw gst" d="M${ln(r,i=>G[i])}"/><path class="kw li" d="M${ln(r,i=>H[i].wind)}"/>`).join('')}<text class="pk" x="${Math.min(Math.max(X(p),24),W-24).toFixed(1)}" y="${(Y(G[p])-6).toFixed(1)}">${G[p]} mph</text>${H.map((x,i)=>i%6==3&&x.dir&&x.wind?windArrow(DEG[x.dir],X(i),Hh+28,15):'').join('')}</svg><p class="cap wcp">Strongest ${p?`around ${hr(x.h)} ${x.d==M.nd?'today':day(x.d).slice(0,3)}`:'now'}: ${x.wind} mph${gu?` with gusts to ${G[p]}`:''}${x.dir?`, from the ${x.dir}`:''}.</p></div>`}
-// ---- how today compares ----
-function normCard(M){
-  const N=M.norm;if(!N||N.none||N.d!=M.nd)return '';const hi=Math.max(M.days[0]?M.days[0].hi:M.cur.t,M.cur.t),d=hi-N.nh,T=v=>dgs(v),x0=Math.min(N.rl[0],N.nl)-4,x1=Math.max(N.rh[0],hi)+4,X=v=>12+(v-x0)/(x1-x0)*326,rec=hi>=N.rh[0]?`That would ${hi>N.rh[0]?'break':'tie'} the record.`:N.rh[0]-hi<=3?`The record is only ${CELS?'a degree or two':N.rh[0]-hi+'°'} away.`:'',dd=CELS?Math.round(d/1.8):d;
-  const say=Math.abs(d)<3?'About normal':`${Math.abs(dd)}° ${d>0?'warmer':'colder'} than normal`,mo='January February March April May June July August September October November December'.split(' ')[+M.nd.slice(5,7)-1]+' '+ +M.nd.slice(8);
-  // the three labels under the bar keep clear of each other
-  let a=Math.max(30,X(N.rl[0])),b=X((N.nl+N.nh)/2),c=Math.min(320,X(N.rh[0]));b=Math.min(Math.max(b,a+72),c-72);
-  const lab=(x,t,s)=>`<text x="${x.toFixed(1)}" y="82">${t}</text><text x="${x.toFixed(1)}" y="97">${s}</text>`,tick=(v,k='')=>`<path class="${k}" d="M${X(v).toFixed(1)} 41V63"/>`,tx=Math.min(326,Math.max(24,X(hi)));
-  return foldSec('norm','How today compares',`<p class="bsay"><b>${say}</b> for ${mo}, going by today’s high of ${T(hi)}. ${rec}</p><svg class="bch nrm" viewBox="0 0 350 104" role="img" aria-label="Today’s high ${T(hi)}. Normal ${T(N.nl)} to ${T(N.nh)}. Records ${T(N.rl[0])} in ${N.rl[1]} and ${T(N.rh[0])} in ${N.rh[1]}."><rect class="nb0" x="10" y="47" width="330" height="10" rx="5"/><rect class="nb1" x="${X(N.nl).toFixed(1)}" y="47" width="${(X(N.nh)-X(N.nl)).toFixed(1)}" height="10"/>${tick(N.rl[0])}${tick(N.rh[0])}${tick(hi,'td')}<text class="pk" x="${tx.toFixed(1)}" y="16">${T(hi)}</text><text x="${tx.toFixed(1)}" y="32">today</text>${lab(a,T(N.rl[0]),'record '+N.rl[1])}${lab(b,`${dg(N.nl)} to ${T(N.nh)}`,'normal')}${lab(c,T(N.rh[0]),'record '+N.rh[1])}</svg>`,say.toLowerCase())}
-// ---- more numbers ----
-function numsCard(M){
-  const s=M.stn||{},z=pressOf(M),n=M.now,L=[],tile=(a,b,c)=>L.push(`<div class="tl"><small>${a}</small><b>${b}</b><p>${c}</p></div>`),H24=M.n24,dew=s.dew!=null?s.dew*1.8+32:n.dew,hum=s.hum??n.hum;
-  if(z)tile('Air pressure',prS(z.now[1]),`Average is ${CELS?'1013':'29.92'}`);
-  if(dew!=null)tile('Dew point',dgs(dew),dew<50?'Dry air':dew<60?'Comfortable':dew<65?'A bit humid':dew<70?'Humid':'Very humid');
-  if(hum!=null)tile('Humidity',Math.round(hum)+'%','How full the air is for its temperature');
-  if(s.vis!=null){const v=s.vis/1609.34;tile('Visibility',v>=9.5?'10+ miles':v<1?`${v<.2?'Under ¼':v<.38?'¼':v<.63?'½':'¾'} mile`:`${+v.toFixed(v<3?1:0)} mile${v.toFixed(1)=='1.0'?'':'s'}`,v>=6?'Clear for driving':v>=1?'Hazy or wet':'Thick fog or heavy snow. Slow down')}
-  if(s.cl){const c=s.cl.find(c=>/BKN|OVC|VV/.test(c.a));tile('Cloud ceiling',c?c.f.toLocaleString('en-US')+' ft':'None',c?'Where the main cloud starts':'Mostly open sky below 12,000 feet')}
-  const g=H24.reduce((a,x)=>x.gust!=null&&(!a||x.gust>a.gust)?x:a,null);if(g)tile('Strongest gust',g.gust+' mph',g===n?'Right now':`Around ${hr(g.h)}${g.d==M.nd?'':' tomorrow'}`);
-  if(M.spc){const c=SPC[M.spc.l],q=M.spc.to>M.ms&&zoned(M.src.tz)(M.spc.to);tile('Severe storms',c?c[0]:'None expected',`${c?c[1]+'. ':''}${q?`Through ${hr(q.h)}${q.d==M.nd?'':' tomorrow'}`:'Today and tonight'}`)}
-  return L.length<2?'':foldSec('nums','More numbers',`<div class="tls">${L.join('')}</div>`,dew!=null?'dew point '+dgs(dew):'')}
-// ---- UV: one day's curve on 24 hours. Today while there is sun to come, then tomorrow ----
-function uvCard(M){
-  if(!M.H.some(x=>x.uv!=null))return M.airErr?foldSec('uvd','UV today','<p class="cap">The UV forecast didn’t come through. It’s asked for again in a few minutes.</p>'):'';
-  const of=d=>[...new Map([...M.src.hours.map(x=>({...x,uv:uvAt(M,x)})),...M.H].map(x=>[x.ms,x])).values()].filter(x=>x.d==d&&x.uv!=null&&x.h+1>M.sun[0]&&x.h<=M.sun[1]),left=of(M.nd).filter(x=>x.ms+36e5>M.now.ms),now=left.length>0&&(M.nh<12||max(left.map(x=>x.uv))>=.5),tm=nextDate(M.nd),L=of(now?M.nd:tm);if(L.length<6)return '';
-  const top0=A=>A.reduce((a,b)=>b.uv>a.uv?b:a),pk=top0(L),nx=now?top0(left):pk,gone=now&&nx!==pk&&pk.uv-nx.uv>=.5,b=uvB(nx.uv),R=Math.round,hot=(now?left:L).filter(x=>x.uv>=2.5),w=now?'today':'tomorrow',W=350,Hh=100,top=Math.max(pk.uv*1.22,4),n=L.length,X=i=>i/(n-1)*W,Y=v=>Hh-v/top*(Hh-6),px=Math.min(Math.max(X(L.indexOf(pk)),12),W-12),at=(M.now.ms-L[0].ms)/36e5+M.nh-M.now.h;
-  const say=gone?`<b>${b[1]} for the rest of today, up to ${R(nx.uv)}.</b> The highest was ${R(pk.uv)}, around ${hr(pk.h)}.`:`<b>${b[1]} ${w}, up to ${R(nx.uv)} around ${hr(nx.h)}.</b>`,do_=hot.length?` ${b[2]}. UV is 3 or more ${now&&hot[0]===M.now?'now, until':`from ${hr(hot[0].h)} to`} ${hr(hot[hot.length-1].h+1)}.`:` ${b[2]}.`;
-  return foldSec('uvd',now?'UV today':'UV tomorrow',`<p class="bsay">${say}${do_}</p><svg class="bch uvs" viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="UV index ${w} by the hour, highest ${R(pk.uv)} around ${hr(pk.h)}">${uvBands(W,Hh,top,Y).map(b=>b.box+(b.y1-b.y0<13?'':`<text class="bn" x="4" y="${(b.y1-3.5).toFixed(1)}">${b.n}</text>`)).join('')}${now&&at>.3&&at<n-1.3?`<path class="nw" d="M${X(at).toFixed(1)} 6V${Hh}"/>`:''}<path class="ka li" d="M${L.map((x,i)=>X(i).toFixed(1)+' '+Y(x.uv).toFixed(1)).join('L')}"/><text class="pk" x="${px.toFixed(1)}" y="${(Y(pk.uv)-6).toFixed(1)}">${R(pk.uv)}</text>${L.map((x,i)=>x.h%4==0&&X(i)>14&&X(i)<W-14?`<text x="${X(i).toFixed(1)}" y="${Hh+15}">${x.h==12?'Noon':hr(x.h)}</text>`:'').join('')}</svg>`,`${b[1].toLowerCase()}, up to ${R(nx.uv)}`)}
-const uvAt=(M,x)=>M.uv?M.uv.v[Math.round((x.ms-M.uv.t)/36e5)]??null:null;
-const uvBands=(W,Hh,top,Y)=>UVB.filter(b=>b[0]-.5<top).map((b,i)=>{const y0=Math.max(Y(UVB[i+1]?UVB[i+1][0]-.5:99),6),y1=Y(b[0]?b[0]-.5:0);return {n:b[1],y0,y1,box:`<rect class="ab0" x="0" y="${y0.toFixed(1)}" width="${W.toFixed(1)}" height="${(y1-y0).toFixed(1)}" fill="${b[0]?b[3]:'#8fd07f'}"/>`}});
-// the same over the next 96 hours, on 5 days, with each day's highest
-function uvCurve(M,W=360,Hh=84){
-  const H=M.H.slice(0,HRS),n=H.length,V=H.map(x=>x.uv);if(!V.some(v=>v!=null))return M.airErr?'<div class="cv"><h3>UV index<span>no answer right now</span></h3></div>':'';
-  const f=v=>v.toFixed(1),hi=max(V),top=Math.max(hi*(Hh<60?1.6:1.32),4),X=i=>i/Math.max(n-1,1)*W,Y=v=>Hh-v/top*(Hh-6),last=V.reduce((a,v,i)=>v==null?a:i,0),end=last<n-1?X(last):W,P=V.map((v,i)=>v==null?null:[X(i),Y(v)]).filter(Boolean);
-  const D=[...new Set(H.map(x=>x.d))].map(d=>H.map((x,i)=>({x,i})).filter(a=>a.x.d==d&&a.x.uv!=null)).map(L=>L.length?L.reduce((a,b)=>b.x.uv>a.x.uv?b:a):null).filter((a,k)=>a&&a.x.uv>=.5&&(k?a.i<n-1||a.x.h>=12:1)).map(a=>[Math.min(Math.max(X(a.i),12),end-12),Y(a.x.uv)-5,Math.round(a.x.uv)]),d0=M.days[0]&&M.days[0].uv,today=d0>=.5?`up to ${Math.round(d0)} today, ${uvB(d0)[1].toLowerCase()}`:M.days[1]&&M.days[1].uv!=null?`up to ${Math.round(M.days[1].uv)} tomorrow, ${uvB(M.days[1].uv)[1].toLowerCase()}`:'';
-  const free=(x0,x1,y)=>!P.some(q=>q[0]>x0-3&&q[0]<x1+3&&q[1]>y-13&&q[1]<y+5)&&!D.some(q=>q[0]+12>x0&&q[0]-12<x1&&Math.abs(q[1]-y)<14),name=b=>{const w=b.n.length*6+4;if(b.y1-b.y0<13)return '';const s=[];for(let x=4;x<end-w;x+=Math.max(end/12,1))s.push([x,b.y1-3.5]);const q=s.find(q=>free(q[0],q[0]+w,q[1]));return q?`<text class="bn" x="${f(q[0])}" y="${f(q[1])}">${b.n}</text>`:''},B=uvBands(end,Hh,top,Y);
-  return `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="UV index, next ${HRS} hours, highest ${Math.round(hi)}, ${uvB(hi)[1].toLowerCase()}">${B.map(b=>b.box).join('')}${W-end<12?'':`<rect class="nay" x="${f(end)}" y="6" width="${f(W-end)}" height="${Hh-6}" rx="4"/>`}${axisOf(H,W,Hh)}${B.map(name).join('')}<path class="ka li" d="M${P.map(p=>p.map(f).join(' ')).join('L')}"/>${D.map(q=>`<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</svg></div>`}
 // ---- drawings of the ten kinds of cloud, built from many small rounded lumps, soft patches and hair-thin streaks. The same cloud always looks the same ----
 const rng=s=>()=>(s=s*16807%2147483647)/2147483647,f1=v=>+v.toFixed(1);
 const ball=(x,y,r)=>`M${f1(x-r)} ${f1(y)}a${f1(r)} ${f1(r)} 0 1 1 ${f1(2*r)} 0a${f1(r)} ${f1(r)} 0 1 1 ${f1(-2*r)} 0`;
@@ -1461,6 +1181,268 @@ function cloudCard(M,ahead,all){ // ahead: the cloud cover later on, in words
   <svg class="csc${M.up?'':' nt'}" viewBox="0 0 350 290" role="img" aria-label="A side view of the sky, with cloud at three heights">${cloudInk('cw')}<rect class="csk" width="350" height="290"/>${[86,170].map(y=>`<path class="cdv" d="M0 ${y}H350"/>`).join('')}${cloudSet(R,'cw')}<text class="cft" x="344" y="82">20,000 ft</text><text class="cft" x="344" y="166">6,500 ft</text><path class="cgr" d="M0 270q90 -9 175 -2t175 -3V290H0Z"/><path class="chm" d="M168 270v-10l8 -7 8 7v10Z"/>${lab('High','high',18)}${lab('Middle','mid',103)}${lab('Low','low',188)}</svg>
   <ul class="why0">${R.S.slice().reverse().map(x=>`<li><b>${NM[x.b]}: ${CLD[x.k][0]}${x.alt?` or ${CLD[x.alt][0]}`:''}</b>${x.w}</li>`).join('')}</ul>`})}
 
+const amtRow=(k,s)=>{const A=AMT[k],on=s&&s.v>=A.min,t=on&&A.say(s.v);return `<div class="${A.row}${on?' on':''}">${on?A.ic(13)+t+(s.part?'+':'')+(t=='trace'?'':' in'):!s||s.part?'–':'0 in'}</div>`};
+// when nothing is coming, one line says so and how far the amounts reach. Snow is only named when it is cold enough to wonder
+const noAmt=(D,ks)=>{const cold=min(D.map(x=>x.lo))<=40,L=ks.filter(k=>D[0][k]&&!D[0][k].part&&(k=='rain'||cold));if(!L.length)return '';let n=0;while(n<D.length&&L.every(k=>D[n][k]&&!D[n][k].part))n++;
+  return `<p class="nosnow">${AMT[L[L.length-1]].ic(14)}0 inches of ${L.join(' or ')} expected ${n==1?'today':'through '+day(D[n-1].d)}</p>`};
+// a day as a hill inside its bar, midnight to midnight, on the bars' own scale: its top is the bar's top (the high) and its foot the day's low. up(t): how many pixels tall a temperature is
+// Hours come in whole degrees, so the steps are softened first. An hour nobody has, like the early ones on a place just added, stays level with the first that is known
+function hill(M,x,up,h,fill){const L=Array(25).fill(null);(M.src.early||[]).forEach(([k,t])=>{if(x.d==M.nd)L[k]=t});M.src.hours.forEach(q=>{if(q.t==null)return;if(q.d==x.d)L[q.h]=q.t;else if(q.h==0&&q.d==nextDate(x.d))L[24]=q.t});
+  const K=L.map((t,k)=>t==null?null:[k,t]).filter(Boolean);if(K.length<3)return '';let V=K.map(q=>q[1]);for(let r=0;r<2;r++)V=V.map((v,i)=>((V[i-1]??v)+2*v+(V[i+1]??v))/4);
+  const a=min(V),w=max(V)-a,y=v=>h-up(w<.01?x.hi:x.lo+(v-a)/w*(x.hi-x.lo)),P=K.map(([k],i)=>[k/24*100,y(V[i])]),z=P[P.length-1];if(P[0][0]>0)P.unshift([0,P[0][1]]);if(z[0]<100)P.push([100,z[1]]);
+  return `<svg class="hil" viewBox="0 0 100 ${h}" preserveAspectRatio="none" aria-hidden="true"><path fill="${fill}" d="M0 ${h}L${P.map(q=>q.map(n=>n.toFixed(1)).join(' ')).join('L')}L100 ${h}Z"/></svg>`}
+// the sky of a day and of its night, as two icons under Day and Night: the average cloud cover of the same hours as the chance of rain above them
+const skyPair=x=>{const one=(s,night)=>s==null?'<span class="none">–</span>':skyI(s,night,22);return `<div class="sky2">${one(x.skyD,false)}${one(x.skyN,true)}</div>`};
+function five(M,under=''){ // under: what goes right below the days
+  const D=M.days.slice(0,5).filter(Boolean),want=KINDS.filter(k=>M.amt[k]),K=want.filter(k=>D.some(x=>x[k]&&x[k].v>=AMT[k].min)),ns=K.length?'':noAmt(D,want),hi=max(D.map(x=>x.hi)),lo=min(D.map(x=>x.lo)),sp=Math.max(hi-lo,1),sun=D.some(x=>x.uv!=null);
+  return `<section id="five"><h2>5 days</h2><div class="cols">${D.map((x,i)=>{const b=band(x.hi),up=t=>69+(t-lo)/sp*62,h=Math.round(up(x.hi));
+   return `<div class="c"><b>${i?day(x.d):'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOn(b[2])}">${hill(M,x,up,h,deep(b[2]))}<strong>${dgs(x.hi)}</strong>${foot(x,b[2])}</div></div>${sun?x.uv==null?'<span class="uvt no">–</span>':uvTag(x.uv):''}
+   <div class="rn"><i class="r${rainLvl(x.popD||0)}"><em>Day</em>${x.popD==null?'–':x.popD+'%'}</i><i class="r${rainLvl(x.popN||0)}"><em>Night</em>${x.popN==null?'–':x.popN+'%'}</i></div>${K.map(k=>amtRow(k,x[k])).join('')}${skyPair(x)}
+   <small>${arrowI(x.dir,x.wind,14)}${val(x.wind)}${x.gust>=x.wind+10&&x.gust>=20?`<u> to ${x.gust}</u>`:''}</small></div>`}).join('')}</div>${under}${ns}</section>`}
+
+function ahead(M,o){
+  const R=outRuns(M,o),A=dayActs(M,o),D=M.days.map(x=>x&&x.d),of=d=>A[D.indexOf(d)]||[],tm=nextDate(M.nd),ico=(d,L=of(d))=>L.length?`<i>${L.map(x=>actB(M,d,x,22)).join('')}</i>`:'';
+  const row=(t,d)=>{const r=runOn(R,d),L=of(d),y=r?'':whyNot(M,o,d);if(!r&&!L.length&&!y)return '';const b=!r&&L.slice().sort((x,z)=>(z[1].e-z[1].a)-(x[1].e-x[1].a))[0];
+    return `<div class="la${r||b?'':' no'}"><b>${t}</b><span><strong>${r?`${r.a==0?'Now':'Best'} ${span2(r)}, ${degs(M,r)}`:b?`${b[0].n} ${spanN(b[1])}`:y}</strong>${b&&y?`<small>${y}</small>`:''}${ico(d)}</span></div>`};
+  const dark=!M.up&&M.nh>12,st=dark&&of(M.nd).filter(([a])=>a.lit=='night'),rows=[dark?(st.length?`<div class="la"><b>Tonight</b><span><strong>${st[0][0].k=='stars'?'Stars':st[0][0].n} ${spanN(st[0][1])}</strong>${ico(M.nd,st)}</span></div>`:''):row('Today',M.nd),row('Tomorrow',tm)];
+  // the weekend: which day to pick, and whether an earlier one is better than both
+  const w=wkd(M.nd),sat=D.find(d=>d&&wkd(d)==6),sun=D.find(d=>d&&wkd(d)==0);
+  if(w==0){if(sat&&reaches(M,sat))rows.push(row('Saturday',sat))}
+  else if(sat&&!(w==6&&dark)){
+    const a=runOn(R,sat),b=sun&&runOn(R,sun),n=r=>r?r.e-r.a:0,say=d=>dayWord(M,d),kb=sun&&reaches(M,sun),new_=[sat,sun].filter(d=>d&&d!=M.nd&&d!=tm);
+    const because=d=>{const i=M.H.findIndex(x=>x.d==d&&x.pop>=50&&x.h<20),x=M.H[i];if(x&&!(i&&M.H[i-1].pop>=50))return `${Cap(x.kind=='storms'?'storms':x.kind||(x.t<=33?'snow':'rain'))} ${x.kind=='storms'?'start':'starts'} ${say(d)} around ${hr(x.h)}.`;const y=runOn(R,d)?'':whyNot(M,o,d);return y?`${nm(d)}: ${y[0].toLowerCase()+y.slice(1)}.`:`${Cap(say(d))} has fewer good hours.`};
+    const early=longest(R.filter(r=>r.d<sat&&(r.d!=M.nd||!dark))),list=[sat,sun].filter(d=>d&&new_.includes(d)).map(d=>{const r=runOn(R,d);return r?`${nm(d)} ${span2(r)}, ${degs(M,r)}`:''}).filter(Boolean).join('. ');let v,s=list,pick=null;
+    if(!reaches(M,sat)){v='';}
+    else if(!kb){v=a?'Saturday looks good.':`Saturday: ${whyNot(M,o,sat).replace(/^./,c=>c.toLowerCase())||'no good stretch'}.`;s=[list,'Sunday’s forecast isn’t in yet'].filter(Boolean).join('. ');pick=a&&sat}
+    else if(!a&&!b){v=early?`Do it before the weekend. Best is ${say(early.d)}.`:'Neither day is good for long outside.';s=early?`${Cap(say(early.d))} ${spanN(early)}, ${degs(M,early)}. ${nm(sat)}: ${(whyNot(M,o,sat)||'no good stretch').replace(/^./,c=>c.toLowerCase())}`:whyNot(M,o,sat)}
+    else if(n(a)>n(b)+2){v=`Do it ${say(sat)=='tomorrow'?'Saturday':say(sat)}. ${because(sun)}`;pick=sat}
+    else if(n(b)>n(a)+2){v=`${w==6?'Tomorrow':'Sunday'} is the better day. ${a&&n(a)>3?'':because(sat)}`.trim();pick=sun}
+    else{v='Either day works.';pick=n(a)>=n(b)?sat:sun}
+    if(v)rows.push(`<div class="la wk"><b>Weekend</b><span><strong>${v}</strong>${s?`<small>${s}</small>`:''}${pick&&new_.includes(pick)?ico(pick):''}</span></div>`)}
+  const t=!dark&&runOn(R,M.nd),u=runOn(R,tm),h=rows.filter(Boolean).join('');
+  return h&&foldSec('best','Best times outside',`<div class="las">${h}</div>`,t?'Today '+spanN(t):u?'Tomorrow '+span2(u):'')}
+const jobI=(j,z=26)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${j.i}</svg>`;
+function house(M,o,done,undo){
+  if(o.show===false)return ''; // the one switch for all of them. The single switches and limits are kept while it is off
+  const L=jobsLeft(M,o,done);if(!L.length&&!undo)return '';
+  return foldSec('jobs','Around the house',L.map(j=>`<div class="jb">${jobI(JOBS.find(x=>x.k==j.k))}<span><b>${j.t}</b><strong>${j.by}</strong><small>${j.y}</small></span><button class="tick" data-job="${j.k}" aria-label="${j.t}: tick off"><i></i></button></div>`).join('')+(undo?`<p class="undo">${undo} is ticked off. <button data-job="undo">Undo</button></p>`:''),L.length?L.length+' to do':'All done')}
+
+// ---- moon drawing: the lit part for how far round it is (0 new, 90 first quarter, 180 full), as seen from the northern half of the world ----
+function litPath(age,r=1){const a=mod(age),wax=a<180,k=Math.abs(cs(a))*r,big=a>90&&a<270;return `M0 ${-r}A${r} ${r} 0 0 ${wax?1:0} 0 ${r}A${k.toFixed(3)} ${r} 0 0 ${big==wax?1:0} 0 ${-r}Z`}
+const moonG=(age,x,y,r)=>`<g transform="translate(${x} ${y}) scale(${r})"><circle class="mdk" r="1"/><path class="mlt" d="${litPath(age)}"/></g>`;
+// the Moon on the page: its real face (the picture behind, from src/moon.webp) under the night side. The edge of the night is soft, as low sunlight fades there:
+// thin layers of dark, each reaching a little further into the light, and less near full, when the Sun shines straight on it, and on a thin crescent, so it stays bright
+const shade=(age,n)=>{const a=mod(age),k=Math.min(1,Math.abs(sn(a))*1.6,Math.min(a,360-a)/62),o=(1-Math.pow(.1,1/n)).toFixed(3);let s='';for(let i=0;i<n;i++){const d=(i/(n-1)*20-5)*k,b=a<180?Math.max(.01,Math.min(180,a-d)):Math.min(359.99,Math.max(180,a+d));s+=`<path d="${litPath(b+180)}" opacity="${o}"/>`}return s};
+const moonI=(age,z,label='')=>`<svg class="moon" width="${z}" height="${z}" viewBox="-1.04 -1.04 2.08 2.08" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}><g class="mnt">${shade(age,z>60?12:z>30?7:5)}</g><circle class="rim" r=".995"/></svg>`;
+// from above: the Sun far off to the right, the Moon going round us anticlockwise, always half lit
+function orbit(p){
+  const X=180,Y=140,Q=92,at=(a,r)=>[X+r*cs(a),Y-r*sn(a)],half=(x,y,r,c)=>`<circle class="${c}d" cx="${x}" cy="${y}" r="${r}"/><path class="${c}l" d="M${x} ${y-r}A${r} ${r} 0 0 1 ${x} ${y+r}Z"/>`;
+  let o='<g class="ray">';for(let y=30;y<=250;y+=44)o+=`<path d="M352 ${y}H322M327 ${y-4}L322 ${y}l5 4"/>`;o+=`</g><circle class="orb" cx="${X}" cy="${Y}" r="${Q}"/>`;
+  for(let k=0;k<8;k++){const [x,y]=at(k*45,Q);if(Math.abs(near(k*45-p.age))>16)o+=`<g opacity=".45">${half(x,y,8,'m')}</g>`;if(k%2==0){const [u,v]=at(k*45,Q+ (k%4?24:30));o+=`<text class="ol" x="${k==0?X+Q+14:k==4?X-Q-14:u}" y="${k==2?Y-Q-16:k==6?Y+Q+26:Y+4}" text-anchor="${k==0?'start':k==4?'end':'middle'}">${['New','First quarter','Full','Last quarter'][k/2]}</text>`}}
+  const [x,y]=at(p.age,Q),r=15,ux=(X-x)/Q,uy=(Y-y)/Q;
+  o+=`<path class="see" d="M${X} ${Y}L${(x-uy*r).toFixed(1)} ${(y+ux*r).toFixed(1)}L${(x+uy*r).toFixed(1)} ${(y-ux*r).toFixed(1)}Z"/>`+half(X,Y,19,'e')+`<text class="ot" x="${X}" y="${Y+36}">Earth</text>`+half(x,y,r,'m')+
+   `<path class="face" d="M${(x-uy*(r+3.5)).toFixed(1)} ${(y+ux*(r+3.5)).toFixed(1)}A${r+3.5} ${r+3.5} 0 0 0 ${(x+uy*(r+3.5)).toFixed(1)} ${(y-ux*(r+3.5)).toFixed(1)}"/>`;
+  // which way it moves
+  const [c,d]=at(p.age+20,Q),[e,f]=at(p.age+34,Q);o+=`<path class="go" d="M${c.toFixed(1)} ${d.toFixed(1)}A${Q} ${Q} 0 0 0 ${e.toFixed(1)} ${f.toFixed(1)}"/><path class="goh" transform="translate(${e.toFixed(1)} ${f.toFixed(1)}) rotate(${(-(p.age+34)-90).toFixed(0)})" d="M-5-4.5 2.5 0-5 4.5"/>`;
+  return `<svg class="orbit" viewBox="0 0 360 280" role="img" aria-label="The Moon's place in its orbit, seen from above. Sunlight comes from the right.">${o}<text class="ol" x="356" y="16" text-anchor="end">Sunlight</text></svg>`;
+}
+const miles=km=>(Math.round(km/1.609344/1000)*1000).toLocaleString('en-US');
+function moonView(ms,at,tz,sel,on=['moon','orbit','cal'],bare){ // sel: a day tapped in the calendar, as a time; on: which of its three parts to draw; bare: only what goes inside a row
+  const t=sel||ms,p=phase(t),z=zoned(tz),q=z(ms),nm=phaseName(t,tz),mt=moonTimes(t,at),ck=x=>{const a=z(x);return clock(a.h+a.m/60)},dd=x=>day(z(x).d),MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),md=x=>{const a=z(x).d;return MON[+a.slice(5,7)-1]+' '+ +a.slice(8)};
+  const T=[mt.up&&['Rises',mt.up],mt.down&&['Sets',mt.down]].filter(Boolean).sort((a,b)=>a[1]-b[1]),dn=x=>z(x).d==z(t).d?'':' '+dd(x).slice(0,3),one=T.length==2&&dn(T[0][1])==dn(T[1][1]),tm=T.map(([a,b],i)=>`${i?a.toLowerCase():a} ${ck(b)}${one&&!i?'':dn(b)}`).join(', ');
+  // calendar: five weeks from this Sunday, each day as it looks at 9 PM
+  const noon=Date.parse(q.d+'T12:00Z'),wd=new Date(noon).getUTCDay(),nine=ms+((21-q.h)*60-q.m)*6e4,full=[0,1,2,3].flatMap(k=>{const a=nextPhase(ms-8*864e5,k);return [a,nextPhase(a+5*864e5,k)]}).map(x=>z(x).d);
+  let cal='';for(let i=0;i<35;i++){const x=nine+(i-wd)*864e5,g=z(x),on=sel?z(sel).d==g.d:i==wd,a=phase(x);cal+=`<button data-moon="${i==wd?0:x}" class="${on?'on':''}${i<wd?' was':''}${full.includes(g.d)?' ph':''}" aria-label="${md(x)}, ${phaseName(x,tz)}">${moonI(a.age,26)}<span>${+g.d.slice(8)==1||!i?md(x):+g.d.slice(8)}</span></button>`}
+  const O={moon:()=>`<div class="mtop">${moonI(p.age,118,nm)}<div><h2>${nm}</h2><p>${sel?`${dd(t)} at 9 PM. `:''}<b>${Math.round(p.lit*100)}% lit</b></p><p>${tm}</p><p>${miles(p.km)} miles away</p>${sel?'<button class="chip" data-moon="0">Back to today</button>':''}</div></div>`,
+  orbit:()=>`<div class="morb">${foldSec('orbit','Why the Moon looks that way',`${orbit(p)}<p class="cap why">${WHY.find(w=>p.age<w[0])[1]}</p>`)}</div>`,
+  cal:()=>{const N=nextPhases(ms);return `<div class="mcal">${foldSec('phases','Next Moon phases',`<div class="nx">${N.map(x=>`<div>${moonI(x.k*90,38)}<b>${x.n}</b><span>${dd(x.ms).slice(0,3)}, ${md(x.ms)}</span></div>`).join('')}</div>`,`${N[0].n} ${md(N[0].ms)}`)}${foldSec('weeks','Five weeks',`<div class="cal">${DOW.map(d=>`<i>${d}</i>`).join('')}${cal}</div>`)}</div>`}};
+  const h=on.map(k=>O[k]()).join('');return !h?'':bare?`<div class="moonv">${h}</div>`:`<section id="moon" class="moonv">${h}</section>`;
+}
+
+// ---- how today compares ----
+function normCard(M){
+  const N=M.norm;if(!N||N.none||N.d!=M.nd)return '';const hi=Math.max(M.days[0]?M.days[0].hi:M.cur.t,M.cur.t),d=hi-N.nh,T=v=>dgs(v),x0=Math.min(N.rl[0],N.nl)-4,x1=Math.max(N.rh[0],hi)+4,X=v=>12+(v-x0)/(x1-x0)*326,rec=hi>=N.rh[0]?`That would ${hi>N.rh[0]?'break':'tie'} the record.`:N.rh[0]-hi<=3?`The record is only ${CELS?'a degree or two':N.rh[0]-hi+'°'} away.`:'',dd=CELS?Math.round(d/1.8):d;
+  const say=Math.abs(d)<3?'About normal':`${Math.abs(dd)}° ${d>0?'warmer':'colder'} than normal`,mo='January February March April May June July August September October November December'.split(' ')[+M.nd.slice(5,7)-1]+' '+ +M.nd.slice(8);
+  // the three labels under the bar keep clear of each other
+  let a=Math.max(30,X(N.rl[0])),b=X((N.nl+N.nh)/2),c=Math.min(320,X(N.rh[0]));b=Math.min(Math.max(b,a+72),c-72);
+  const lab=(x,t,s)=>`<text x="${x.toFixed(1)}" y="82">${t}</text><text x="${x.toFixed(1)}" y="97">${s}</text>`,tick=(v,k='')=>`<path class="${k}" d="M${X(v).toFixed(1)} 41V63"/>`,tx=Math.min(326,Math.max(24,X(hi)));
+  return foldSec('norm','How today compares',`<p class="bsay"><b>${say}</b> for ${mo}, going by today’s high of ${T(hi)}. ${rec}</p><svg class="bch nrm" viewBox="0 0 350 104" role="img" aria-label="Today’s high ${T(hi)}. Normal ${T(N.nl)} to ${T(N.nh)}. Records ${T(N.rl[0])} in ${N.rl[1]} and ${T(N.rh[0])} in ${N.rh[1]}."><rect class="nb0" x="10" y="47" width="330" height="10" rx="5"/><rect class="nb1" x="${X(N.nl).toFixed(1)}" y="47" width="${(X(N.nh)-X(N.nl)).toFixed(1)}" height="10"/>${tick(N.rl[0])}${tick(N.rh[0])}${tick(hi,'td')}<text class="pk" x="${tx.toFixed(1)}" y="16">${T(hi)}</text><text x="${tx.toFixed(1)}" y="32">today</text>${lab(a,T(N.rl[0]),'record '+N.rl[1])}${lab(b,`${dg(N.nl)} to ${T(N.nh)}`,'normal')}${lab(c,T(N.rh[0]),'record '+N.rh[1])}</svg>`,say.toLowerCase())}
+
+function nowLine(){
+  const k=id(here()),o=S.obs[k]||{},T=`<b>${dgs(M.cur.t)}</b>`,z=ms=>{const q=zoned(M.src.tz)(ms);return clock(q.h+q.m/60)},m=M.obs;
+  if(m&&m.est)return `${T} is an estimate for ${z(m.ms)}, worked out from ${m.n>1?`${m.n} weather stations within ${away(m.far)}`:'the nearest weather station'} and the forecast’s change since they reported. The closest last measured ${dgs(m.last.t)} at ${z(m.last.ms)}, ${away(m.last.mi)} away. The number is worked out again every minute, and new readings are looked for every 5.`;
+  return `${m?`${T} was measured at ${z(m.ms)}, ${away(m.mi)} away.`:`${T} is the forecast for this hour. ${SNAP?'':asked['o'+k]&&!o.err?'Checking the weather stations…':o.err>(o.at||0)?'The weather stations didn’t answer.':'No station nearby has a fresh reading.'}`}`;
+}
+function adjText(M){
+  const a=M.src.adj,at=h=>Math.round(keepAt(h)*100)+'%';
+  return `${a&&Math.abs(a.gap)>=.5?`Right now it’s ${gapSay(a.gap)} than weather.gov’s forecast, so the hours until ${hourSay(M,a.to)} are ${a.gap>0?'raised':'lowered'}. `:'When it’s warmer or colder than weather.gov’s forecast, the next hours are corrected. Right now the two agree. '}The whole gap counts now, ${at(1)} of it in an hour, ${at(3)} in 3 hours, ${at(6)} in 6 and none after 9. Those shares made past forecasts in Minnesota and Wisconsin the most accurate. Dew point is corrected the same way. Tap an hour on the clock to see what it was before.</p><p>Today’s earlier hours are what the nearest station measured. Wind, clouds and rain, the days ahead and official warnings are weather.gov’s own.`}
+
+// ---- more numbers ----
+function numsCard(M){
+  const s=M.stn||{},z=pressOf(M),n=M.now,L=[],tile=(a,b,c)=>L.push(`<div class="tl"><small>${a}</small><b>${b}</b><p>${c}</p></div>`),H24=M.n24,dew=s.dew!=null?s.dew*1.8+32:n.dew,hum=s.hum??n.hum;
+  if(z)tile('Air pressure',prS(z.now[1]),`Average is ${CELS?'1013':'29.92'}`);
+  if(dew!=null)tile('Dew point',dgs(dew),dew<50?'Dry air':dew<60?'Comfortable':dew<65?'A bit humid':dew<70?'Humid':'Very humid');
+  if(hum!=null)tile('Humidity',Math.round(hum)+'%','How full the air is for its temperature');
+  if(s.vis!=null){const v=s.vis/1609.34;tile('Visibility',v>=9.5?'10+ miles':v<1?`${v<.2?'Under ¼':v<.38?'¼':v<.63?'½':'¾'} mile`:`${+v.toFixed(v<3?1:0)} mile${v.toFixed(1)=='1.0'?'':'s'}`,v>=6?'Clear for driving':v>=1?'Hazy or wet':'Thick fog or heavy snow. Slow down')}
+  if(s.cl){const c=s.cl.find(c=>/BKN|OVC|VV/.test(c.a));tile('Cloud ceiling',c?c.f.toLocaleString('en-US')+' ft':'None',c?'Where the main cloud starts':'Mostly open sky below 12,000 feet')}
+  const g=H24.reduce((a,x)=>x.gust!=null&&(!a||x.gust>a.gust)?x:a,null);if(g)tile('Strongest gust',g.gust+' mph',g===n?'Right now':`Around ${hr(g.h)}${g.d==M.nd?'':' tomorrow'}`);
+  if(M.spc){const c=SPC[M.spc.l],q=M.spc.to>M.ms&&zoned(M.src.tz)(M.spc.to);tile('Severe storms',c?c[0]:'None expected',`${c?c[1]+'. ':''}${q?`Through ${hr(q.h)}${q.d==M.nd?'':' tomorrow'}`:'Today and tonight'}`)}
+  return L.length<2?'':foldSec('nums','More numbers',`<div class="tls">${L.join('')}</div>`,dew!=null?'dew point '+dgs(dew):'')}
+
+const baroWay=d=>`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="${Math.abs(d)<.7?'M3 12h17M14 6l6 6-6 6':d>0?'M5 18 18 6M9 6h9v9':'M5 6l13 12M18 9v9H9'}"/></svg>`;
+function baroCard(M){
+  const z=pressOf(M);if(!z)return M.metErr&&M.stnErr?foldSec('baro','Air pressure','<p class="cap">The pressure readings didn’t come through. They’re asked for again in a few minutes.</p>'):'';
+  const W=350,H=96,t0=z.has?Math.max(z.P[0][0],z.now[0]-6*36e5):z.now[0],t1=z.F.length?z.now[0]+864e5:z.now[0],past=z.P.filter(p=>p[0]>=t0),next=[z.now,...z.F.filter(p=>p[0]<=t1)],all=[...past,...next].map(p=>p[1]),mid=(min(all)+max(all))/2,half=Math.max((max(all)-min(all))/2+1,2.5),X=t=>(t-t0)/Math.max(t1-t0,1)*W,Y=v=>H/2+8-(v-mid)/half*(H/2-14),L=a=>'M'+a.map(p=>X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('L');
+  const hours=[...new Map([...M.src.hours,...M.H].map(x=>[x.ms,x])).values()].filter(x=>x.h%12==0&&x.ms>t0&&x.ms<t1),nx=X(z.now[0]),ny=Y(z.now[1]),pk=next.reduce((a,b)=>Math.abs(b[1]-z.now[1])>Math.abs(a[1]-z.now[1])?b:a),q=zoned(M.src.tz)(z.now[0]),far=Math.abs(X(pk[0])-nx)>62&&Math.abs(pk[1]-z.now[1])>=1;
+  const svg=past.length+next.length<4?'':`<svg class="bch" viewBox="0 0 ${W} ${H+20}" role="img" aria-label="Air pressure over the last hours and the next 24">${hours.map(x=>`<path class="gl" d="M${X(x.ms).toFixed(1)} 4V${H}"/>${X(x.ms)>16&&X(x.ms)<W-16?`<text x="${X(x.ms).toFixed(1)}" y="${H+15}">${x.h?'Noon':day(x.d)}</text>`:''}`).join('')}${past.length>1?`<path class="ln0" d="${L(past)}"/>`:''}${next.length>1?`<path class="ln0 dots" d="${L(next)}"/>`:''}<circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="5"/><text class="pk" x="${Math.min(W-16,Math.max(16,nx)).toFixed(1)}" y="${(far&&pk[1]>z.now[1]||ny<24?ny+20:ny-11).toFixed(1)}">Now</text>${far?`<text class="pk" x="${Math.min(W-18,X(pk[0])).toFixed(1)}" y="${(pk[1]>z.now[1]?Y(pk[1])-7:Y(pk[1])+17).toFixed(1)}">${prN(pk[1])}</text>`:''}</svg>`;
+  return foldSec('baro','Air pressure',`<div class="bar0"><b>${prN(z.now[1])}</b><small>${CELS?'millibars':`inches<br>${Math.round(z.now[1])} mb`}</small>${z.word?`<span>${baroWay(z.d3)}${z.word}</span>`:''}</div><p class="bsay">${baroSay(z)}</p>${svg}<p class="cap">${z.has?`Measured at ${clock(q.h+q.m/60)}, ${away(M.stn.mi)} away.${z.F.length?' The dots are a computer forecast.':' The forecast line didn’t come through.'}`:'A computer forecast. No station nearby has a fresh reading.'}</p>`,prS(z.now[1])+(z.word?', '+z.word.toLowerCase():''))}
+// the same over the next 96 hours, on 5 days. Small wiggles stay small: the chart always spans at least 10 millibars
+function pressCurve(M,W=360,Hh=84){
+  const z=pressOf(M);if(!z||z.F.length<6)return M.metErr?'<div class="cv"><h3>Air pressure<span>no answer right now</span></h3></div>':'';
+  const H=M.H.slice(0,HRS),n=H.length,P=H.map((x,i)=>i?z.at(x.ms):z.now[1]),K=P.map((v,i)=>[i,v]).filter(p=>p[1]!=null),v=K.map(p=>p[1]),mid=(max(v)+min(v))/2,half=Math.max((max(v)-min(v))/2,5),up=Hh<50?14:20,X=i=>i/Math.max(n-1,1)*W,Y=a=>up+(mid+half-a)/(2*half)*(Hh-up-12),hi=K.reduce((a,b)=>b[1]>a[1]?b:a),lo=K.reduce((a,b)=>b[1]<a[1]?b:a),t=(p,d)=>`<text class="pk" x="${Math.min(Math.max(X(p[0]),18),W-18).toFixed(1)}" y="${(Y(p[1])+d).toFixed(1)}">${prN(p[1])}</text>`,end=X(K[K.length-1][0]);
+  return `<div class="cv"><h3>Air pressure<span>${prS(z.now[1])} now${z.word?', '+z.word.toLowerCase():''}</span></h3><svg viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="Air pressure, next ${HRS} hours, from ${prS(lo[1])} to ${prS(hi[1])}">${W-end<12?'':`<rect class="nay" x="${end.toFixed(1)}" y="6" width="${(W-end).toFixed(1)}" height="${Hh-6}" rx="4"/>`}${axisOf(H,W,Hh)}<path class="kp li" d="M${K.map(p=>X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('L')}"/>${t(hi,-6)}${hi[1]-lo[1]>=1.5?t(lo,Hh<50?12:15):''}</svg></div>`}
+
+async function paintNow(c,u){const r=await fetch(u);if(!r.ok)throw 0;const b=await createImageBitmap(await r.blob()),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0);const d=x.getImageData(0,0,256,256);clean(d.data);x.putImageData(d,0,0)}
+const legend=f=>f.now?'<p class="leg"><i class="ln"></i>Rain or snow<span>light to heavy</span></p>':'<p class="leg"><i class="ls"></i>Snow<i class="lr"></i>Rain<i class="li0"></i>Ice or mix<span>darker is heavier</span></p>';
+const merc=(lat,lon,z)=>{const n=2**z*256;return [(lon+180)/360*n,(1-Math.asinh(Math.tan(lat*R1))/Math.PI)/2*n]};
+ // when the real picture was taken
+const covers=p=>p.lat>23&&p.lat<50.5&&p.lon>-126&&p.lon<-66;
+ // the forecast radar stops at the lower 48
+function radarFrames(run,ms,seen){const h=Math.floor(ms/36e5)*36e5,F=[{ms,now:1,seen,src:'nexrad-n0q-900913',q:'?t='+Math.floor(ms/3e5)}];for(let i=1;i<=6;i++){const t=h+i*36e5,m=Math.round((t-run)/6e4);if(m<=1080)F.push({ms:t,src:`hrrr::REFP-F${String(m).padStart(4,'0')}-0`,q:'?run='+run/6e4,run})}return F}
+const tiles=(W,H,cx,cy,z,s,u,cls,q='')=>{const T=256*s,ox=cx*s-W/2,oy=cy*s-H/2;let o='';for(let x=Math.floor(ox/T);x*T<ox+W;x++)for(let y=Math.floor(oy/T);y*T<oy+H;y++){const at=`data-u="${u}/${z}/${x}/${y}.png${q}" style="left:${(x*T-ox).toFixed(1)}px;top:${(y*T-oy).toFixed(1)}px;width:${T+.3}px;height:${T+.3}px"`;o+=cls=='now'?`<canvas class="rad" width="256" height="256" ${at}></canvas>`:`<img class="${cls}" alt="" ${at}>`}return o};
+const radarTag=(f,tz)=>{const a=zoned(tz)(f.ms);const b=f.seen&&zoned(tz)(f.seen);return f.now?(b?clock(b.h+b.m/60)+', measured':'Now, measured'):hr(a.h)+', forecast'};
+// o: {top, low: the controls above and below the map, wide: the whole country, A: the fronts to draw on the picture of now, late: what to say while they are missing}
+function radarView(M,at,F,i,W=366,H=366,tz,o={}){const z6=merc(at.lat,at.lon,6),z7=merc(at.lat,at.lon,7),ck=x=>{const a=zoned(tz)(x);return a.m?clock(a.h+a.m/60):hr(a.h)},f=F[i],V=o.wide?wmProj(W,H,at):null,C=V&&o.A?centers(o.A,V,at):{s:'',used:[]},dot=(x,y,n)=>`<circle class="cd" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2"/><text class="ct" x="${x.toFixed(1)}" y="${(y-5).toFixed(1)}">${n}</text>`;
+  const c=V?cityDots(V,C.used,1):CITY.map(c=>{const p=merc(c.lat,c.lon,6);return {...c,x:p[0]-z6[0]+W/2,y:p[1]-z6[1]+H/2}}).filter(c=>c.x>20&&c.x<W-20&&c.y>18&&c.y<H-12&&!(c.x<190&&c.y>H-42)&&Math.hypot(c.x-W/2,c.y-H/2)>26).reduce((a,c)=>a.some(b=>Math.abs(b.x-c.x)<62&&Math.abs(b.y-c.y)<20)?a:a.concat(c),[]).map(c=>dot(c.x,c.y,c.n)).join('');
+  const six=M?M.H.slice(0,7):[],pk=six.reduce((a,b)=>b.pop>(a?a.pop:-1)?b:a,null),say=!pk?'':pk.pop<15?`Little chance of rain or snow here through ${ck(F[F.length-1].ms)}.`:`${pk.pop}% chance of ${pk.kind||'rain or snow'} here, highest around ${hr(pk.h)}.`,src=g=>['cache/tile.py/1.0.0/'+g.src,g.now?'now':'rad',g.q],pic=g=>V?tiles(W,H,V.c[0],V.c[1],V.z,V.s,...src(g))+(g.now&&o.A?`<svg viewBox="0 0 ${W} ${H}">${o.A.F.map(f=>frontLine(f,V)).join('')}${C.s}</svg>`:''):tiles(W,H,...z6,6,1,...src(g));
+  return `<section id="radar"><h2>Radar, next 6 hours</h2>${o.top||''}<p class="cap up">${say}</p><div class="map" style="width:${W}px;height:${H}px">${V?wmTiles(V):['uscounties','usstates'].map(b=>tiles(W,H,...(W>500?[...z6,6,1]:[...z7,7,.5]),'c/tile.py/1.0.0/'+b,b=='usstates'?'sta':'cty')).join('')}${F.map((g,k)=>`<div class="fr${k==i?' on':''}${g.now?' real':''}">${pic(g)}<span class="miss"></span></div>`).join('')}
+  <svg viewBox="0 0 ${W} ${H}">${c}${V?youDot(V,at):`<circle class="you" cx="${W/2}" cy="${H/2}" r="6"/>`}</svg><b class="tag">${radarTag(f,tz)}</b></div>${o.low||''}
+  <div class="tms" role="group" aria-label="Time">${F.map((g,k)=>`<button data-frame="${k}" class="${k==i?'on':''}">${g.now?'Now':ck(g.ms).replace(' ','<small>')+'</small>'}</button>`).join('')}<button data-play="1" class="ply" aria-label="Play the six hours"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7Z"/></svg></button></div>
+  ${legend(f)}${!o.wide?'':o.A?frontKey(new Set(o.A.F.map(f=>f.k)))+`<p class="cap">Fronts, highs and lows are on the picture of now, as they stood at ${ck(o.A.ms)}.</p>`:`<p class="cap">${o.late||''}</p>`}</section>`}
+const radarAbout=tz=>{const f=RD.F[1],q=f&&zoned(tz)(f.run);return `<b>Radar:</b> the first picture is real radar, without the faintest flurries. The rest are a computer forecast${q?` made at ${q.m?clock(q.h+q.m/60):hr(q.h)}`:''} of what radar will show, so treat the edges as a guess.</p><p><b>Weather map:</b> H is high pressure, which usually brings settled weather. L is low pressure, which brings cloud, wind and rain or snow. Fronts are where two kinds of air meet, and the weather often changes as one passes. Forecasters at the Weather Prediction Center redraw the map every three hours, and it arrives about an hour and a half after the time on it. The thin lines and the wind come from airport readings across the country.`};
+const seg2=(k,v,L,n)=>`<div class="sg" role="group" aria-label="${n}">${L.map(([a,t])=>`<button data-${k}="${a}" class="${v==a?'on':''}" aria-pressed="${v==a}">${t}</button>`).join('')}</div>`;
+function radar(L,cw){
+  const p=here(),map=S.rv=='map',top=seg2('rv',S.rv,[['radar','Radar'],['map','Weather map']],'Which map'),low=seg2('wide',S.wide?1:0,[[0,'Near me'],[1,'Whole country']],'How much to show'),none=t=>`<section><h2>${map?'Weather map':'Radar, next 6 hours'}</h2><p>${t}</p></section>`;
+  if(SNAP)return none('Radar works once the app has its own address.');
+  if(!covers(p))return none('The maps cover the lower 48 states only.');
+  // the map stays the same size on every view, so the buttons under it never move
+  const r=x=>Math.round(x),bar=alerts().length?1:0,w=cw?[r(cw),r(min([cw*.9,400,max([260,G.H-150])]))]:L=='desk'?[860,r(max([440,min([720,G.H-90-bar*62])]))]:L=='side'?[r(G.W*.41),max([220,r(G.H-68-bar*50)])]:(q=>[q,r(min([q*.94,max([255,G.H-412-bar*56])]))])(r(min([innerWidth,640]))-24);
+  // waiting, or no answer: the same frame, so nothing jumps when the picture comes
+  const A=frontsOk(),frame=(t,b)=>`<section id="radar"><h2>${map?'Weather map':'Radar, next 6 hours'}</h2>${top}<p class="cap up"></p><div class="map mt0" style="width:${w[0]}px;height:${w[1]}px"><p>${t}</p>${b?'<button class="wide" data-do="radar">Try again</button>':''}</div>${low}</section>`;
+  if(map){
+    const D=[{n:'Now',A},...WM.days.filter(d=>d.d>M.nd).slice(0,2).map(d=>({n:d.d==nextDate(M.nd)?'Tomorrow':nm(d.d),A:d}))],i=min([S.wday,D.length-1]);
+    if(!D[i].A)return WM.busy||!WM.at?frame('Getting the weather map…'):frame('The weather map didn’t come through.',1);
+    return weatherMap(M,p,w[0],w[1],{A:D[i].A,B:S.wl,near:!S.wide,st:WM.st,stErr:WM.serr&&!WM.sbusy,D,i,top,low,tz:M.src.tz})}
+  const old=nowMs()-RD.at>40*6e4;
+  if(!RD.F.length||old)return RD.err&&!RD.busy?frame('The radar service didn’t answer.',1):frame('Getting the radar…');
+  return radarView(M,p,RD.F,min([S.frame,RD.F.length-1]),w[0],w[1],M.src.tz,{top,low,wide:S.wide,A:S.wide?A:null,late:WM.busy||!WM.at?'Adding the fronts…':'The fronts didn’t come through.'});
+}
+
+// id: a name for the shape's gradient, its own on the page and the same at every drawing
+function hump(p,lo,sp,id){const n=p.ln.length-1,L=p.ln.map((v,i)=>v==null?null:[n?i/n*100:0,Math.max(2,Math.min(100,100-(v-lo)/sp*100)),v]).filter(Boolean);if(!L.length)return '';if(L.length<2)L.push([100,L[0][1],L[0][2]]);const f=v=>v.toFixed(1),S=[];
+  // colors four times an hour, so a fast change still blends; the ones that repeat both neighbors are left out
+  L.forEach((q,i)=>{const r=L[i+1];for(let k=0;k<(r?4:1);k++)S.push([((q[0]+(r?(r[0]-q[0])*k/4:0))/100).toFixed(3),blend(q[2]+(r?(r[2]-q[2])*k/4:0)).join()])});
+  const G=S.filter((q,i)=>!i||i==S.length-1||q[1]!=S[i-1][1]||q[1]!=S[i+1][1]).map(([x,c])=>{const [a,b,k]=c.split(',');return `<stop offset="${x}" style="--a:${a}${b?`;--b:${b};--k:${k}%" class="bl`:''}"/>`}).join('');
+  return `<svg class="shp" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${f(L[0][0])} 100L${L.map(q=>f(q[0])+' '+f(q[1])).join('L')}L${f(L[L.length-1][0])} 100Z" fill="url(#${id})"/><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0">${G}</linearGradient></svg>`}
+function cell(p,lo,sp,id){if(!p)return '<td class="none">–</td>';if(p.empty)return '<td class="none past">Past</td>';return `<td class="hs${p.night?' ov':''}${p.past?' past':''}">${hump(p,lo,sp,id)}<div><b style="color:${tint(band(p.t))}">${dgs(p.tx)}</b>${arrowI(p.dir,p.wind,16)}</div><div>${skyI(p.sky,p.dark,20)}<i class="r${rainLvl(p.pop)}">${val(p.pop,"%")}</i></div></td>`}
+function seven(M,G){ // G: what is good to do each day, a last column when it is given
+  // one scale for the whole week: the warmest hour of all the days stands highest and the coldest lowest, so the days can be compared, and no shape reaches the edge of its row
+  const S=M.days.filter(Boolean).map(swing).filter(x=>x[1]!=null),wl=min(S.map(x=>x[0]))||0,wd=Math.max(8,(max(S.map(x=>x[0]+x[1]))||0)-wl);
+  return `<section id="seven"><h2>7 days by time of day</h2><table class="grid${G?' gA':''}"><thead><tr><th><span class="vh">Day</span></th>${M.parts.map((p,i)=>`<th scope="col" class="${i==M.curP?'cur':''}">${p[0]}<small><b>${Cap1(p[4])}</b> ${p[1]}</small></th>`).join('')}${G?'<th scope="col" class="gh">Good<small>to do</small></th>':''}</tr></thead><tbody>${M.days.map((d,i)=>d?`<tr><th scope="row">${i?day(d.d).replace(' ',' <br>'):'Today'}${d.uv==null?'':`<span class="dUV">${uvTag(d.uv)}</span>`}</th>${d.per.map((p,j)=>cell(p,wl-wd*.14,wd*1.24,`gw${i}${j}`)).join('')}${G?G[i]:''}</tr>`:'').join('')}</tbody></table></section>`}
+
+// the foot of a bar: the low in bold, and the day's highest dew point beside it, softer, each under a quiet label. The degree sign hangs a little, so the labels sit over the digits
+const foot=(x,c)=>{const ink=inkOn(c)=='#fff'?'#ffffff':'#1a1a1a',bg=deep(c),l=`style="color:${quiet(ink,bg,.36,3.7)}"`;return `<div class="lw"><span><em ${l}>low</em><b>${dgs(x.lo)}</b></span><span style="color:${quiet(ink,bg,.24,4.1)}"><em ${l}>dew</em><b>${dgs(x.dew)}</b></span></div>`};
+const uvTag=v=>{const b=uvB(v);return `<span class="uvt" style="background:${b[3]};color:${b[4]}">UV ${Math.round(v)}</span>`};
+const drop=(z=14)=>`<svg class="dp" width="${z}" height="${z}" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6C10.4 5 12.6 7.5 12.6 10.100a4.6 4.6 0 0 1-9.2 0C3.4 7.5 5.6 5 8 1.600Z"/></svg>`;
+const flake=(z=14)=>`<svg class="fk" width="${z}" height="${z}" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2v13.6M2.1 4.6l11.8 6.8M2.1 11.4l11.8-6.8M6.2 2.4 8 4l1.8-1.6M6.2 13.6 8 12l1.8 1.6M2.2 7l2.3-.8-.4-2.4M13.8 9l-2.3.8.4 2.4M2.2 9l2.3.8-.4 2.4M13.8 7l-2.3-.8.4-2.4"/></svg>`;
+// ---- drawing ----
+// every section that folds, on every page: its title, a short word on what is inside while it is closed, and the same arrow. SHUT lists the closed ones
+let SHUT=[];
+const foldSec=(k,t,body,sum='')=>{const open=!SHUT.includes(k);return `<div class="fs${open?'':' shut'}"><h3><button data-fold="${k}" aria-expanded="${open}">${t}${!open&&sum?`<span>${sum}</span>`:''}<i></i></button></h3>${open?`<div class="fb">${body}</div>`:''}</div>`};
+// how each kind of amount is written and drawn. 'min' is the least that counts as any at all
+const AMT={rain:{min:.005,say:winch,ic:drop,name:'Rain',row:'rnw',box:'rbk',txt:'kr'},snow:{min:.02,say:inch,ic:flake,name:'Snow',row:'snw',box:'sbk',txt:'ks'}},KINDS=['rain','snow'];
+const arrowI=(dir,w,s=16)=>!dir||w==null?'':`<svg class="ar" width="${s}" height="${s}" viewBox="-8 -8 16 16" role="img" aria-label="wind from ${dir}, ${w} mph">${arrow(0,0,dir,w)}</svg>`;
+function skyI(s,night,z=20){if(s==null)return '';const l=skyLvl(s),cl='M6 17h10a3.6 3.6 0 0 0 .4-7.2A5.2 5.2 0 0 0 6.6 11 3.1 3.1 0 0 0 6 17Z';
+  const sunp=night?'<path class="mo" d="M15.5 13.2A6 6 0 0 1 8.6 4.6a6 6 0 1 0 6.9 8.6Z"/>':'<g class="su"><circle cx="11" cy="11" r="4"/><path d="M11 3.2v2M11 16.8v2M3.2 11h2M16.8 11h2M5.5 5.5l1.4 1.4M15.1 15.1l1.4 1.4M16.5 5.5l-1.4 1.4M6.9 15.1l-1.4 1.4"/></g>';
+  return `<svg class="sk" width="${z}" height="${z}" viewBox="0 0 22 22" role="img" aria-label="${SKY[l]} sky">${l==3?'':`<g transform="${l==2?'translate(4.5 -1.5) scale(.75)':l==1?'translate(1.5 0) scale(.9)':''}">${sunp}</g>`}${l>=2?`<path class="cl${l==3?' dk':''}" d="${cl}"/>`:l==1?`<path class="cl" transform="translate(7 9) scale(.6)" d="${cl}"/>`:''}</svg>`}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const stars=(L,s=1)=>L.map(p=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(Math.max(.55,2.75-.52*p.m)*s).toFixed(2)}"/>`).join('');
+function labels(L,W,H,inside,used=[]){const o=[];for(const t of L){const w=t.n.length*t.f*.48+4;for(const [u,v] of t.c=='cn'?[[0,0],[0,-15],[0,15],[-26,0],[26,0],[-22,-22],[22,-22],[-22,22],[22,22],[0,-32],[0,30],[-46,14],[46,14],[-46,-14],[46,-14]]:t.c=='sn'?[[0,0],[0,-20]]:[[0,0]]){const x=t.x+u,y=t.y+v,box=[x-w/2,y-t.f,x+w/2,y+3];if(box[0]<2||box[2]>W-2||box[1]<2||box[3]>H-2||(inside&&!inside(box))||used.some(u=>box[0]<u[2]&&box[2]>u[0]&&box[1]<u[3]&&box[3]>u[1]))continue;used.push(box);o.push(`<text class="${t.c}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${t.f}">${t.n}</text>`);break}}return o.join('')}
+function names(S,pr,W,H,inside){const w=c=>{const i=FAME.indexOf(c.n);return i<0?50+c.k*10:i},L=[],keep=S.planets.concat(S.moon).filter(p=>p.alt>0).map(p=>[pr(p),p===S.moon?10:5]).filter(a=>a[0]).map(([a,r])=>[a.x-r,a.y-r,a.x+r,a.y+r]);
+  S.planets.forEach(p=>{const a=pr(p);if(a)L.push({n:p.n,x:a.x,y:a.y-8,f:13.5,c:'pn'})});if(S.moon.alt>3){const a=pr(S.moon);if(a)L.push({n:'Moon',x:a.x,y:a.y-15,f:13.5,c:'pn'})}
+  S.con.filter(c=>c.up>.6&&c.k<3).sort((a,b)=>w(a)-w(b)).forEach(c=>{const a=pr(c);if(a)L.push({n:c.n,x:a.x,y:a.y,f:13,c:'cn'})});S.named.forEach(s=>{const a=pr(s);if(a)L.push({n:s.n,x:a.x,y:a.y+14,f:11.5,c:'sn'})});return labels(L,W,H,inside,keep)}
+const conLines=(S,pr)=>S.con.map(c=>c.lines.map(l=>{let d='',pen=0;for(const p of l){const a=p.alt>0&&pr(p);if(!a){pen=0;continue}d+=(pen?'L':'M')+a.x.toFixed(1)+' '+a.y.toFixed(1);pen=1}return d}).join('')).join('');
+const bodies=(S,pr)=>S.planets.map(p=>{const a=pr(p);return a?`<circle class="plt" cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="3.6"/>`:''}).join('')+(S.moon.alt>0&&pr(S.moon)?(a=>moonG(S.moon.age,a.x.toFixed(1),a.y.toFixed(1),9,0))(pr(S.moon)):'');
+// the whole sky as a circle, as when you look up: straight up in the middle, the horizon round the edge. The way you face is at the bottom
+const WAYS=['north','northeast','east','southeast','south','southwest','west','northwest'],SHORT=['N','NE','E','SE','S','SW','W','NW'];
+function dome(S,face=0,over=''){const R=184,C=200,on=(r,az)=>({x:C-r*sn(az-face+180),y:C-r*cs(az-face+180)}),pr=p=>on(R*(90-p.alt)/90,p.az),inside=b=>[[0,1],[2,1],[0,3],[2,3]].every(([i,j])=>Math.hypot(b[i]-C,b[j]-C)<R-2);
+  return `<svg class="nsky" viewBox="0 0 400 400" role="img" aria-label="The whole sky, with ${WAYS[face/45]} at the bottom."><circle class="nbg" cx="${C}" cy="${C}" r="${R}"/><g class="str">${stars(S.stars.map(p=>({...pr(p),m:p.m})))}</g><path class="cl0" d="${conLines(S,pr)}"/>${bodies(S,pr)}${over}${names(S,pr,400,400,inside)}${SHORT.map((n,k)=>{if(k%2&&k*45!=face)return '';const p=on(193,k*45);return `<text class="cmp${k*45==face?' me':''}" x="${p.x.toFixed(1)}" y="${(p.y+5).toFixed(1)}">${n}</text>`}).join('')}</svg>`}
+// where to look, from the way you face
+const aside=(az,face)=>{const d=near(az-face),a=Math.abs(d),s=d<0?'left':'right';return a<23?'straight ahead':a<68?`ahead to your ${s}`:a<113?`to your ${s}`:a<158?`behind you, to the ${s}`:'behind you'};
+function skyView(M,ms,at,tz,o={}){ // o: {t: which time, face: the way you face, in degrees}
+  const T=darkTimes(ms,at,tz),i=Math.min(o.t||0,T.length-1),t=T[i].ms,z=zoned(tz),q=z(t),S=heavens(t,at),face=o.face||0,ck=x=>{const a=z(x);return a.m?clock(a.h+a.m/60):hr(a.h)};
+  const h=M&&M.H.find(x=>x.ms<=t&&x.ms+36e5>t),cn=M&&T[i].now?cloudNow(M):null,sky=cn?cn.cov:h?h.sky:null,br=S.moon.alt>5&&S.moon.lit>.5,when=T[i].now?'right now':'at '+ck(t);
+  const say=sky==null?`The sky ${when}`:sky<30?`Good stargazing ${when}, ${Math.round(sky)}% cloud${br?', but the Moon is bright':''}.`:sky<65?`Patchy clouds ${when}, ${Math.round(sky)}% of the sky.`:`Clouds hide most of the sky ${when}, ${Math.round(sky)}% covered.`;
+  const up=S.con.filter(c=>c.up>.75&&FAME.includes(c.n)).sort((a,b)=>FAME.indexOf(a.n)-FAME.indexOf(b.n)).slice(0,5),place=c=>c.mean>68?'almost overhead':`${c.mean>42?'high':c.mean>22?'halfway up':'low'}, ${aside(c.az,face)}`,w=WAYS[face/45],CL=M&&(T[i].now&&cn?cn:cloudsAt(M,t,sky,h&&h.t)),cl=CL&&CL.S.length?CL:null;
+  if(o.head)return {t,cl:o.cl?cl:null,now:T[i].now,when,sky,S,face,w,name:SEASON[+q.d.slice(5,7)-1]+' sky',next:(T.find(x=>!x.now)||{ms:ms+108e5}).ms,ck};
+  const out=`<div class="dm">${o.bare?'':`<h2>${SEASON[+q.d.slice(5,7)-1]} night sky</h2>`}<p class="cap up">${say}</p><div class="chips" role="group" aria-label="Time">${T.map((x,k)=>`<button class="chip${k==i?' on':''}" data-dark="${k}">${x.now?'Now':ck(x.ms)}</button>`).join('')}</div>
+  <p class="cap up fl"><b>You’re facing ${w}.</b> Tap to turn the sky.</p><div class="fc" role="group" aria-label="The way you face">${SHORT.map((n,k)=>`<button data-face="${k*45}" class="${k*45==face?'on':''}" aria-label="Face ${WAYS[k]}"${k*45==face?' aria-pressed="true"':''}>${n}</button>`).join('')}</div><div class="dw">${dome(S,face,o.cl?domeClouds(cl,face,'dq'):'')}${cl&&o.cl!=null?`<button class="ccb" data-do="clouds" aria-pressed="${!!o.cl}" aria-label="Clouds over the stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.6 4.3 4.3 0 0 0 7 18Z"/>${o.cl?'':'<path d="M4 4l16 17"/>'}</svg>${o.cl?'Hide':'Show'}</button>`:''}</div></div>
+  <div class="upl">${foldSec('look',`Where to look, facing ${w}`,`<ul class="ups">${up.map(c=>`<li><b>${c.n}</b>${AKA[c.n]?`, ${AKA[c.n]}`:''}: ${place(c)}</li>`).join('')}${S.planets.map(p=>`<li><b>${p.n}</b>, a planet: ${place({mean:p.alt,az:p.az})}</li>`).join('')}</ul>`)}</div>`;return o.bare?out:`<section id="stars">${out}</section>`;
+}
+// the whole sky again, small enough for a round picture: the brighter stars, the best known constellations, the planets and the Moon
+function domeMini(S,face,over=''){const pr=p=>({x:200-184*sn(p.az-face+180)*(90-p.alt)/90,y:200-184*cs(p.az-face+180)*(90-p.alt)/90}),f=v=>v.toFixed(1),m=S.moon.alt>0&&pr(S.moon);
+  return `<svg class="nsky mini" viewBox="16 16 368 368" aria-hidden="true"><circle class="nbg" cx="200" cy="200" r="184"/><g class="str">${stars(S.stars.filter(p=>p.m<3.3).map(p=>({...pr(p),m:p.m})),2.3)}</g><path class="cl0" d="${conLines({con:S.con.filter(c=>c.up>.6&&FAME.indexOf(c.n)>=0&&FAME.indexOf(c.n)<14)},pr)}"/>${S.planets.filter(p=>p.alt>0).map(p=>{const a=pr(p);return `<circle class="plt" cx="${f(a.x)}" cy="${f(a.y)}" r="9"/>`}).join('')}${m?moonG(S.moon.age,f(m.x),f(m.y),21,0):''}${over}</svg>`}
+// the Sky page: clouds, the Moon and the stars, a row each. on: which parts are switched on
+function skyRows(M,ms,at,tz,o,on,all){
+  const K=skyView(M,ms,at,tz,{...o,head:1}),cov=t=>{const x=M.H.find(x=>x.ms<=t&&x.ms+36e5>t);return x&&x.sky!=null?Math.round(x.sky):null},later=cov(K.next),sk=K.sky==null?null:Math.round(K.sky);
+  return {clouds:()=>on('clouds')?safe(cloudCard,M,later==null?'':`${later}% at ${K.ck(K.next)}`,all):'',
+  moon:()=>{const P=['moon','orbit','cal'].filter(on);if(!P.length)return '';const p=phase(ms),mt=moonTimes(ms,at),z=zoned(tz),d=z(ms).d,T=[mt.up&&['Rises',mt.up],mt.down&&['Sets',mt.down]].filter(Boolean).sort((a,b)=>a[1]-b[1]).map(([n,t])=>{const a=z(t);return `${n} ${clock(a.h+a.m/60)}${a.d==d?'':' '+day(a.d).slice(0,3)}`});
+    return skyRow('km','Moon',{all,name:phaseName(ms,tz),pic:moonI(p.age,118,''),L:[`${Math.round(p.lit*100)}% lit`,...T],body:()=>moonView(ms,at,tz,o.moon,P,1)})},
+  sky:()=>on('sky')?skyRow('ks','Stars',{all,name:K.name,pic:domeMini(K.S,K.face,domeClouds(K.cl,K.face,'dm',1)),L:[sk==null?'':sk<30?'Good stargazing':sk<65?'Patchy clouds':'Mostly hidden by clouds',`${K.now?'Right now':'At '+K.ck(K.t)}${sk==null?'':`, ${sk}% cloud`}`,`Facing ${K.w}`],body:()=>`<div id="stars">${skyView(M,ms,at,tz,{...o,bare:1})}</div>`}):''}}
+
+function heat(M){
+  const D=M.days.map((d,i)=>[i?day(d?d.d:M.nd):'Today',d]).filter(x=>x[1]);
+  const tell=(i,j)=>{const p=D[i][1].per[j],n=`${D[i][0]}, ${M.parts[j][0].toLowerCase()}`;if(!p||p.empty)return `${n}: ${p?'already over':'no forecast yet'}`;return `${n}: ${[p.tx==null?'':M.parts[j][4]+' '+dgs(p.tx),p.sky==null?'':Math.round(p.sky)+'% cloud',p.pop==null?'':p.pop+'% chance of rain or snow',p.wind==null?'':`wind up to ${p.wind} mph`].filter(Boolean).join(', ')}`};
+  const map=([cl,name,unit,of,least])=>{
+    const V=D.map(([,d])=>d.per.map(p=>!p||p.empty?null:of(p))),A=V.flat().filter(v=>v!=null);if(!A.length)return '';
+    const hi=Math.max(...A),lo=Math.min(...A),T=!least,at=v=>T?hi-lo<1?.5:.07+.93*(v-lo)/(hi-lo):v<.5?0:.07+.93*v/Math.max(hi,least),say=v=>T?dgs(v).replace('°',''):Math.round(v);
+    const box=(v,i,j)=>`<i${v==null?' class="hn"':` style="--a:${at(v).toFixed(2)}"`} data-hb="${i*4+j}" data-say="${tell(i,j)}"></i>`;
+    return `<div class="hm ${cl}" role="img" aria-label="${name} by part of the day over 7 days, ${T?`${say(lo)} to ${say(hi)} degrees`:`up to ${say(hi)} ${unit}`}"><h4>${name}</h4>${V.map((r,i)=>r.map((v,j)=>box(v,i,j)).join('')).join('')}</div>`};
+  const o=HMAP.map(map).join('');return o&&`<section class="hms" id="heat"><h3 class="hmt">Heatmaps</h3><div class="hm3"><div class="hd"><h4></h4>${D.map(x=>`<b>${x[0].split(' ')[0]}</b>`).join('')}</div>${o}</div></section>`}
+// inches under the percent in one of today's blocks, only for the kinds that are switched on and on the way
+const blockAmt=(M,x)=>KINDS.filter(k=>M.amt[k]&&x[k]&&x[k].v>=AMT[k].min).map(k=>{const t=AMT[k].say(x[k].v);return `<small>${AMT[k].ic(12)}<span class="vh">${AMT[k].name} </span>${t}${x[k].part?'+':''}${t=='trace'?'':' in'}</small>`}).join('');
+function today(M){const d=M.days[0],[lo,w]=swing(d),sp=Math.max(8,w||0);return `<section id="today"><h2>Today</h2><div class="big4">${M.parts.map((p,i)=>{const x=d.per[i];if(!x)return '';const n=`<span class="nm">${p[0]}<small>${x.past?'Earlier today':i==M.curP?'Now to '+hr(p[3]%24).replace(' ','').toLowerCase():p[1]}</small></span>`;
+  return x.empty?`<div class="p past">${n}<span class="gone">Already over</span></div>`:`<div class="p${i==M.curP?' now':''}${x.past?' past':''}">${hump(x,lo-sp*.15,sp*1.3,'gt'+i)}${n}<span class="T">${dgs(x.tx)}${x.at==null?'':`<small>${p[4]}<u>, ${hr(x.at)}</u></small>`}</span><span class="m"><span>${skyI(x.sky,x.dark,24)}${x.sky==null?'–':SKY[skyLvl(x.sky)]}</span><span>${arrowI(x.dir,x.wind,16)}${x.dir||''} ${val(x.wind)}</span>${!x.past&&x.uv>=.5?uvTag(x.uv):''}</span><i class="r${rainLvl(x.pop)}">${val(x.pop,"%")}${x.past?'':blockAmt(M,x)}</i></div>`}).join('')}</div></section>`}
+
+// ---- UV: one day's curve on 24 hours. Today while there is sun to come, then tomorrow ----
+function uvCard(M){
+  if(!M.H.some(x=>x.uv!=null))return M.airErr?foldSec('uvd','UV today','<p class="cap">The UV forecast didn’t come through. It’s asked for again in a few minutes.</p>'):'';
+  const of=d=>[...new Map([...M.src.hours.map(x=>({...x,uv:uvAt(M,x)})),...M.H].map(x=>[x.ms,x])).values()].filter(x=>x.d==d&&x.uv!=null&&x.h+1>M.sun[0]&&x.h<=M.sun[1]),left=of(M.nd).filter(x=>x.ms+36e5>M.now.ms),now=left.length>0&&(M.nh<12||max(left.map(x=>x.uv))>=.5),tm=nextDate(M.nd),L=of(now?M.nd:tm);if(L.length<6)return '';
+  const top0=A=>A.reduce((a,b)=>b.uv>a.uv?b:a),pk=top0(L),nx=now?top0(left):pk,gone=now&&nx!==pk&&pk.uv-nx.uv>=.5,b=uvB(nx.uv),R=Math.round,hot=(now?left:L).filter(x=>x.uv>=2.5),w=now?'today':'tomorrow',W=350,Hh=100,top=Math.max(pk.uv*1.22,4),n=L.length,X=i=>i/(n-1)*W,Y=v=>Hh-v/top*(Hh-6),px=Math.min(Math.max(X(L.indexOf(pk)),12),W-12),at=(M.now.ms-L[0].ms)/36e5+M.nh-M.now.h;
+  const say=gone?`<b>${b[1]} for the rest of today, up to ${R(nx.uv)}.</b> The highest was ${R(pk.uv)}, around ${hr(pk.h)}.`:`<b>${b[1]} ${w}, up to ${R(nx.uv)} around ${hr(nx.h)}.</b>`,do_=hot.length?` ${b[2]}. UV is 3 or more ${now&&hot[0]===M.now?'now, until':`from ${hr(hot[0].h)} to`} ${hr(hot[hot.length-1].h+1)}.`:` ${b[2]}.`;
+  return foldSec('uvd',now?'UV today':'UV tomorrow',`<p class="bsay">${say}${do_}</p><svg class="bch uvs" viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="UV index ${w} by the hour, highest ${R(pk.uv)} around ${hr(pk.h)}">${uvBands(W,Hh,top,Y).map(b=>b.box+(b.y1-b.y0<13?'':`<text class="bn" x="4" y="${(b.y1-3.5).toFixed(1)}">${b.n}</text>`)).join('')}${now&&at>.3&&at<n-1.3?`<path class="nw" d="M${X(at).toFixed(1)} 6V${Hh}"/>`:''}<path class="ka li" d="M${L.map((x,i)=>X(i).toFixed(1)+' '+Y(x.uv).toFixed(1)).join('L')}"/><text class="pk" x="${px.toFixed(1)}" y="${(Y(pk.uv)-6).toFixed(1)}">${R(pk.uv)}</text>${L.map((x,i)=>x.h%4==0&&X(i)>14&&X(i)<W-14?`<text x="${X(i).toFixed(1)}" y="${Hh+15}">${x.h==12?'Noon':hr(x.h)}</text>`:'').join('')}</svg>`,`${b[1].toLowerCase()}, up to ${R(nx.uv)}`)}
+const uvAt=(M,x)=>M.uv?M.uv.v[Math.round((x.ms-M.uv.t)/36e5)]??null:null;
+const uvBands=(W,Hh,top,Y)=>UVB.filter(b=>b[0]-.5<top).map((b,i)=>{const y0=Math.max(Y(UVB[i+1]?UVB[i+1][0]-.5:99),6),y1=Y(b[0]?b[0]-.5:0);return {n:b[1],y0,y1,box:`<rect class="ab0" x="0" y="${y0.toFixed(1)}" width="${W.toFixed(1)}" height="${(y1-y0).toFixed(1)}" fill="${b[0]?b[3]:'#8fd07f'}"/>`}});
+// the same over the next 96 hours, on 5 days, with each day's highest
+function uvCurve(M,W=360,Hh=84){
+  const H=M.H.slice(0,HRS),n=H.length,V=H.map(x=>x.uv);if(!V.some(v=>v!=null))return M.airErr?'<div class="cv"><h3>UV index<span>no answer right now</span></h3></div>':'';
+  const f=v=>v.toFixed(1),hi=max(V),top=Math.max(hi*(Hh<60?1.6:1.32),4),X=i=>i/Math.max(n-1,1)*W,Y=v=>Hh-v/top*(Hh-6),last=V.reduce((a,v,i)=>v==null?a:i,0),end=last<n-1?X(last):W,P=V.map((v,i)=>v==null?null:[X(i),Y(v)]).filter(Boolean);
+  const D=[...new Set(H.map(x=>x.d))].map(d=>H.map((x,i)=>({x,i})).filter(a=>a.x.d==d&&a.x.uv!=null)).map(L=>L.length?L.reduce((a,b)=>b.x.uv>a.x.uv?b:a):null).filter((a,k)=>a&&a.x.uv>=.5&&(k?a.i<n-1||a.x.h>=12:1)).map(a=>[Math.min(Math.max(X(a.i),12),end-12),Y(a.x.uv)-5,Math.round(a.x.uv)]),d0=M.days[0]&&M.days[0].uv,today=d0>=.5?`up to ${Math.round(d0)} today, ${uvB(d0)[1].toLowerCase()}`:M.days[1]&&M.days[1].uv!=null?`up to ${Math.round(M.days[1].uv)} tomorrow, ${uvB(M.days[1].uv)[1].toLowerCase()}`:'';
+  const free=(x0,x1,y)=>!P.some(q=>q[0]>x0-3&&q[0]<x1+3&&q[1]>y-13&&q[1]<y+5)&&!D.some(q=>q[0]+12>x0&&q[0]-12<x1&&Math.abs(q[1]-y)<14),name=b=>{const w=b.n.length*6+4;if(b.y1-b.y0<13)return '';const s=[];for(let x=4;x<end-w;x+=Math.max(end/12,1))s.push([x,b.y1-3.5]);const q=s.find(q=>free(q[0],q[0]+w,q[1]));return q?`<text class="bn" x="${f(q[0])}" y="${f(q[1])}">${b.n}</text>`:''},B=uvBands(end,Hh,top,Y);
+  return `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="UV index, next ${HRS} hours, highest ${Math.round(hi)}, ${uvB(hi)[1].toLowerCase()}">${B.map(b=>b.box).join('')}${W-end<12?'':`<rect class="nay" x="${f(end)}" y="6" width="${f(W-end)}" height="${Hh-6}" rx="4"/>`}${axisOf(H,W,Hh)}${B.map(name).join('')}<path class="ka li" d="M${P.map(p=>p.map(f).join(' ')).join('L')}"/>${D.map(q=>`<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</svg></div>`}
+
+// the weather map. A: fronts, highs and lows; B: which layer, 'fronts', 'clouds' or 'wind'; D: the days to pick from, i: the one picked
+function weatherMap(M,at,W,H,o){
+  const {A,B,near,st,D,i,tz}=o,V=wmProj(W,H,at,near),C=centers(A,V,at),fc=i>0,ck=x=>{const a=zoned(tz)(x);return a.m?clock(a.h+a.m/60):hr(a.h)},T=around(A,at),sat=!fc&&B=='clouds',wind=!fc&&B=='wind',n=M.now,lay=fc?'fronts':B;
+  const lines=!fc&&!sat&&st?isobars(st.g,V,C.used):'',body=`${lines}${wind?(st?windArrows(st.w,V,C.used):''):A.F.map(f=>frontLine(f,V)).join('')}${wind||sat?'':cityDots(V,C.used,!near)}${C.s}${youDot(V,at)}`;
+  const tag=fc?`${D[i].n}${/morning|evening|afternoon|night/.test(A.part||'')?' '+A.part:''}, forecast`:sat?`Clouds now, fronts at ${ck(A.ms)}`:wind?'Measured in the last hour or so':`${ck(A.ms)}, drawn by forecasters`;
+  const wait=!fc&&!sat&&!st?(o.stErr?'The airport readings didn’t come through, so '+(wind?'there are no wind arrows right now.':'the pressure lines are missing.'):wind?'Getting the wind from every airport…':'Adding the pressure lines…'):'';
+  const more=wind?'Air circles a low counterclockwise and a high clockwise, and it blows hardest where the pressure lines crowd together.':sat?'White is cold, high cloud. Gray is low cloud or cold ground.':fc?'Forecasters redraw this once or twice a day. It has no pressure numbers.':'Each thin line joins places with the same pressure. Where they crowd together, it’s windy.';
+  return `<section id="radar"><h2>Weather map</h2>${o.top}<p class="cap up">${wind&&n.wind!=null?`Here now: ${n.dir?n.dir+' ':''}${n.wind} mph${n.gust>n.wind+4?`, gusts to ${n.gust}`:''}.`:T.f}</p><div class="map${sat?' satm':''}" style="width:${W}px;height:${H}px">${sat?`<div class="fr on">${satPic(V)}<span class="miss"></span></div>`:''}${wmTiles(V)}<svg viewBox="0 0 ${W} ${H}">${body}</svg><b class="tag">${tag}</b></div>${o.low}
+  <div class="tms dys" role="group" aria-label="Day">${D.map((d,k)=>`<button data-wday="${k}" class="${k==i?'on':''}">${d.n}</button>`).join('')}</div>
+  <div class="sg lay" role="group" aria-label="Show">${[['fronts','Fronts'],['clouds','Clouds'],['wind','Wind']].map(([k,n])=>`<button data-wl="${k}" class="${lay==k?'on':''}" aria-pressed="${lay==k}"${fc&&k!='fronts'?' disabled':''}>${n}</button>`).join('')}</div>
+  <p class="arn">${T.c}</p>${wind?`<div class="fk0">${WCL.map(c=>`<span><i class="${c[1]}"></i>${c[2]}</span>`).join('')}</div>`:frontKey(new Set(A.F.map(f=>f.k)))}<p class="cap">${wait||more}${fc?' Clouds and wind are for now only.':''}</p></section>`}
 // ---- drawing ----
 const wmProj=(W,H,at,near)=>{const span=near?21:61,zf=Math.log2(W*360/(span*256)),z=Math.max(4,Math.min(near?7:6,Math.ceil(zf+.35))),s=2**(zf-z),c=near?merc(at.lat,at.lon,z):merc(38.6,-96,z);return {W,H,z,s,c,near,k:W>500?1.4:near?1.15:1,xy:([a,o])=>{const q=merc(a,o,z);return [(q[0]-c[0])*s+W/2,(q[1]-c[1])*s+H/2]}}};
 const smoothP=(P,n=7)=>{const o=[];for(let i=0;i<P.length-1;i++){const a=P[i-1]||P[i],b=P[i],c=P[i+1],d=P[i+2]||c;for(let k=0;k<n;k++){const t=k/n,f=j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t**3);o.push([f(0),f(1)])}}o.push(P[P.length-1]);return o};
@@ -1497,6 +1479,56 @@ const frontKey=o=>{const T=(x,y)=>`<path class="qcf" d="M${x} ${y}l4.500-7 4.500
   return `<div class="fk0">${Object.keys(N).filter(k=>o.has(k)).map(k=>`<span><svg viewBox="0 0 34 12" aria-hidden="true">${I[k]}</svg>${N[k]}</span>`).join('')}</div>`};
 const cityDots=(V,skip,big)=>CITY.slice(0,big?45:200).map(c=>{const p=V.xy([c.lat,c.lon]);return {n:c.n,x:p[0],y:p[1]}}).filter(c=>c.x>28&&c.x<V.W-28&&c.y>20&&c.y<V.H-14&&!(c.x<200&&c.y>V.H-44)&&Math.hypot(c.x-V.W/2,c.y-V.H/2)>(V.near?26:0)&&!skip.some(u=>Math.abs(u[0]-c.x)<44&&Math.abs(u[1]-c.y)<30)).reduce((a,c)=>a.some(b=>Math.abs(b.x-c.x)<78&&Math.abs(b.y-c.y)<26)?a:a.concat(c),[]).map(c=>`<circle class="cd" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2"/><text class="ct" x="${c.x.toFixed(1)}" y="${(c.y-5).toFixed(1)}">${c.n}</text>`).join('');
 const wmTiles=V=>tiles(V.W,V.H,V.c[0],V.c[1],V.z,V.s,'c/tile.py/1.0.0/usstates','sta'),youDot=(V,at)=>{const [x,y]=V.xy([at.lat,at.lon]);return `<circle class="you" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${V.near?6:5}"/>`};
+
+const P=(r,a)=>{const x=(a-90)*Math.PI/180;return [200+r*Math.cos(x),200+r*Math.sin(x)]};
+const seg=(r0,r1,a0,a1)=>{const [a,b]=P(r1,a0),[c,d]=P(r1,a1),[e,f]=P(r0,a1),[g,h]=P(r0,a0);return `M${a.toFixed(1)} ${b.toFixed(1)}A${r1} ${r1} 0 0 1 ${c.toFixed(1)} ${d.toFixed(1)}L${e.toFixed(1)} ${f.toFixed(1)}A${r0} ${r0} 0 0 0 ${g.toFixed(1)} ${h.toFixed(1)}Z`};
+const arrow=(x,y,dir,w,s=1)=>{if(!dir||w==null)return '';const k=`M0 5V-5M-3-1.8 0-5 3-1.8`;return `<g class="wi" transform="translate(${x} ${y}) rotate(${DEG[dir]+180}) scale(${s})">${w>WINDB[0]?`<path d="${k}" transform="translate(-2.6 0)"/><path d="${k}" transform="translate(2.6 0)"/>`:`<path d="${k}"/>`}</g>`};
+function wheel(M,sel){
+  const OUT=203.5; // just outside the rings: the dot at the end of the hand, and the line that runs from it to midnight
+  const R={sky:[177,197],hour:[156,175],rain:[131,154],temp:[104,130],wind:[80,103]};let o='';
+  const na=(M.nh-12)*15,[x1,y1]=P(OUT,na),[x2,y2]=P(79,na),hand=`<path class="hand" d="M${x1} ${y1}L${x2} ${y2}"/>`;
+  for(let i=0;i<24;i++){const x=M.n24[i];if(!x)continue;const a=(x.h-12)*15,m=a+7.5,g=.55,lit=x.h+.5>=M.sun[0]&&x.h+.5<M.sun[1],b=band(x.t);
+    const box=(r,k,fill)=>`<path ${fill?`fill="${fill}"`:`class="${k}"`} d="${seg(...r,a+g,a+15-g)}"/>`,halo=c=>i?'':`;paint-order:stroke;stroke:${c};stroke-width:5px;stroke-linejoin:round`;
+    const t=(r,txt,c,f,bg,st='')=>{const [X,Y]=P(r,m);return `<text x="${X.toFixed(1)}" y="${(Y+f*.35).toFixed(1)}" class="${c}" font-size="${f}" style="${st}${halo(bg)}">${txt}</text>`};
+    const rk='r'+rainLvl(x.pop),wk='wd'+windLvl(x.wind),[X,Y]=P(187,m),[U,V]=P(96.5,m);
+    o+=`<g class="hr${sel===i?' sel':''}" data-i="${i}">`+
+     (x.sky==null?box(R.sky,'r0'):box(R.sky,'s'+skyLvl(x.sky)))+(lit&&x.uv>=2.5?box(R.hour,'',uvB(x.uv)[3]):box(R.hour,lit?'day':'nite'))+box(R.rain,x.pop>=10?rk:'r0')+box(R.temp,'',b[2])+box(R.wind,wk)+(i?'':hand)+
+     `<g transform="translate(${(X-8).toFixed(1)} ${(Y-8).toFixed(1)})">${skyI(x.sky,!lit,16)}</g>`+(lit&&x.uv>=2.5?t(165.5,hr(x.h,1),'hu',12,uvB(x.uv)[3],'fill:'+uvB(x.uv)[4]):t(165.5,hr(x.h,1),lit?'hd':'hn',12,lit?'var(--day)':'var(--nite)'))+
+     (x.pop>=10||x.pop==null?t(142.5,val(x.pop,'%'),'rt'+rainLvl(x.pop),11.5,`var(--${rk})`):'')+
+     t(117,dgs(x.t),'tt',14,b[2],'font-weight:700;fill:'+inkOn(b[2]))+arrow(U.toFixed(1),V.toFixed(1),x.dir,x.wind,.72)+t(85.8,val(x.wind),'wt',10,['var(--soft)','var(--windbg)','color-mix(in srgb,var(--wind) 32%,var(--bg))','color-mix(in srgb,var(--wind) 55%,var(--bg))'][wk[2]])+
+     `<path class="hit" d="${seg(80,198,a,a+15)}"/></g>`}
+  const c=sel!=null?M.n24[sel]:M.cur,b=band(c.t);
+  const [ux,uy]=P(OUT,Math.max(na,-179.7)); // at midnight itself a full circle would start where it ends, and not draw
+  o+=`<path class="until" d="M${ux.toFixed(1)} ${uy.toFixed(1)}A${OUT} ${OUT} 0 ${na<0?1:0} 1 200 ${200+OUT}v-6"/>`;
+  o+=`<circle class="handb" cx="${x1}" cy="${y1}" r="4.5"/>`;
+  const C=(y,s,t,k='',w=400)=>`<text x="200" y="${y}" font-size="${s}" font-weight="${w}" class="${k}">${t}</text>`,on=sel!=null;
+  if(!on||c.was!=null)o+=C(134,11.5,on?`Adjusted from ${dgs(c.was)}`:M.obs?M.obs.est?'Estimated':'Measured':'Forecast','mid');
+  o+=C(149,14,on?`${day(c.d)}, ${hr(c.h)}`:`${day(M.nd)}, ${clock(M.nh)}`,'mid')+`<text x="${CELS?200:204}" y="201" font-size="58" font-weight="700" style="fill:${tint(b)}">${dgs(c.t)}${CELS?'<tspan font-size="26">C</tspan>':''}</text>`+C(222,18,b[1],'',700)+C(241,14,on?(c.feels!=null?c.uv>=.5?`Feels ${dgs(c.fx)}, UV ${Math.round(c.uv)}`:`Feels like ${dgs(c.fx)}`:c.sky==null?'':`${SKY[skyLvl(c.sky)]} sky`):`High ${dgs(Math.max(M.hiH.t,M.cur.t))}, low ${dgs(Math.min(M.loH.t,M.cur.t))}`,'mid')+C(258,14,c.wind==null?'Wind –':`${c.dir||''} ${c.wind} mph`,'wtx',700);
+  const nd=nextDate(M.nd);
+  return `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" aria-label="Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
+   <text class="cor" x="-3" y="10">Sunrise</text><text class="cob" x="-3" y="27">${clock(M.sun[0])}</text><text class="cor e" x="403" y="10">Sunset</text><text class="cob e" x="403" y="27">${clock(M.sun[1])}</text>
+   <text class="cob" x="-3" y="396">${day(nd)}</text><text class="cor" x="-3" y="411">After Midnight Until Now</text><text class="cob e" x="403" y="396">${day(M.nd)}</text><text class="cor e" x="403" y="411">Now Until Midnight</text></svg>`}
+const key=M=>`Rings, outside in: sky, hour, <b class="kr">rain or snow %</b>, <b class="kt">temperature</b>, <b class="kw">wind mph</b>. ${M&&M.H.some(x=>x.uv!=null)?`</p><p>The hour ring also shows the sun’s strength. Night is gray, and pale yellow is daylight with low UV. It turns gold at UV 3, orange at 6, red at 8 and purple at 11. `:''}Tap an hour for its details.`;
+
+// ---- wind over the next 96 hours: the steady wind, gusts as the shaded part above it, and which way it blows every six hours ----
+const windArrow=(d,x,y,l,c='')=>{const a=(d+180)*Math.PI/180,dx=Math.sin(a)*l/2,dy=-Math.cos(a)*l/2,h=Math.max(3.2,l*.34),q=t=>[x+dx-Math.sin(a+t)*h,y+dy+Math.cos(a+t)*h].map(v=>v.toFixed(1)).join(' '),e=(x+dx).toFixed(1)+' '+(y+dy).toFixed(1);return `<path class="wa ${c}" d="M${(x-dx).toFixed(1)} ${(y-dy).toFixed(1)}L${e}M${q(.52)}L${e}L${q(-.52)}"/>`};
+function windCurve(M,W=360,Hh=84){
+  const H=M.H.slice(0,HRS),n=H.length,G=H.map(x=>x.wind==null?null:Math.max(x.wind,x.gust??x.wind));if(max(G)==null)return '';const p=G.reduce((a,v,i)=>v!=null&&(G[a]==null||v>G[a])?i:a,0),up=Hh<50?14:20,top=Math.max(max(G),15),X=i=>i/Math.max(n-1,1)*W,Y=v=>up+(1-v/top)*(Hh-up),runs=[];let c=null;
+  H.forEach((x,i)=>{if(x.wind==null)c=null;else{if(!c)runs.push(c=[]);c.push(i)}});const ln=(r,f)=>r.map(i=>X(i).toFixed(1)+' '+Y(f(i)).toFixed(1)).join('L'),x=H[p],gu=G[p]>x.wind;
+  return `<div class="cv"><h3>Wind<span><b class="kw">steady</b>, gusts shaded</span></h3><svg viewBox="0 0 ${W} ${Hh+37}" role="img" aria-label="Wind, next ${HRS} hours, up to ${x.wind} mph with gusts to ${G[p]}">${axisOf(H,W,Hh)}${runs.map(r=>`<path class="gsh" d="M${ln(r,i=>G[i])}L${ln(r.slice().reverse(),i=>H[i].wind)}Z"/><path class="kw gst" d="M${ln(r,i=>G[i])}"/><path class="kw li" d="M${ln(r,i=>H[i].wind)}"/>`).join('')}<text class="pk" x="${Math.min(Math.max(X(p),24),W-24).toFixed(1)}" y="${(Y(G[p])-6).toFixed(1)}">${G[p]} mph</text>${H.map((x,i)=>i%6==3&&x.dir&&x.wind?windArrow(DEG[x.dir],X(i),Hh+28,15):'').join('')}</svg><p class="cap wcp">Strongest ${p?`around ${hr(x.h)} ${x.d==M.nd?'today':day(x.d).slice(0,3)}`:'now'}: ${x.wind} mph${gu?` with gusts to ${G[p]}`:''}${x.dir?`, from the ${x.dir}`:''}.</p></div>`}
+
+// the pictures come a few at a time, the one on screen first, and any that fails is asked for again. A gap could look like dry weather, so it is said out loud
+let feedNo=0;
+function feed(root){const no=++feedNo,L=[...root.querySelectorAll('.map [data-u]:not([data-ok])')],rank=e=>e.closest('.fr')?(e.closest('.fr').classList.contains('on')?1:2):0;next=()=>{let b=0;L.forEach((e,i)=>{if(rank(e)<rank(L[b]))b=i});return L.splice(b,1)[0]};
+  const one=async(e,n=0)=>{const u=(e.dataset.u.startsWith('http')?'':IEM)+e.dataset.u+(n?(e.dataset.u.includes('?')?'&':'?')+'r='+n:'');try{if(e.tagName=='CANVAS')await paintNow(e,u);else await new Promise((ok,bad)=>{e.onload=ok;e.onerror=bad;e.src=u});e.dataset.ok=1;const f=e.closest('.fr');if(f&&!f.querySelector('[data-u]:not([data-ok])'))f.classList.add('full')}catch{if(no!=feedNo)return;if(n<4){await new Promise(r=>setTimeout(r,500*2**n));return one(e,n+1)}e.style.visibility='hidden';const f=e.closest('.fr');if(f)f.classList.add('gap')}};
+  const run=async()=>{while(L.length&&no==feedNo)await one(next())};for(let i=0;i<10;i++)run()}
+
+// ---- sharing: the items themselves, packed into a link or a code. No places, and nothing kept anywhere else ----
+const packOwn=L=>{const b=new TextEncoder().encode(JSON.stringify(L.map(([t,x])=>{const {k,...y}=x;return [t,y]})));let s='';b.forEach(c=>s+=String.fromCharCode(c));return 'W1'+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+function unpackOwn(t){ // takes a whole link or just its code. Gives null for anything that isn't one
+  t=String(t).slice(0,60000);const m=/(?:#add=|^\s*)(W1[A-Za-z0-9_-]+)\s*$/.exec(t.replace(/\s+/g,''));if(!m)return null;
+  try{const s=atob(m[1].slice(2).replace(/-/g,'+').replace(/_/g,'/')),a=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(s,c=>c.charCodeAt(0))));if(!Array.isArray(a))return null;
+    const L=a.slice(0,2*MAXOWN).map(e=>{if(!Array.isArray(e))return null;const t=e[0]==='job'?'job':e[0]==='act'?'act':'',x=t&&cleanItem(e[1],t=='job');return x&&[t,x]}).filter(Boolean);return L.length?L:null}catch{return null}}
 
 // ---- the i at the top right of a page: what its parts mean, kept off the page itself ----
 const infoB=p=>`<button class="inf" data-info="${p}" aria-label="About this page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.700h.01"/></svg></button>`;
@@ -1714,7 +1746,6 @@ function ownLink(){if(!/^#add=/i.test(location.hash))return;const L=unpackOwn(lo
 
 // ---- the app ----
 const SNAP=window.SNAP||null,KEY='bh-weather-v1';
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
 const saved=store.get(),OWN=setOwn(saved.own),S={own:OWN,places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:cleanData(saved.data),grid:saved.grid&&typeof saved.grid=='object'?saved.grid:{},full:saved.full!==false,xl:saved.xl,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,cl:saved.cl!==false,al:saved.al||{},frame:0,moon:0,dark:0,
   look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),wb:cleanStarts(saved.wb,99),sb:cleanStarts(saved.sb,100),home:saved.home===true,first:saved.first===true,ed:saved.ed!==false,c:saved.c===true,act:cleanAct(saved.act),shut:Array.isArray(saved.shut)?['best','jobs','uvd','baro','norm','nums','good','orbit','phases','weeks','look',...GRP.map(g=>g[0]),...SKYK].filter(k=>saved.shut.includes(k)||k=='nums'&&!(saved.fk>1)||!(saved.fk>2)&&GSHUT.includes(k)||!(saved.fk>3)&&SKYK.includes(k)):(saved.icons===false?['good']:[]).concat('nums',GSHUT,SKYK),act7:saved.act7!==false,job:cleanJob(saved.job),done:saved.done&&typeof saved.done=='object'?saved.done:{},undo:null,air:saved.air||{},gnd:saved.gnd||{},obs:saved.obs||{},past:saved.past||{},met:saved.met||{},stn:saved.stn||{},norm:saved.norm||{},spc:saved.spc||{},warn:{ice:!saved.warn||saved.warn.ice!==false,air:!saved.warn||saved.warn.air!==false},rv:'radar',wide:false,wday:0,wl:'fronts'};
@@ -1785,23 +1816,6 @@ async function loadAirports(force){
 const frontsOk=()=>WM.now&&nowMs()-WM.now.ms<10*36e5?WM.now:null;
 const halt=()=>{clearInterval(play);play=0};
 function frame(i){S.frame=i;const m=document.querySelector('.map'),f=RD.F[i];if(!m||!f)return;m.querySelectorAll('.fr').forEach((x,k)=>x.classList.toggle('on',k==i));m.querySelector('.tag').textContent=radarTag(f,M.src.tz);document.querySelector('.leg').outerHTML=legend(f);document.querySelectorAll('[data-frame]').forEach((b,k)=>b.classList.toggle('on',k==i));shown=view()}
-const seg2=(k,v,L,n)=>`<div class="sg" role="group" aria-label="${n}">${L.map(([a,t])=>`<button data-${k}="${a}" class="${v==a?'on':''}" aria-pressed="${v==a}">${t}</button>`).join('')}</div>`;
-function radar(L,cw){
-  const p=here(),map=S.rv=='map',top=seg2('rv',S.rv,[['radar','Radar'],['map','Weather map']],'Which map'),low=seg2('wide',S.wide?1:0,[[0,'Near me'],[1,'Whole country']],'How much to show'),none=t=>`<section><h2>${map?'Weather map':'Radar, next 6 hours'}</h2><p>${t}</p></section>`;
-  if(SNAP)return none('Radar works once the app has its own address.');
-  if(!covers(p))return none('The maps cover the lower 48 states only.');
-  // the map stays the same size on every view, so the buttons under it never move
-  const r=x=>Math.round(x),bar=alerts().length?1:0,w=cw?[r(cw),r(min([cw*.9,400,max([260,G.H-150])]))]:L=='desk'?[860,r(max([440,min([720,G.H-90-bar*62])]))]:L=='side'?[r(G.W*.41),max([220,r(G.H-68-bar*50)])]:(q=>[q,r(min([q*.94,max([255,G.H-412-bar*56])]))])(r(min([innerWidth,640]))-24);
-  // waiting, or no answer: the same frame, so nothing jumps when the picture comes
-  const A=frontsOk(),frame=(t,b)=>`<section id="radar"><h2>${map?'Weather map':'Radar, next 6 hours'}</h2>${top}<p class="cap up"></p><div class="map mt0" style="width:${w[0]}px;height:${w[1]}px"><p>${t}</p>${b?'<button class="wide" data-do="radar">Try again</button>':''}</div>${low}</section>`;
-  if(map){
-    const D=[{n:'Now',A},...WM.days.filter(d=>d.d>M.nd).slice(0,2).map(d=>({n:d.d==nextDate(M.nd)?'Tomorrow':nm(d.d),A:d}))],i=min([S.wday,D.length-1]);
-    if(!D[i].A)return WM.busy||!WM.at?frame('Getting the weather map…'):frame('The weather map didn’t come through.',1);
-    return weatherMap(M,p,w[0],w[1],{A:D[i].A,B:S.wl,near:!S.wide,st:WM.st,stErr:WM.serr&&!WM.sbusy,D,i,top,low,tz:M.src.tz})}
-  const old=nowMs()-RD.at>40*6e4;
-  if(!RD.F.length||old)return RD.err&&!RD.busy?frame('The radar service didn’t answer.',1):frame('Getting the radar…');
-  return radarView(M,p,RD.F,min([S.frame,RD.F.length-1]),w[0],w[1],M.src.tz,{top,low,wide:S.wide,A:S.wide?A:null,late:WM.busy||!WM.at?'Adding the fronts…':'The fronts didn’t come through.'});
-}
 let M=null;
 const FORM='<form class="add"><input name="q" placeholder="Zip code or town" aria-label="Zip code or town" autocomplete="off"><button>Add</button></form>';
 const LOC=`<button class="wide" data-do="locate">${I.pin}Use my location</button>`;
