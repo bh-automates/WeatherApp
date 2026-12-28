@@ -4,7 +4,17 @@ function drawHeatmaps(model) {
     const p = D[i][1].per[j],
       n = `${D[i][0]}, ${model.parts[j][0].toLowerCase()}`;
     if (!p || p.empty) return `${n}: ${p ? 'already over' : 'no forecast yet'}`;
-    return `${n}: ${[p.tx == null ? '' : model.parts[j][4] + ' ' + degreesText(p.tx), p.sky == null ? '' : Math.round(p.sky) + '% cloud', p.pop == null ? '' : p.pop + '% chance of rain or snow', p.wind == null ? '' : `wind up to ${p.wind} mph`].filter(Boolean).join(', ')}`;
+    return (
+      `${n}: ` +
+      [
+        p.tx == null ? '' : model.parts[j][4] + ' ' + degreesText(p.tx),
+        p.sky == null ? '' : Math.round(p.sky) + '% cloud',
+        p.pop == null ? '' : p.pop + '% chance of rain or snow',
+        p.wind == null ? '' : `wind up to ${p.wind} mph`
+      ]
+        .filter(Boolean)
+        .join(', ')
+    );
   };
   const map = ([cl, name, unit, of, least]) => {
     const V = D.map(([, d]) => d.per.map(p => (!p || p.empty ? null : of(p)))),
@@ -51,25 +61,37 @@ function drawToday(model) {
     sp = Math.max(8, w || 0);
   return (
     `<section id="today"><h2>Today</h2><div ` +
-    `class="big4">${model.parts
-      .map((p, i) => {
-        const x = d.per[i];
-        if (!x) return '';
-        const n = `<span class="nm">${p[0]}<small>${
-          x.past
-            ? 'Earlier today'
-            : i == model.curP
-              ? 'Now to ' +
-                hourLabel(p[3] % 24)
-                  .replace(' ', '')
-                  .toLowerCase()
-              : p[1]
-        }</small></span>`;
-        return x.empty
-          ? `<div class="p past">${n}<span class="gone">Already over</span></div>`
-          : `<div class="p${i == model.curP ? ' now' : ''}${x.past ? ' past' : ''}">${drawHump(x, lo - sp * 0.15, sp * 1.3, 'gt' + i)}${n}<span class="T">${degreesText(x.tx)}${x.at == null ? '' : `<small>${p[4]}<u>, ${hourLabel(x.at)}</u></small>`}</span><span class="m"><span>${skyIcon(x.sky, x.dark, 24)}${x.sky == null ? '–' : CLOUD_WORDS[cloudLevel(x.sky)]}</span><span>${arrowIcon(x.dir, x.wind, 16)}${x.dir || ''} ${valueText(x.wind)}</span>${!x.past && x.uv >= 0.5 ? uvTag(x.uv) : ''}</span><i class="r${rainChanceLevel(x.pop)}">${valueText(x.pop, '%')}${x.past ? '' : blockAmt(model, x)}</i></div>`;
-      })
-      .join('')}</div>` +
+    (`class="big4">` +
+      model.parts
+        .map((p, i) => {
+          const x = d.per[i];
+          if (!x) return '';
+          const n = `<span class="nm">${p[0]}<small>${
+            x.past
+              ? 'Earlier today'
+              : i == model.curP
+                ? 'Now to ' +
+                  hourLabel(p[3] % 24)
+                    .replace(' ', '')
+                    .toLowerCase()
+                : p[1]
+          }</small></span>`;
+          return x.empty
+            ? `<div class="p past">${n}<span class="gone">Already over</span></div>`
+            : `<div ` +
+                `class="p${i == model.curP ? ' now' : ''}${x.past ? ' past' : ''}">${drawHump(x, lo - sp * 0.15, sp * 1.3, 'gt' + i)}${n}<span ` +
+                `class="T">${degreesText(x.tx)}` +
+                (x.at == null ? '' : `<small>${p[4]}<u>, ${hourLabel(x.at)}</u></small>`) +
+                `</span><span class="m"><span>${skyIcon(x.sky, x.dark, 24)}` +
+                (x.sky == null ? '–' : CLOUD_WORDS[cloudLevel(x.sky)]) +
+                (`</span>` +
+                  `<span>${arrowIcon(x.dir, x.wind, 16)}${x.dir || ''} ${valueText(x.wind)}</span>${!x.past && x.uv >= 0.5 ? uvTag(x.uv) : ''}</span>` +
+                  `<i ` +
+                  `class="r${rainChanceLevel(x.pop)}">${valueText(x.pop, '%')}${x.past ? '' : blockAmt(model, x)}</i>` +
+                  `</div>`);
+        })
+        .join('') +
+      `</div>`) +
     `</section>`
   );
 }

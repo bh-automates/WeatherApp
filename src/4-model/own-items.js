@@ -325,7 +325,14 @@ function ownJob(model, x) {
         : D.length < 4
           ? capitalize(joinWithAnd(D.map(W), 'or'))
           : `${capitalize(W(D[0]))}, or ${D.length - 1} other days`,
-    y: `${D.length == 1 ? '' : one + ', '}${degs(model, b)}.${x.da >= 12 ? ` Dry for ${hoursWords(x.da)} after.` : x.db >= 12 ? ` Dry for ${hoursWords(x.db)} before.` : ''}${x.soon ? ' Then rain.' : ''}`,
+    y:
+      `${D.length == 1 ? '' : one + ', '}${degs(model, b)}.` +
+      (x.da >= 12
+        ? ` Dry for ${hoursWords(x.da)} after.`
+        : x.db >= 12
+          ? ` Dry for ${hoursWords(x.db)} before.`
+          : '') +
+      `${x.soon ? ' Then rain.' : ''}`,
     from: now,
     to: now,
     due: model.H[b.a].ms,

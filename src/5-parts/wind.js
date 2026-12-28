@@ -35,7 +35,15 @@ function windCurve(model, W = 360, Hh = 84) {
     `<div class="cv"><h3>Wind<span><b class="kw">steady</b>, gusts shaded</span></h3><svg viewBox="0 ` +
     `0 ${W} ${Hh + 37}" role="img" aria-label="Wind, next ${HOURS_AHEAD} hours, up to ${x.wind} mph with ` +
     `gusts ` +
-    `to ${G[p]}">${hourAxis(hours, W, Hh)}${runs.map(r => `<path class="gsh" d="M${ln(r, i => G[i])}L${ln(r.slice().reverse(), i => hours[i].wind)}Z"/><path class="kw gst" d="M${ln(r, i => G[i])}"/><path class="kw li" d="M${ln(r, i => hours[i].wind)}"/>`).join('')}<text ` +
+    (`to ${G[p]}">${hourAxis(hours, W, Hh)}` +
+      runs
+        .map(
+          r =>
+            `<path class="gsh" d="M${ln(r, i => G[i])}L${ln(r.slice().reverse(), i => hours[i].wind)}Z"/><path ` +
+            `class="kw gst" d="M${ln(r, i => G[i])}"/><path class="kw li" d="M${ln(r, i => hours[i].wind)}"/>`
+        )
+        .join('') +
+      `<text `) +
     `class="pk" x="${Math.min(Math.max(X(p), 24), W - 24).toFixed(1)}" ` +
     `y="${(Y(G[p]) - 6).toFixed(1)}">${G[p]} ` +
     `mph</text>${hours.map((x, i) => (i % 6 == 3 && x.dir && x.wind ? windArrow(COMPASS_DEGREES[x.dir], X(i), Hh + 28, 15) : '')).join('')}</svg>` +

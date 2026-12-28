@@ -109,17 +109,50 @@ function radarView(model, at, F, i, W = 366, H = 366, tz, o = {}) {
   return (
     `<section id="radar"><h2>Radar, next 6 hours</h2>${o.top || ''}<p class="cap up">${say}</p><div ` +
     `class="map" ` +
-    `style="width:${W}px;height:${H}px">${V ? wmTiles(V) : ['uscounties', 'usstates'].map(b => mapTiles(W, H, ...(W > 500 ? [...z6, 6, 1] : [...z7, 7, 0.5]), 'c/tile.py/1.0.0/' + b, b == 'usstates' ? 'sta' : 'cty')).join('')}${F.map((g, k) => `<div class="fr${k == i ? ' on' : ''}${g.now ? ' real' : ''}">${pic(g)}<span class="miss"></span></div>`).join('')}
- ` +
+    (`style="width:${W}px;height:${H}px">` +
+      (V
+        ? wmTiles(V)
+        : ['uscounties', 'usstates']
+            .map(b =>
+              mapTiles(
+                W,
+                H,
+                ...(W > 500 ? [...z6, 6, 1] : [...z7, 7, 0.5]),
+                'c/tile.py/1.0.0/' + b,
+                b == 'usstates' ? 'sta' : 'cty'
+              )
+            )
+            .join('')) +
+      `` +
+      F.map(
+        (g, k) =>
+          `<div class="fr${k == i ? ' on' : ''}${g.now ? ' real' : ''}">${pic(g)}<span class="miss"></span></div>`
+      ).join('') +
+      `
+ `) +
     ` <svg viewBox="0 ` +
     `0 ${W} ${H}">${c}${V ? youDot(V, at) : `<circle class="you" cx="${W / 2}" cy="${H / 2}" r="6"/>`}</svg>` +
     `<b class="tag">${radarTag(f, tz)}</b></div>${o.low || ''}
   <div class="tms" role="group" ` +
-    `aria-label="Time">${F.map((g, k) => `<button data-frame="${k}" class="${k == i ? 'on' : ''}">${g.now ? 'Now' : ck(g.ms).replace(' ', '<small>') + '</small>'}</button>`).join('')}<button ` +
+    (`aria-label="Time">` +
+      F.map(
+        (g, k) =>
+          `<button data-frame="${k}" class="${k == i ? 'on' : ''}">` +
+          (g.now ? 'Now' : ck(g.ms).replace(' ', '<small>') + '</small>') +
+          `</button>`
+      ).join('') +
+      `<button `) +
     `data-play="1" class="ply" aria-label="Play the six hours"><svg viewBox="0 0 24 24"><path d="M8 5l11 ` +
     `7-11 7Z"/></svg></button></div>
  ` +
-    ` ${radarLegend(f)}${!o.wide ? '' : o.A ? frontKey(new Set(o.A.F.map(f => f.k))) + `<p class="cap">Fronts, highs and lows are on the picture of now, as they stood at ${ck(o.A.ms)}.</p>` : `<p class="cap">${o.late || ''}</p>`}</section>`
+    (` ${radarLegend(f)}` +
+      (!o.wide
+        ? ''
+        : o.A
+          ? frontKey(new Set(o.A.F.map(f => f.k))) +
+            `<p class="cap">Fronts, highs and lows are on the picture of now, as they stood at ${ck(o.A.ms)}.</p>`
+          : `<p class="cap">${o.late || ''}</p>`) +
+      `</section>`)
   );
 }
 const radarAbout = tz => {

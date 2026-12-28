@@ -1,6 +1,6 @@
 # 5 Parts: draw one thing on screen each
 
-- **Reads:** the dataset (stage 4), passed in as `M`, and tables (stage 3).
+- **Reads:** the dataset (stage 4), passed in as `model`, and tables (stage 3).
 - **Writes:** the drawing of one part, as text the page shows. A part asks no service and saves nothing.
 - **Checked by:** "every tab has something on it" and "every tab opens whole at every hour of the day" in `tools/check.py`.
   How a part looks at three screen sizes, light and dark, is checked by eye from pictures.

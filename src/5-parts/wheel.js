@@ -18,7 +18,11 @@ const wheelArrow = (x, y, dir, w, s = 1) => {
   const k = `M0 5V-5M-3-1.8 0-5 3-1.8`;
   return (
     `<g class="wi" transform="translate(${x} ${y}) rotate(${COMPASS_DEGREES[dir] + 180}) ` +
-    `scale(${s})">${w > WIND_STARTS[0] ? `<path d="${k}" transform="translate(-2.6 0)"/><path d="${k}" transform="translate(2.6 0)"/>` : `<path d="${k}"/>`}</g>`
+    (`scale(${s})">` +
+      (w > WIND_STARTS[0]
+        ? `<path d="${k}" transform="translate(-2.6 0)"/><path d="${k}" transform="translate(2.6 0)"/>`
+        : `<path d="${k}"/>`) +
+      `</g>`)
   );
 };
 function drawWheel(model, sel) {
@@ -142,5 +146,10 @@ function drawWheel(model, sel) {
 const wheelKey = model =>
   `Rings, outside in: sky, hour, <b class="kr">rain or snow %</b>, <b class="kt">temperature</b>, <b ` +
   `class="kw">wind ` +
-  `mph</b>. ${model && model.H.some(x => x.uv != null) ? `</p><p>The hour ring also shows the sun’s strength. Night is gray, and pale yellow is daylight with low UV. It turns gold at UV 3, orange at 6, red at 8 and purple at 11. ` : ''}Tap ` +
+  (`mph</b>. ` +
+    (model && model.H.some(x => x.uv != null)
+      ? `</p><p>The hour ring also shows the sun’s strength. Night is gray, and pale yellow is daylight with ` +
+        `low UV. It turns gold at UV 3, orange at 6, red at 8 and purple at 11. `
+      : '') +
+    `Tap `) +
   `an hour for its details.`;

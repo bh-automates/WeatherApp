@@ -1,6 +1,11 @@
 const choiceButtons = (k, v, L, n) =>
   `<div class="sg" role="group" ` +
-  `aria-label="${n}">${L.map(([a, t]) => `<button data-set="${k}" data-v="${a}" class="${v == a ? 'on' : ''}" aria-pressed="${v == a}">${t}</button>`).join('')}</div>`;
+  (`aria-label="${n}">` +
+    L.map(
+      ([a, t]) =>
+        `<button data-set="${k}" data-v="${a}" class="${v == a ? 'on' : ''}" aria-pressed="${v == a}">${t}</button>`
+    ).join('') +
+    `</div>`);
 const switchButton = (k, v, t) =>
   `<button class="tg" role="switch" aria-checked="${!!v}" data-sw="${k}"><span>${t}</span><i></i></button>`;
 const settingsFold = (k, t, sum, body) =>
@@ -43,14 +48,35 @@ function bandFold() {
   if (!tempBandsOpen)
     return (
       `<p>${state.bands ? 'Your own bands.' : 'The default bands.'}</p><div ` +
-      `class="bands">${B.map((b, i) => `<span style="background:${b[2]};color:${inkOnColor(b[2])}"><b>${b[1]}</b>${i ? degreesText(b[0], '°+') : shownDegrees(B[1][0]) - 1 + '° or less'}</span>`).join('')}</div>` +
+      (`class="bands">` +
+        B.map(
+          (b, i) =>
+            `<span style="background:${b[2]};color:${inkOnColor(b[2])}"><b>${b[1]}</b>` +
+            (i ? degreesText(b[0], '°+') : shownDegrees(B[1][0]) - 1 + '° or less') +
+            `</span>`
+        ).join('') +
+        `</div>`) +
       `<button class="wide" data-do="bandEd">Change the bands</button>`
     );
   return (
     `<p>Tap a color or a word to change it. The number is the ` +
     `degree ${SHOW_CELSIUS ? 'Celsius ' : ''}where that band ` +
-    `starts.</p>${B.map((b, i) => `<div class="be"><input type="color" value="${b[2]}" data-b="${i}" data-f="2" aria-label="Color for ${b[1]}"><input class="bw" value="${b[1]}" maxlength="14" data-b="${i}" data-f="1" aria-label="Word for band ${i + 1}" autocomplete="off">${i ? `<button data-bs="${i}" data-by="-1" aria-label="Start ${b[1]} one degree lower">−</button><input class="bn" type="number" value="${shownDegrees(b[0])}" data-b="${i}" data-f="0" aria-label="${b[1]} starts at"><button data-bs="${i}" data-by="1" aria-label="Start ${b[1]} one degree higher">+</button>` : `<em>${shownDegrees(B[1][0]) - 1}° or less</em>`}<button class="bx" data-bx="${i}" aria-label="Remove ${b[1]}"${n < 3 ? ' disabled' : ''}>${UI_ICONS.x}</button></div>`).join('')}
- ` +
+    (`starts.</p>` +
+      B.map(
+        (b, i) =>
+          `<div class="be"><input type="color" value="${b[2]}" data-b="${i}" data-f="2" aria-label="Color ` +
+          `for ${b[1]}"><input class="bw" value="${b[1]}" maxlength="14" data-b="${i}" data-f="1" ` +
+          `aria-label="Word for band ${i + 1}" autocomplete="off">` +
+          (i
+            ? `<button data-bs="${i}" data-by="-1" aria-label="Start ${b[1]} one degree lower">−</button><input ` +
+              `class="bn" type="number" value="${shownDegrees(b[0])}" data-b="${i}" data-f="0" aria-label="${b[1]} ` +
+              `starts at"><button data-bs="${i}" data-by="1" aria-label="Start ${b[1]} one degree ` +
+              `higher">+</button>`
+            : `<em>${shownDegrees(B[1][0]) - 1}° or less</em>`) +
+          `<button class="bx" data-bx="${i}" aria-label="Remove ${b[1]}"${n < 3 ? ' disabled' : ''}>${UI_ICONS.x}</button></div>`
+      ).join('') +
+      `
+ `) +
     ` ${n < 12 ? '<button class="wide" data-do="bandAdd">Add a band</button>' : ''}${bandEnd('t', !!state.bands)}`
   );
 }
@@ -115,8 +141,22 @@ function stepFold(k) {
     );
   return (
     `<p>The number is where that step ` +
-    `starts, ${T.what}.</p>${[0, 1, 2, 3].map(i => `<div class="be"><span class="sw" style="background:${T.bg[i]}">${T.lab(i, B)}</span>${i ? `<button data-st="${k}${i - 1}" data-by="-1" aria-label="Start step ${i + 1} one lower">−</button><input class="bn" type="number" inputmode="numeric" value="${B[i - 1]}" data-sn="${k}${i - 1}" aria-label="Step ${i + 1} starts at"><button data-st="${k}${i - 1}" data-by="1" aria-label="Start step ${i + 1} one higher">+</button><em class="un">${T.u.trim()}</em>` : `<em>under ${B[0]}${T.u}</em>`}</div>`).join('')}
- ` +
+    (`starts, ${T.what}.</p>` +
+      [0, 1, 2, 3]
+        .map(
+          i =>
+            `<div class="be"><span class="sw" style="background:${T.bg[i]}">${T.lab(i, B)}</span>` +
+            (i
+              ? `<button data-st="${k}${i - 1}" data-by="-1" aria-label="Start step ${i + 1} one lower">−</button>` +
+                `<input class="bn" type="number" inputmode="numeric" value="${B[i - 1]}" data-sn="${k}${i - 1}" ` +
+                `aria-label="Step ${i + 1} starts at"><button data-st="${k}${i - 1}" data-by="1" aria-label="Start ` +
+                `step ${i + 1} one higher">+</button><em class="un">${T.u.trim()}</em>`
+              : `<em>under ${B[0]}${T.u}</em>`) +
+            `</div>`
+        )
+        .join('') +
+      `
+ `) +
     ` ${bandEnd(k, T.own())}`
   );
 }
@@ -223,29 +263,40 @@ function actFold() {
   return (
     `${all}${switchButton('g7', state.act7, 'Icons on the 7 days table')}<p>Icons show on 24 hours, 5 ` +
     `days, 7 days and My page when the weather suits them. Tap Limits to change what counts as ` +
-    `good.</p>${ownBar(0)}${ownList(
-      0,
-      ACTIVITIES.filter(a => a.own)
-        .map(a => ownRow(0, a))
-        .join('')
-    )}${ACTIVITIES.filter(a => !a.own)
-      .map(a => {
-        const r = activityRules(state.act, a.k),
-          open = activityEditorOpen == a.k,
-          own = !!state.act.lim[a.k];
-        return `<div class="ar1" data-row="${a.k}">${switchButton('act:' + a.k, !state.act.off.includes(a.k), `${activityIcon(a, 24)}${a.n}`)}<button class="lm" data-lims="${a.k}" aria-expanded="${open}" aria-label="Limits for ${a.n}">Limits</button></div>${
-          open
-            ? `<div class="lims">${Object.keys(LIMIT_FIELDS)
-                .filter(f => a[f] != null)
-                .map(f => limRow(a.k, f, r[f]))
-                .join(
-                  ''
-                )}${a.when ? `<p>${a.when}</p>` : ''}${a.k == 'ski' && shownModel ? `<p id="sn">${snowSay(shownModel.gnd, nowMs(), r.back)}</p>` : ''}${a.no ? `<p>${a.no}</p>` : ''}<button class="wide" data-limr="${a.k}"${own ? '' : ' hidden'}>Put back the starting limits</button></div>`
-            : ''
-        }`;
-      })
-      .join('')}
- ` +
+    (`good.</p>${ownBar(0)}` +
+      ownList(
+        0,
+        ACTIVITIES.filter(a => a.own)
+          .map(a => ownRow(0, a))
+          .join('')
+      ) +
+      `` +
+      ACTIVITIES.filter(a => !a.own)
+        .map(a => {
+          const r = activityRules(state.act, a.k),
+            open = activityEditorOpen == a.k,
+            own = !!state.act.lim[a.k];
+          return (
+            `<div class="ar1" data-row="${a.k}">` +
+            switchButton('act:' + a.k, !state.act.off.includes(a.k), `${activityIcon(a, 24)}${a.n}`) +
+            `<button class="lm" data-lims="${a.k}" aria-expanded="${open}" aria-label="Limits for ${a.n}">Limits</button></div>` +
+            (open
+              ? `<div class="lims">` +
+                Object.keys(LIMIT_FIELDS)
+                  .filter(f => a[f] != null)
+                  .map(f => limRow(a.k, f, r[f]))
+                  .join('') +
+                `${a.when ? `<p>${a.when}</p>` : ''}` +
+                (a.k == 'ski' && shownModel
+                  ? `<p id="sn">${snowSay(shownModel.gnd, nowMs(), r.back)}</p>`
+                  : '') +
+                `${a.no ? `<p>${a.no}</p>` : ''}<button class="wide" data-limr="${a.k}"${own ? '' : ' hidden'}>Put back the starting limits</button></div>`
+              : '')
+          );
+        })
+        .join('') +
+      `
+ `) +
     ` <div class="lmr all"><span>Air quality up to, for all of them</span><input type="number" ` +
     `inputmode="numeric" value="${state.act.air}" data-lim="air" aria-label="Air quality up to, for all ` +
     `of them"></div><p>All but stargazing need daylight, and thunderstorms or an official storm warning ` +
@@ -299,11 +350,27 @@ function editSheet(p) {
   return (
     `<div class="sheet"><h2>Edit ${n}<button class="ib" data-do="close" ` +
     `aria-label="Close">${UI_ICONS.x}</button></h2><p class="cap ` +
-    `up">${my ? 'Turn parts on or off. To move one, drag its two lines or tap the arrow.' : 'Turn parts of this page on or off. My page keeps its own list.'}</p>
- ` +
+    (`up">` +
+      (my
+        ? 'Turn parts on or off. To move one, drag its two lines or tap the arrow.'
+        : 'Turn parts of this page on or off. My page keeps its own list.') +
+      `</p>
+ `) +
     ` <div ` +
-    `class="el">${L.map(([k, t], i) => `<div class="er" data-id="${k}">${my ? `<button class="gr" data-grip="${k}" aria-label="Drag ${t}">${UI_ICONS.gr}</button><button class="mv" data-up="${k}" aria-label="Move ${t} up"${i ? '' : ' disabled'}>${UI_ICONS.up}</button>` : ''}${switchButton((my ? 'my:' : 'at:') + k, has(k), t)}</div>`).join('')}</div>
- ` +
+    (`class="el">` +
+      L.map(
+        ([k, t], i) =>
+          `<div class="er" data-id="${k}">` +
+          (my
+            ? `<button class="gr" data-grip="${k}" aria-label="Drag ${t}">${UI_ICONS.gr}</button><button ` +
+              `class="mv" data-up="${k}" aria-label="Move ${t} up"${i ? '' : ' disabled'}>${UI_ICONS.up}</button>`
+            : '') +
+          `` +
+          switchButton((my ? 'my:' : 'at:') + k, has(k), t) +
+          `</div>`
+      ).join('') +
+      `</div>
+ `) +
     ` ${my && !state.first ? `<div class="fold">${switchButton('home', state.home, 'Open the app on My page')}</div>` : ''}<button ` +
     `class="wide" data-do="partReset">${my ? 'Put back the usual order' : 'Show everything'}</button>` +
     `<button class="wide dn" data-do="close">Done</button></div>`
@@ -349,23 +416,32 @@ const jobFold = () => {
     return all + '<p>Off on every screen. Your choices and limits are kept for when you turn it back on.</p>';
   return (
     `${all}<p>They show on 24 hours and My page when the weather calls for ` +
-    `them.</p>${ownBar(1)}${ownList(
-      1,
-      HOUSE_JOBS.filter(j => j.own)
-        .map(j => ownRow(1, j))
-        .join('')
-    )}${HOUSE_JOBS.filter(j => !j.own)
-      .map(
-        j =>
-          `<div class="ar1">${switchButton('job:' + j.k, !state.job.off.includes(j.k), `${jobIcon(j, 24)}${j.n}`)}</div>`
-      )
-      .join('')}${Object.keys(JOB_LIMIT_FIELDS)
-      .map(f => {
-        const [t, u] = JOB_LIMIT_FIELDS[f],
-          v = jobLimit(state.job, f);
-        return `<div class="lmr"><span>${t}</span><input type="number" inputmode="decimal" step="any" value="${u == '°' ? shownDegrees(v) : v}" data-jlim="${f}" aria-label="${t}"><u>${u == '°' ? degreeSign() : u}</u></div>`;
-      })
-      .join('')}`
+    (`them.</p>${ownBar(1)}` +
+      ownList(
+        1,
+        HOUSE_JOBS.filter(j => j.own)
+          .map(j => ownRow(1, j))
+          .join('')
+      ) +
+      `` +
+      HOUSE_JOBS.filter(j => !j.own)
+        .map(
+          j =>
+            `<div class="ar1">${switchButton('job:' + j.k, !state.job.off.includes(j.k), `${jobIcon(j, 24)}${j.n}`)}</div>`
+        )
+        .join('') +
+      `` +
+      Object.keys(JOB_LIMIT_FIELDS)
+        .map(f => {
+          const [t, u] = JOB_LIMIT_FIELDS[f],
+            v = jobLimit(state.job, f);
+          return (
+            `<div class="lmr"><span>${t}</span><input type="number" inputmode="decimal" step="any" ` +
+            `value="${u == '°' ? shownDegrees(v) : v}" data-jlim="${f}" aria-label="${t}">` +
+            `<u>${u == '°' ? degreeSign() : u}</u></div>`
+          );
+        })
+        .join(''))
   );
 };
 function jobChange(e) {
@@ -412,8 +488,21 @@ function settingsSheet(msg = '') {
     `<div class="sheet"><h2>Settings<button class="ib" data-do="close" aria-label="Close ` +
     `settings">${UI_ICONS.x}</button></h2>
   <div class="fold">` +
-    `<h3>Places</h3>${state.places.map((p, i) => `<div class="pl2${i == state.at ? ' on' : ''}"><button data-place="${i}"><b>${p.me ? UI_ICONS.pin : ''}${escapeHtml(p.name || p.zip || 'Your location')}</b><span>${p.me ? 'My location' : escapeHtml(p.zip || '')}</span></button>${state.places.length > 1 ? `<button class="rm" data-rm="${i}" aria-label="Remove ${escapeHtml(p.name || p.zip || 'your location')}">Remove</button>` : ''}</div>`).join('')}
- ` +
+    (`<h3>Places</h3>` +
+      state.places
+        .map(
+          (p, i) =>
+            `<div class="pl2${i == state.at ? ' on' : ''}"><button data-place="${i}">` +
+            `<b>${p.me ? UI_ICONS.pin : ''}${escapeHtml(p.name || p.zip || 'Your location')}</b>` +
+            `<span>${p.me ? 'My location' : escapeHtml(p.zip || '')}</span></button>` +
+            (state.places.length > 1
+              ? `<button class="rm" data-rm="${i}" aria-label="Remove ${escapeHtml(p.name || p.zip || 'your location')}">Remove</button>`
+              : '') +
+            `</div>`
+        )
+        .join('') +
+      `
+ `) +
     ` ${ADD_PLACE_FORM}${USE_LOCATION_BUTTON}<div class="msg" role="status">${msg}</div></div>
   <div ` +
     `class="fold"><h3>Temperature</h3>${switchButton('c', state.c, 'Show in Celsius')}</div>
@@ -431,34 +520,93 @@ function settingsSheet(msg = '') {
     )}<p>${state.look == 'auto' ? 'Automatic follows your device.' : 'Stays this way, whatever your device does.'}</p>` +
     `</div>
  ` +
-    ` ${settingsFold('amt', 'Rain and snow amounts', state.amt.rain && state.amt.snow ? 'Both' : state.amt.rain ? 'Rain' : state.amt.snow ? 'Snow' : 'Off', `<p>Inches for each day, and bars for the next ${HOURS_AHEAD} hours. Each one shows only when some is coming, so summer has rain and winter has mostly snow.</p>${switchButton('rain', state.amt.rain, 'Inches of rain')}${switchButton('snow', state.amt.snow, 'Inches of snow')}`)}
- ` +
+    (` ` +
+      settingsFold(
+        'amt',
+        'Rain and snow amounts',
+        state.amt.rain && state.amt.snow ? 'Both' : state.amt.rain ? 'Rain' : state.amt.snow ? 'Snow' : 'Off',
+        `<p>Inches for each day, and bars for the next ${HOURS_AHEAD} hours. Each one shows only when some ` +
+          `is coming, so summer has rain and winter has mostly snow.</p>` +
+          switchButton('rain', state.amt.rain, 'Inches of rain') +
+          `` +
+          switchButton('snow', state.amt.snow, 'Inches of snow')
+      ) +
+      `
+ `) +
     ` ${settingsFold('act', 'Activities', state.act.show ? `${ACTIVITIES.length - state.act.off.length} of ${ACTIVITIES.length} on` : 'All off', actFold())}
  ` +
-    ` ${settingsFold('jobs', 'House and yard jobs', state.job.show ? `${HOUSE_JOBS.length - state.job.off.length} of ${HOUSE_JOBS.length} on` : 'All off', jobFold())}
- ` +
-    ` ${settingsFold('warn', 'The app’s own warnings', state.warn.ice && state.warn.air ? 'Both' : state.warn.ice ? 'Ice' : state.warn.air ? 'Air' : 'Off', `<p>Official warnings always show, and always come first. These two are the app’s own, worked out from the forecast.</p>${switchButton('w:ice', state.warn.ice, 'Possible ice')}<p>For the next 2 days: rain, or a thaw with snow around, and then ${degreesText(32)} or colder within 12 hours. It can’t see the ground, so no ice warning doesn’t mean the ground is clear.</p>${switchButton('w:air', state.warn.air, 'Unhealthy air')}<p>When the air quality index is over 100 in the next ${HOURS_AHEAD} hours.</p>`)}
- ` +
-    ` ${settingsFold('feels', 'How “feels like” works', 'Wind, sun, humidity', `<p>The big temperatures are weather.gov’s own. “Feels like” is worked out here.</p><p><b>Wind:</b> the wind chill chart up to ${degreesText(50)}, easing to ${SHOW_CELSIUS ? 'about 2' : 3}° off by ${degreesText(80)} in wind over 7 mph.</p><p><b>Sun:</b> over freezing, daytime sun adds up to ${SHOW_CELSIUS ? 'about 3' : 5}°, less with more cloud.</p><p><b>Humidity:</b> counts a little more with each degree over ${degreesText(50)}. From ${degreesText(80)} it is the official heat index.</p>`)}
- ` +
+    (` ` +
+      settingsFold(
+        'jobs',
+        'House and yard jobs',
+        state.job.show ? `${HOUSE_JOBS.length - state.job.off.length} of ${HOUSE_JOBS.length} on` : 'All off',
+        jobFold()
+      ) +
+      `
+ `) +
+    (` ` +
+      settingsFold(
+        'warn',
+        'The app’s own warnings',
+        state.warn.ice && state.warn.air ? 'Both' : state.warn.ice ? 'Ice' : state.warn.air ? 'Air' : 'Off',
+        `<p>Official warnings always show, and always come first. These two are the app’s own, worked out from the forecast.</p>` +
+          switchButton('w:ice', state.warn.ice, 'Possible ice') +
+          (`<p>For the next 2 days: rain, or a thaw with snow around, and then ${degreesText(32)} or colder ` +
+            `within 12 hours. It can’t see the ground, so no ice warning doesn’t mean the ground is clear.</p>`) +
+          switchButton('w:air', state.warn.air, 'Unhealthy air') +
+          `<p>When the air quality index is over 100 in the next ${HOURS_AHEAD} hours.</p>`
+      ) +
+      `
+ `) +
+    (` ` +
+      settingsFold(
+        'feels',
+        'How “feels like” works',
+        'Wind, sun, humidity',
+        `<p>The big temperatures are weather.gov’s own. “Feels like” is worked out here.</p><p><b>Wind:</b> ` +
+          `the wind chill chart up to ${degreesText(50)}, easing to ${SHOW_CELSIUS ? 'about 2' : 3}° off ` +
+          `by ${degreesText(80)} in wind over 7 mph.</p><p><b>Sun:</b> over freezing, daytime sun adds up ` +
+          `to ${SHOW_CELSIUS ? 'about 3' : 5}°, less with more cloud.</p><p><b>Humidity:</b> counts a little ` +
+          `more with each degree over ${degreesText(50)}. From ${degreesText(80)} it is the official heat ` +
+          `index.</p>`
+      ) +
+      `
+ `) +
     ` ${settingsFold('bands', 'Temperature words and colors', state.bands ? 'Changed' : 'Default', bandFold())}
  ` +
     ` ${settingsFold('wbands', 'Wind bands', state.wb ? 'Changed' : 'Default', stepFold('w'))}
  ` +
     ` ${settingsFold('sbands', 'Cloud cover bands', state.sb ? 'Changed' : 'Default', stepFold('s'))}
  ` +
-    ` ${settingsFold(
-      'tabs',
-      'Tabs and pages',
-      state.noTab.length ? `${6 - state.noTab.length} of 6 showing` : 'All showing',
-      `${switchButton('first', state.first, 'My page as the first tab')}${switchButton('ed', state.ed, 'Edit buttons on the pages')}<p>${state.first ? 'The app opens on My page. ' : ''}${state.ed ? 'Hold an edit button for 2 seconds to use it.' : 'With the buttons hidden, tap Edit here instead.'}</p><p>Turn off a tab you don’t use, or tap Edit to choose what it holds.</p>${tabOrder()
-        .map(
-          i =>
-            `<div class="ar1">${switchButton('tab:' + i, !state.noTab.includes(i), TAB_NAMES[i])}${partsOf(i).length > 1 ? `<button class="lm" data-edit="${i}" aria-label="Edit ${TAB_NAMES[i]}">Edit</button>` : ''}</div>`
-        )
-        .join('')}`
-    )}
- ` +
+    (` ` +
+      settingsFold(
+        'tabs',
+        'Tabs and pages',
+        state.noTab.length ? `${6 - state.noTab.length} of 6 showing` : 'All showing',
+        '' +
+          switchButton('first', state.first, 'My page as the first tab') +
+          `` +
+          switchButton('ed', state.ed, 'Edit buttons on the pages') +
+          `<p>${state.first ? 'The app opens on My page. ' : ''}` +
+          (state.ed
+            ? 'Hold an edit button for 2 seconds to use it.'
+            : 'With the buttons hidden, tap Edit here instead.') +
+          `</p><p>Turn off a tab you don’t use, or tap Edit to choose what it holds.</p>` +
+          tabOrder()
+            .map(
+              i =>
+                `<div class="ar1">` +
+                switchButton('tab:' + i, !state.noTab.includes(i), TAB_NAMES[i]) +
+                `` +
+                (partsOf(i).length > 1
+                  ? `<button class="lm" data-edit="${i}" aria-label="Edit ${TAB_NAMES[i]}">Edit</button>`
+                  : '') +
+                `</div>`
+            )
+            .join('')
+      ) +
+      `
+ `) +
     ` ${aboutRow()}${fullRow()}
   <div class="fold"><p>Forecast from weather.gov, the National Weather ` +
     `Service. Air quality is the Copernicus (CAMS) forecast from <a href="https://open-meteo.com/" ` +

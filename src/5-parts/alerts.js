@@ -19,4 +19,22 @@ const alertBar = (A, ms, tz) =>
 const alertSheet = (A, ms, tz) =>
   `<div class="sheet"><h2>Weather warnings<button class="ib" data-do="close" aria-label="Close ` +
   `warnings">${UI_ICONS.x}</button>` +
-  `</h2>${SHOW_CELSIUS && A.some(a => a.parts.some(p => /\bdegrees?\b|°|below zero|wind chill|heat ind|temperature/i.test(p[1]))) ? '<p>These are weather.gov’s own words, so temperatures in them are in Fahrenheit.</p>' : ''}${A.map(a => `<div class="fold al ${alertLevelClass(a.event)}"><h3>${escapeHtml(a.event)}</h3><p>${endWords(a, ms, tz)} ${a.air ? 'This is the app’s own heads-up, from a computer forecast for the area around you.' : `From the National Weather Service${a.office ? ', ' + escapeHtml(a.office) : ''}.`}</p>${a.parts.map(([h, t]) => `${h ? `<h4>${escapeHtml(h)}</h4>` : ''}<div>${escapeHtml(t)}</div>`).join('')}</div>`).join('')}</div>`;
+  (`</h2>` +
+    (SHOW_CELSIUS &&
+    A.some(a => a.parts.some(p => /\bdegrees?\b|°|below zero|wind chill|heat ind|temperature/i.test(p[1])))
+      ? '<p>These are weather.gov’s own words, so temperatures in them are in Fahrenheit.</p>'
+      : '') +
+    `` +
+    A.map(
+      a =>
+        `<div class="fold al ${alertLevelClass(a.event)}"><h3>${escapeHtml(a.event)}</h3><p>${endWords(a, ms, tz)} ` +
+        (a.air
+          ? 'This is the app’s own heads-up, from a computer forecast for the area around you.'
+          : `From the National Weather Service${a.office ? ', ' + escapeHtml(a.office) : ''}.`) +
+        `</p>` +
+        a.parts
+          .map(([h, t]) => `${h ? `<h4>${escapeHtml(h)}</h4>` : ''}<div>${escapeHtml(t)}</div>`)
+          .join('') +
+        `</div>`
+    ).join('') +
+    `</div>`);

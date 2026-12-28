@@ -1,7 +1,7 @@
 # 4 Model: build the one forecast every tab reads
 
 - **Reads:** clean records (stage 2) and tables (stage 3).
-- **Writes:** `buildModel()` in `forecast.js` builds the one dataset. The one on screen is kept in `shownModel`, and functions take it as `M`. The other files add to it or answer questions about it.
+- **Writes:** `buildModel()` in `forecast.js` builds the one dataset. The one on screen is kept in `shownModel`, and functions take it as `model`. The other files add to it or answer questions about it.
 - **Checked by:** "every tab has something on it" and "every tab opens whole at every hour of the day" in `tools/check.py`.
 
 Nothing here draws. A formula belongs here, not in a part.

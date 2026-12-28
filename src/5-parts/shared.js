@@ -54,7 +54,19 @@ function skyIcon(s, night, z = 20) {
   return (
     `<svg class="sk" width="${z}" height="${z}" viewBox="0 0 22 22" role="img" ` +
     `aria-label="${CLOUD_WORDS[l]} ` +
-    `sky">${l == 3 ? '' : `<g transform="${l == 2 ? 'translate(4.5 -1.5) scale(.75)' : l == 1 ? 'translate(1.5 0) scale(.9)' : ''}">${sunp}</g>`}${l >= 2 ? `<path class="cl${l == 3 ? ' dk' : ''}" d="${cl}"/>` : l == 1 ? `<path class="cl" transform="translate(7 9) scale(.6)" d="${cl}"/>` : ''}</svg>`
+    (`sky">` +
+      (l == 3
+        ? ''
+        : `<g transform="` +
+          (l == 2 ? 'translate(4.5 -1.5) scale(.75)' : l == 1 ? 'translate(1.5 0) scale(.9)' : '') +
+          `">${sunp}</g>`) +
+      `` +
+      (l >= 2
+        ? `<path class="cl${l == 3 ? ' dk' : ''}" d="${cl}"/>`
+        : l == 1
+          ? `<path class="cl" transform="translate(7 9) scale(.6)" d="${cl}"/>`
+          : '') +
+      `</svg>`)
   );
 }
 const escapeHtml = s =>

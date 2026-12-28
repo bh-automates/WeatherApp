@@ -41,7 +41,23 @@ function cloudsOf(c) {
       b: 'low',
       c: lo,
       alt,
-      w: `${bl ? `${near} measures cloud ${ft(bl)}, and it covers ${CLOUD_COVER_CODES[bl.a][2]}.` : fc(lo)} ${k == 'ns' ? 'With thick cloud above and steady rain or snow, it’s one deep layer.' : alt == 'st' ? 'It’s too full to be clearly lumpy, and too broken to be one flat sheet.' : alt ? 'By day it could be separate puffs or joined-up rolls.' : lo >= 95 ? 'A full, even cover that low is usually a flat sheet.' : lo >= 50 ? 'Low cloud with gaps is usually lumpy.' : warm ? 'Scattered low cloud on a mild day is usually puffy.' : 'Small low patches in cold or night air are usually lumpy bits.'}`
+      w:
+        '' +
+        (bl ? `${near} measures cloud ${ft(bl)}, and it covers ${CLOUD_COVER_CODES[bl.a][2]}.` : fc(lo)) +
+        ` ` +
+        (k == 'ns'
+          ? 'With thick cloud above and steady rain or snow, it’s one deep layer.'
+          : alt == 'st'
+            ? 'It’s too full to be clearly lumpy, and too broken to be one flat sheet.'
+            : alt
+              ? 'By day it could be separate puffs or joined-up rolls.'
+              : lo >= 95
+                ? 'A full, even cover that low is usually a flat sheet.'
+                : lo >= 50
+                  ? 'Low cloud with gaps is usually lumpy.'
+                  : warm
+                    ? 'Scattered low cloud on a mild day is usually puffy.'
+                    : 'Small low patches in cold or night air are usually lumpy bits.')
     });
   }
   if (md >= 20) {
@@ -51,7 +67,13 @@ function cloudsOf(c) {
         k,
         b: 'mid',
         c: md,
-        w: `${bm ? `${near} measures cloud ${ft(bm)}. ` : ''}${c.md == null ? '' : fc(md)} ${k == 'ns' ? 'With steady rain or snow, it’s thick.' : md >= 75 ? 'That full, it’s usually a smooth sheet.' : 'With gaps, it’s usually patches of small puffs.'}`
+        w:
+          `${bm ? `${near} measures cloud ${ft(bm)}. ` : ''}${c.md == null ? '' : fc(md)} ` +
+          (k == 'ns'
+            ? 'With steady rain or snow, it’s thick.'
+            : md >= 75
+              ? 'That full, it’s usually a smooth sheet.'
+              : 'With gaps, it’s usually patches of small puffs.')
       });
   }
   if (hi >= 20)
@@ -59,7 +81,13 @@ function cloudsOf(c) {
       k: hi >= 75 ? 'cs' : 'ci',
       b: 'high',
       c: hi,
-      w: `${fc(hi)} ${md >= 75 || lo >= 95 ? 'You may not see it past the cloud below.' : hi >= 75 ? `Look for a ring around the ${c.up ? 'sun or moon' : 'moon'}.` : 'Up there it’s all ice, so it looks like wisps.'}`
+      w:
+        `${fc(hi)} ` +
+        (md >= 75 || lo >= 95
+          ? 'You may not see it past the cloud below.'
+          : hi >= 75
+            ? `Look for a ring around the ${c.up ? 'sun or moon' : 'moon'}.`
+            : 'Up there it’s all ice, so it looks like wisps.')
     });
   return done(S0);
   function done(S0) {

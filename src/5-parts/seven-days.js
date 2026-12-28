@@ -56,9 +56,32 @@ function drawSevenDays(model, G) {
   return (
     `<section id="seven"><h2>7 days by time of day</h2><table class="grid${G ? ' gA' : ''}"><thead><tr>` +
     `<th><span class="vh">Day</span>` +
-    `</th>${model.parts.map((p, i) => `<th scope="col" class="${i == model.curP ? 'cur' : ''}">${p[0]}<small><b>${capitalizeFirst(p[4])}</b> ${p[1]}</small></th>`).join('')}${G ? '<th scope="col" class="gh">Good<small>to do</small></th>' : ''}</tr>` +
+    (`</th>` +
+      model.parts
+        .map(
+          (p, i) =>
+            `<th scope="col" class="${i == model.curP ? 'cur' : ''}">${p[0]}<small><b>${capitalizeFirst(p[4])}</b> ${p[1]}</small></th>`
+        )
+        .join('') +
+      `` +
+      (G ? '<th scope="col" class="gh">Good<small>to do</small></th>' : '') +
+      `</tr>`) +
     `</thead>` +
-    `<tbody>${model.days.map((d, i) => (d ? `<tr><th scope="row">${i ? shortDay(d.d).replace(' ', ' <br>') : 'Today'}${d.uv == null ? '' : `<span class="dUV">${uvTag(d.uv)}</span>`}</th>${d.per.map((p, j) => sevenDayCell(p, wl - wd * 0.14, wd * 1.24, `gw${i}${j}`)).join('')}${G ? G[i] : ''}</tr>` : '')).join('')}</tbody>` +
+    (`<tbody>` +
+      model.days
+        .map((d, i) =>
+          d
+            ? `<tr><th scope="row">` +
+              (i ? shortDay(d.d).replace(' ', ' <br>') : 'Today') +
+              `` +
+              (d.uv == null ? '' : `<span class="dUV">${uvTag(d.uv)}</span>`) +
+              `</th>` +
+              d.per.map((p, j) => sevenDayCell(p, wl - wd * 0.14, wd * 1.24, `gw${i}${j}`)).join('') +
+              `${G ? G[i] : ''}</tr>`
+            : ''
+        )
+        .join('') +
+      `</tbody>`) +
     `</table></section>`
   );
 }

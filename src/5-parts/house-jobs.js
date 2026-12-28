@@ -14,7 +14,13 @@ function drawBestTimesAhead(model, o) {
     const b = !r && L.slice().sort((x, z) => z[1].e - z[1].a - (x[1].e - x[1].a))[0];
     return (
       `<div class="la${r || b ? '' : ' no'}"><b>${t}</b><span>` +
-      `<strong>${r ? `${r.a == 0 ? 'Now' : 'Best'} ${windowText(r)}, ${degs(model, r)}` : b ? `${b[0].n} ${spanN(b[1])}` : y}</strong>${b && y ? `<small>${y}</small>` : ''}${ico(d)}</span>` +
+      (`<strong>` +
+        (r
+          ? `${r.a == 0 ? 'Now' : 'Best'} ${windowText(r)}, ${degs(model, r)}`
+          : b
+            ? `${b[0].n} ${spanN(b[1])}`
+            : y) +
+        `</strong>${b && y ? `<small>${y}</small>` : ''}${ico(d)}</span>`) +
       `</div>`
     );
   };
@@ -81,7 +87,8 @@ function drawBestTimesAhead(model, o) {
         ? `Do it before the weekend. Best is ${say(early.d)}.`
         : 'Neither day is good for long outside.';
       s = early
-        ? `${capitalize(say(early.d))} ${spanN(early)}, ${degs(model, early)}. ${dayNameOf(sat)}: ${(whyNot(model, o, sat) || 'no good stretch').replace(/^./, c => c.toLowerCase())}`
+        ? `${capitalize(say(early.d))} ${spanN(early)}, ${degs(model, early)}. ${dayNameOf(sat)}: ` +
+          (whyNot(model, o, sat) || 'no good stretch').replace(/^./, c => c.toLowerCase())
         : whyNot(model, o, sat);
     } else if (n(a) > n(b) + 2) {
       v = `Do it ${say(sat) == 'tomorrow' ? 'Saturday' : say(sat)}. ${because(sun)}`;

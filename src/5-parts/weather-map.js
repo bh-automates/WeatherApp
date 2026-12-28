@@ -15,7 +15,10 @@ function weatherMap(model, at, W, H, o) {
     n = model.now,
     lay = fc ? 'fronts' : B;
   const lines = !fc && !sat && st ? isobars(st.g, V, C.used) : '',
-    body = `${lines}${wind ? (st ? windArrows(st.w, V, C.used) : '') : A.F.map(f => frontLine(f, V)).join('')}${wind || sat ? '' : cityDots(V, C.used, !near)}${C.s}${youDot(V, at)}`;
+    body =
+      `${lines}` +
+      (wind ? (st ? windArrows(st.w, V, C.used) : '') : A.F.map(f => frontLine(f, V)).join('')) +
+      `${wind || sat ? '' : cityDots(V, C.used, !near)}${C.s}${youDot(V, at)}`;
   const tag = fc
     ? `${D[i].n}${/morning|evening|afternoon|night/.test(A.part || '') ? ' ' + A.part : ''}, forecast`
     : sat
@@ -62,7 +65,13 @@ function weatherMap(model, at, W, H, o) {
       .join('')}</div>
  ` +
     ` <p ` +
-    `class="arn">${T.c}</p>${wind ? `<div class="fk0">${WIND_ARROW_BANDS.map(c => `<span><i class="${c[1]}"></i>${c[2]}</span>`).join('')}</div>` : frontKey(new Set(A.F.map(f => f.k)))}<p ` +
+    (`class="arn">${T.c}</p>` +
+      (wind
+        ? `<div class="fk0">` +
+          WIND_ARROW_BANDS.map(c => `<span><i class="${c[1]}"></i>${c[2]}</span>`).join('') +
+          `</div>`
+        : frontKey(new Set(A.F.map(f => f.k)))) +
+      `<p `) +
     `class="cap">${wait || more}${fc ? ' Clouds and wind are for now only.' : ''}</p></section>`
   );
 }
@@ -182,7 +191,11 @@ function centers(A, V, at) {
       used.push([x, y]);
       o.push(
         `<g class="hl0 ${c == 'H' ? 'hh' : 'll'}"><text x="${x.toFixed(1)}" y="${(y + 7).toFixed(1)}" ` +
-          `font-size="${22 * k}">${c}</text>${h.p ? `<text x="${x.toFixed(1)}" y="${(y + 7 + 12.5 * k).toFixed(1)}" font-size="${11.5 * Math.min(k, 1.2)}">${pressureNumber(h.p)}</text>` : ''}</g>`
+          (`font-size="${22 * k}">${c}</text>` +
+            (h.p
+              ? `<text x="${x.toFixed(1)}" y="${(y + 7 + 12.5 * k).toFixed(1)}" font-size="${11.5 * Math.min(k, 1.2)}">${pressureNumber(h.p)}</text>`
+              : '') +
+            `</g>`)
       );
     }
   if (me) used.push(me);

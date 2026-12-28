@@ -56,23 +56,28 @@ const OWN_PAGES = {
   <p class="cap up">Or start from one of these. Tap + to ` +
         `add it as it is, or tap its name to change it first.</p>
  ` +
-        ` ${(AD ? JOB_LIBRARY : ACTIVITY_LIBRARY)
-          .map(
-            ([g, L]) =>
-              `<h4>${g}</h4>${L.map(([k]) => {
-                const x = libItem(AD, k),
-                  on = mine.has(k);
-                return itemRow(
-                  x.ic,
-                  x.n,
-                  ruleSay(x, AD),
-                  `lib:${k}`,
-                  `<button class="plus${on ? ' on' : ''}" data-own="${on ? 'has' : 'add'}:${k}" aria-label="${on ? x.n + ' is on your list. Change it' : 'Add ' + x.n}">${on ? '✓' : '+'}</button>`
-                );
-              }).join('')}`
-          )
-          .join('')}
- ` +
+        (` ` +
+          (AD ? JOB_LIBRARY : ACTIVITY_LIBRARY)
+            .map(
+              ([g, L]) =>
+                `<h4>${g}</h4>` +
+                L.map(([k]) => {
+                  const x = libItem(AD, k),
+                    on = mine.has(k);
+                  return itemRow(
+                    x.ic,
+                    x.n,
+                    ruleSay(x, AD),
+                    `lib:${k}`,
+                    `<button class="plus${on ? ' on' : ''}" data-own="${on ? 'has' : 'add'}:${k}" aria-label="` +
+                      (on ? x.n + ' is on your list. Change it' : 'Add ' + x.n) +
+                      `">${on ? '✓' : '+'}</button>`
+                  );
+                }).join('')
+            )
+            .join('') +
+          `
+ `) +
         ` <button class="wide" data-own="code">Add from a code someone sent</button>`)
     );
   },
@@ -81,13 +86,18 @@ const OWN_PAGES = {
     return (
       sheetTopBar('Duplicate one') +
       (`<p class="cap up">Your copy starts with the same rule. The one you copy stays as it ` +
-        `is.</p>${L.filter(x => x.own)
-          .concat(L.filter(x => !x.own))
-          .map(
-            x =>
-              `<div class="rw"><button class="rb" data-own="copy:${x.k}">${iconSvg(x.own ? x.ic : x.k)}<span><b>${x.n}</b><small>${AD && !x.own ? jobText(x.k, state.job) : ruleSay(AD || x.own ? x : activityRules(state.act, x.k), AD)}</small></span><em>${BACK_ICON}</em></button></div>`
-          )
-          .join('')}`)
+        (`is.</p>` +
+          L.filter(x => x.own)
+            .concat(L.filter(x => !x.own))
+            .map(
+              x =>
+                `<div class="rw"><button class="rb" data-own="copy:${x.k}">${iconSvg(x.own ? x.ic : x.k)}<span><b>${x.n}</b><small>` +
+                (AD && !x.own
+                  ? jobText(x.k, state.job)
+                  : ruleSay(AD || x.own ? x : activityRules(state.act, x.k), AD)) +
+                `</small></span><em>${BACK_ICON}</em></button></div>`
+            )
+            .join('')))
     );
   },
   form() {
@@ -99,7 +109,13 @@ const OWN_PAGES = {
       ICON_GROUPS.map(
         ([t, L]) =>
           `<h4>${t}</h4><div ` +
-          `class="gd">${L.map(k => `<button data-own="ic:${k}" class="${k == FORM_STATE.x.ic ? 'on' : ''}" aria-label="${k}" aria-pressed="${k == FORM_STATE.x.ic}">${iconSvg(k, 27)}</button>`).join('')}</div>`
+          (`class="gd">` +
+            L.map(
+              k =>
+                `<button data-own="ic:${k}" class="${k == FORM_STATE.x.ic ? 'on' : ''}" aria-label="${k}" ` +
+                `aria-pressed="${k == FORM_STATE.x.ic}">${iconSvg(k, 27)}</button>`
+            ).join('') +
+            `</div>`)
       ).join('')
     );
   },
@@ -112,7 +128,11 @@ const OWN_PAGES = {
       (`<p class="cap up">Send these to someone, or to your other phone or ` +
         `computer.</p>${A.map(([t, x]) => pickRow(`pick:${x.k}`, SR.has(x.k), x, t == 'job')).join('')}
  ` +
-        ` ${n ? `<button class="wide dn" data-own="send">Send the link</button><button class="wide" data-own="copycode">Copy it as a code</button>` : '<p class="cap">Turn on at least one to share it.</p>'}<p ` +
+        (` ` +
+          (n
+            ? `<button class="wide dn" data-own="send">Send the link</button><button class="wide" data-own="copycode">Copy it as a code</button>`
+            : '<p class="cap">Turn on at least one to share it.</p>') +
+          `<p `) +
         `class="cap">The link holds only ${n == 1 ? 'this item' : 'these items'}. Your places and other ` +
         `settings aren’t in it. Someone without the app gets the app along with ${n == 1 ? 'it' : 'them'}. ` +
         `On an iPhone with the app on its home screen, send the code instead, because links open in Safari ` +
@@ -125,10 +145,28 @@ const OWN_PAGES = {
       sheetTopBar(`Add ${GT.L.length == 1 ? 'this' : 'these ' + GT.L.length}?`, SHEET_STACK.length) +
       (`<p class="cap up">Someone shared ${GT.L.length == 1 ? 'this' : 'these'} with you. Nothing is added ` +
         `until you say ` +
-        `so.</p>${GT.L.map(([t, x], i) => pickRow(`want:${i}`, GT.on[i], x, t == 'job', GT.had[i] ? 'Already on your list' : t == 'job' ? 'House and yard job' : 'Activity')).join('')}
- ` +
+        (`so.</p>` +
+          GT.L.map(([t, x], i) =>
+            pickRow(
+              `want:${i}`,
+              GT.on[i],
+              x,
+              t == 'job',
+              GT.had[i] ? 'Already on your list' : t == 'job' ? 'House and yard job' : 'Activity'
+            )
+          ).join('') +
+          `
+ `) +
         ` <button class="wide dn" ` +
-        `data-own="take"${n ? '' : ' disabled'}>${n == GT.L.length && n > 1 ? (n == 2 ? 'Add both' : `Add all ${n}`) : n == 1 ? 'Add it' : `Add ${n}`}</button>` +
+        (`data-own="take"${n ? '' : ' disabled'}>` +
+          (n == GT.L.length && n > 1
+            ? n == 2
+              ? 'Add both'
+              : `Add all ${n}`
+            : n == 1
+              ? 'Add it'
+              : `Add ${n}`) +
+          `</button>`) +
         `<button class="wide" data-do="close">Not now</button>`)
     );
   },
@@ -305,7 +343,18 @@ function formBody() {
       (`<details class="fold" data-k="xtra"><summary><h3>More ` +
         `limits<span>${['g', 'dew', 'sky', 'air', 'snow', 'moon'].filter(f => x[f] != null).length + (x.sea ? 1 : 0) || 'None'} ` +
         `set</span></h3>` +
-        `</summary>${oneNumberRow('g', 'Gusts up to', 'mph')}${oneNumberRow('dew', 'Dew point up to', deg)}${twoNumberRow('sky', 'Cloud', '%')}${oneNumberRow('air', 'Air quality up to', '')}${x.lit == 'night' ? oneNumberRow('moon', 'Moon lit up to', '%') : ''}${j ? '' : oneNumberRow('snow', 'Snow on the ground, at least', 'in') + (x.snow ? oneNumberRow('melt', 'Snow lost to melting, up to', '%') + oneNumberRow('back', 'Look back over', 'days', '5') : '') + `<button class="tg" role="switch" aria-checked="${!!x.sea}" data-own="sea"><span>It’s on the water</span><i></i></button>`}</details>`)
+        (`</summary>${oneNumberRow('g', 'Gusts up to', 'mph')}${oneNumberRow('dew', 'Dew point up to', deg)}${twoNumberRow('sky', 'Cloud', '%')}${oneNumberRow('air', 'Air quality up to', '')}` +
+          (x.lit == 'night' ? oneNumberRow('moon', 'Moon lit up to', '%') : '') +
+          `` +
+          (j
+            ? ''
+            : oneNumberRow('snow', 'Snow on the ground, at least', 'in') +
+              (x.snow
+                ? oneNumberRow('melt', 'Snow lost to melting, up to', '%') +
+                  oneNumberRow('back', 'Look back over', 'days', '5')
+                : '') +
+              `<button class="tg" role="switch" aria-checked="${!!x.sea}" data-own="sea"><span>It’s on the water</span><i></i></button>`) +
+          `</details>`))
     : x.ty == 'ev'
       ? selectRow(
           'e',
@@ -356,9 +405,10 @@ function formBody() {
     `autocomplete="off"></label><div><small>Icon</small><button class="icb" data-own="icons" ` +
     `aria-label="Change the icon">${iconSvg(x.ic, 26)}${BACK_ICON}</button></div></div>
  ` +
-    ` ${
-      j
-        ? `<h4>When should it show?</h4><div class="sg" role="group" aria-label="When should it show">${[
+    (` ` +
+      (j
+        ? `<h4>When should it show?</h4><div class="sg" role="group" aria-label="When should it show">` +
+          [
             ['good', 'Good weather'],
             ['ev', 'Bad weather'],
             ['dry', 'Dry spell']
@@ -367,15 +417,28 @@ function formBody() {
               ([k, t]) =>
                 `<button data-own="ty:${k}" class="${k == x.ty ? 'on' : ''}" aria-pressed="${k == x.ty}">${t}</button>`
             )
-            .join(
-              ''
-            )}</div><p class="cap">${{ good: 'On days that suit it, like washing the car.', ev: 'Before, during or after rain, snow, wind, cold, heat or storms.', dry: 'When little rain is coming, like watering.' }[x.ty]}</p>`
-        : '<h4>What counts as good</h4>'
-    }
- ` +
+            .join('') +
+          `</div><p class="cap">` +
+          {
+            good: 'On days that suit it, like washing the car.',
+            ev: 'Before, during or after rain, snow, wind, cold, heat or storms.',
+            dry: 'When little rain is coming, like watering.'
+          }[x.ty] +
+          `</p>`
+        : '<h4>What counts as good</h4>') +
+      `
+ `) +
     ` <div ` +
-    `class="fr">${F}${j ? oneNumberRow('rest', 'Once ticked off, keep it away for', 'days', '0') : ''}</div>${good ? '<p class="cap">Leave a box empty if it doesn’t matter. Dry means no rain or snow, and a chance of 30% or less.</p>' : ''}${FORM_STATE.note ? `<p class="cap">${FORM_STATE.note}</p>` : ''}
- ` +
+    (`class="fr">${F}` +
+      (j ? oneNumberRow('rest', 'Once ticked off, keep it away for', 'days', '0') : '') +
+      `</div>` +
+      (good
+        ? '<p class="cap">Leave a box empty if it doesn’t matter. Dry means no rain or snow, and a chance of 30% or less.</p>'
+        : '') +
+      `` +
+      (FORM_STATE.note ? `<p class="cap">${FORM_STATE.note}</p>` : '') +
+      `
+ `) +
     ` <div class="ft"><p class="pv" id="wk" role="status"></p><p class="msg err" role="alert"></p>` +
     `<button class="wide dn" ` +
     `data-own="save">${FORM_STATE.k ? 'Save' : j ? 'Add to my jobs' : 'Add to my activities'}</button>` +

@@ -137,7 +137,13 @@ function pageHead(p, src, L) {
   const head =
     `<header><button class="pl" data-do="settings" aria-label="Change place">` +
     `<b>${p.me ? UI_ICONS.pin : ''}${escapeHtml(p.name || p.zip || 'Your location')}</b>` +
-    `<span>${state.busy && src && nowMs() - src.at > 20 * 6e4 ? `saved ${timeStamp(src.at)}` + (shownModel && inTimeZone(src.tz)(src.at).d == shownModel.nd ? ', updating…' : '') : escapeHtml(p.zip ? p.zip + ', ' : '') + (state.busy ? 'updating…' : src ? 'updated ' + timeStamp(src.at) : 'not loaded yet')}</span>` +
+    (`<span>` +
+      (state.busy && src && nowMs() - src.at > 20 * 6e4
+        ? `saved ${timeStamp(src.at)}` +
+          (shownModel && inTimeZone(src.tz)(src.at).d == shownModel.nd ? ', updating…' : '')
+        : escapeHtml(p.zip ? p.zip + ', ' : '') +
+          (state.busy ? 'updating…' : src ? 'updated ' + timeStamp(src.at) : 'not loaded yet')) +
+      `</span>`) +
     `</button>${dt}<button class="ib${state.busy ? ' spin' : ''}" data-do="refresh" ` +
     `aria-label="Refresh">${UI_ICONS.re}<span class="lb">Refresh</span></button><button class="ib" ` +
     `data-do="share" aria-label="Share a picture">${UI_ICONS.sh}<span class="lb">Share</span></button>` +
@@ -150,7 +156,17 @@ function loadingPage(head) {
   return (
     head +
     (`<main ` +
-      `class="load">${state.busy ? 'Getting the forecast from weather.gov…' : `<div>${state.err == 'far' ? 'weather.gov has no forecast for this spot. It covers the United States only.' : state.err ? 'weather.gov didn’t answer. Check your connection, then try again.' : 'No forecast on this device yet.'}</div><button data-do="refresh">Try again</button>`}</main>`)
+      (`class="load">` +
+        (state.busy
+          ? 'Getting the forecast from weather.gov…'
+          : `<div>` +
+            (state.err == 'far'
+              ? 'weather.gov has no forecast for this spot. It covers the United States only.'
+              : state.err
+                ? 'weather.gov didn’t answer. Check your connection, then try again.'
+                : 'No forecast on this device yet.') +
+            `</div><button data-do="refresh">Try again</button>`) +
+        `</main>`))
   );
 }
 // a note under the bar when the forecast is old, the service is not answering, or warnings cannot be checked
@@ -185,12 +201,15 @@ function pageKit(p, src, L, head) {
     W = `<div id="wh">${drawSafely(drawWheel, shownModel, state.sel)}</div>`;
   const nav =
     `<nav ` +
-    `aria-label="Views">${tabsShown()
-      .map(
-        i =>
-          `<button data-tab="${i}" class="${i == state.tab ? 'on' : ''}"${i == state.tab ? ' aria-current="page"' : ''}>${UI_ICONS.tabs[i]}${TAB_NAMES[i]}</button>`
-      )
-      .join('')}</nav>`;
+    (`aria-label="Views">` +
+      tabsShown()
+        .map(
+          i =>
+            `<button data-tab="${i}" ` +
+            `class="${i == state.tab ? 'on' : ''}"${i == state.tab ? ' aria-current="page"' : ''}>${UI_ICONS.tabs[i]}${TAB_NAMES[i]}</button>`
+        )
+        .join('') +
+      `</nav>`);
   const top = bar + warn,
     where = { lat: src.lat, lon: src.lon },
     ms = Math.floor(nowMs() / 6e4) * 6e4,

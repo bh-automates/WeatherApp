@@ -67,7 +67,19 @@ function airCurve(model, W = 360, Hh = 84) {
   return (
     `<div class="cv"><h3>Air quality${airHead(hours)}</h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
     `aria-label="Air quality, next ${HOURS_AHEAD} hours, ` +
-    `highest ${hours[p].air}, ${airBandOf(hours[p].air)[1].toLowerCase()}">${B.map(b => `<rect class="ab0" x="0" y="${f(b.y0)}" width="${f(end)}" height="${f(b.y1 - b.y0)}" fill="${b.c}"/>`).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>${W - end < 80 ? '' : `<text x="${f((end + W) / 2)}" y="${f(Hh / 2 + 8)}">Not given yet</text>`}`}${hourAxis(hours, W, Hh)}${B.map(name).join('')}${runs.map(q => `<path class="ka li" d="M${q.map(z => z.map(f).join(' ')).join('L')}"/>`).join('')}<text ` +
+    (`highest ${hours[p].air}, ${airBandOf(hours[p].air)[1].toLowerCase()}">` +
+      B.map(
+        b =>
+          `<rect class="ab0" x="0" y="${f(b.y0)}" width="${f(end)}" height="${f(b.y1 - b.y0)}" fill="${b.c}"/>`
+      ).join('') +
+      `` +
+      (W - end < 12
+        ? ''
+        : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>` +
+          (W - end < 80 ? '' : `<text x="${f((end + W) / 2)}" y="${f(Hh / 2 + 8)}">Not given yet</text>`)) +
+      `${hourAxis(hours, W, Hh)}${B.map(name).join('')}` +
+      runs.map(q => `<path class="ka li" d="M${q.map(z => z.map(f).join(' ')).join('L')}"/>`).join('') +
+      `<text `) +
     `class="pk" x="${f(px)}" y="${f(py)}">${hours[p].air}</text></svg></div>`
   );
 }

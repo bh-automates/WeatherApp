@@ -37,17 +37,44 @@ function baroCard(model) {
       ? ''
       : `<svg class="bch" viewBox="0 0 ${W} ${H + 20}" role="img" aria-label="Air pressure over the last ` +
         `hours and the next ` +
-        `24">${hours.map(x => `<path class="gl" d="M${X(x.ms).toFixed(1)} 4V${H}"/>${X(x.ms) > 16 && X(x.ms) < W - 16 ? `<text x="${X(x.ms).toFixed(1)}" y="${H + 15}">${x.h ? 'Noon' : shortDay(x.d)}</text>` : ''}`).join('')}${past.length > 1 ? `<path class="ln0" d="${L(past)}"/>` : ''}${next.length > 1 ? `<path class="ln0 dots" d="${L(next)}"/>` : ''}<circle ` +
+        (`24">` +
+          hours
+            .map(
+              x =>
+                `<path class="gl" d="M${X(x.ms).toFixed(1)} 4V${H}"/>` +
+                (X(x.ms) > 16 && X(x.ms) < W - 16
+                  ? `<text x="${X(x.ms).toFixed(1)}" y="${H + 15}">${x.h ? 'Noon' : shortDay(x.d)}</text>`
+                  : '')
+            )
+            .join('') +
+          `` +
+          (past.length > 1 ? `<path class="ln0" d="${L(past)}"/>` : '') +
+          `` +
+          (next.length > 1 ? `<path class="ln0 dots" d="${L(next)}"/>` : '') +
+          `<circle `) +
         `cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="5"/><text class="pk" ` +
         `x="${Math.min(W - 16, Math.max(16, nx)).toFixed(1)}" ` +
-        `y="${((far && pk[1] > z.now[1]) || ny < 24 ? ny + 20 : ny - 11).toFixed(1)}">Now</text>${far ? `<text class="pk" x="${Math.min(W - 18, X(pk[0])).toFixed(1)}" y="${(pk[1] > z.now[1] ? Y(pk[1]) - 7 : Y(pk[1]) + 17).toFixed(1)}">${pressureNumber(pk[1])}</text>` : ''}</svg>`;
+        (`y="` +
+          ((far && pk[1] > z.now[1]) || ny < 24 ? ny + 20 : ny - 11).toFixed(1) +
+          `">Now</text>` +
+          (far
+            ? `<text class="pk" x="${Math.min(W - 18, X(pk[0])).toFixed(1)}" y="` +
+              (pk[1] > z.now[1] ? Y(pk[1]) - 7 : Y(pk[1]) + 17).toFixed(1) +
+              `">${pressureNumber(pk[1])}</text>`
+            : '') +
+          `</svg>`);
   return foldSec(
     'baro',
     'Air pressure',
     `<div class="bar0"><b>${pressureNumber(z.now[1])}</b>` +
       `<small>${SHOW_CELSIUS ? 'millibars' : `inches<br>${Math.round(z.now[1])} mb`}</small>${z.word ? `<span>${baroWay(z.d3)}${z.word}</span>` : ''}</div>` +
       `<p class="bsay">${baroSay(z)}</p>${svg}<p ` +
-      `class="cap">${z.has ? `Measured at ${clockText(q.h + q.m / 60)}, ${distanceText(model.stn.mi)} away.${z.F.length ? ' The dots are a computer forecast.' : ' The forecast line didn’t come through.'}` : 'A computer forecast. No station nearby has a fresh reading.'}</p>`,
+      (`class="cap">` +
+        (z.has
+          ? `Measured at ${clockText(q.h + q.m / 60)}, ${distanceText(model.stn.mi)} away.` +
+            (z.F.length ? ' The dots are a computer forecast.' : ' The forecast line didn’t come through.')
+          : 'A computer forecast. No station nearby has a fresh reading.') +
+        `</p>`),
     pressureText(z.now[1]) + (z.word ? ', ' + z.word.toLowerCase() : '')
   );
 }
@@ -76,7 +103,11 @@ function pressCurve(model, W = 360, Hh = 84) {
     `<div class="cv"><h3>Air pressure<span>${pressureText(z.now[1])} ` +
     `now${z.word ? ', ' + z.word.toLowerCase() : ''}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" ` +
     `role="img" aria-label="Air pressure, next ${HOURS_AHEAD} hours, from ${pressureText(lo[1])} ` +
-    `to ${pressureText(hi[1])}">${W - end < 12 ? '' : `<rect class="nay" x="${end.toFixed(1)}" y="6" width="${(W - end).toFixed(1)}" height="${Hh - 6}" rx="4"/>`}${hourAxis(hours, W, Hh)}<path ` +
+    (`to ${pressureText(hi[1])}">` +
+      (W - end < 12
+        ? ''
+        : `<rect class="nay" x="${end.toFixed(1)}" y="6" width="${(W - end).toFixed(1)}" height="${Hh - 6}" rx="4"/>`) +
+      `${hourAxis(hours, W, Hh)}<path `) +
     `class="kp li" ` +
     `d="M${K.map(p => X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('L')}"/>${t(hi, -6)}${hi[1] - lo[1] >= 1.5 ? t(lo, Hh < 50 ? 12 : 15) : ''}</svg>` +
     `</div>`

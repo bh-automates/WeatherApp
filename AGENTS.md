@@ -55,5 +55,5 @@ says what changed for the reader, push to `main`, and wait for GitHub's run of t
 
 ## Known leftovers
 
-- Names inside functions are short, about 90 lines are still long, and `aboutOf` in `6-pages` does more than one job.
+- Inside functions only the forecast (`model`), the place, the hours and the place's key have full names; other names are short.
 - `styles` is five files in a fixed order, not one per part. `src/styles/README.md` says where each part's rules are, and why.

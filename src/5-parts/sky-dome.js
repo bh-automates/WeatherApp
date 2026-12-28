@@ -226,12 +226,46 @@ function skyView(model, ms, at, tz, o = {}) {
  ` +
     ` <p class="cap up fl"><b>You’re facing ${w}.</b> Tap to turn the sky.</p><div class="fc" ` +
     `role="group" aria-label="The way you ` +
-    `face">${DOME_DIRECTION_LETTERS.map((n, k) => `<button data-face="${k * 45}" class="${k * 45 == face ? 'on' : ''}" aria-label="Face ${DOME_DIRECTION_WORDS[k]}"${k * 45 == face ? ' aria-pressed="true"' : ''}>${n}</button>`).join('')}</div>` +
+    (`face">` +
+      DOME_DIRECTION_LETTERS.map(
+        (n, k) =>
+          `<button data-face="${k * 45}" class="${k * 45 == face ? 'on' : ''}" ` +
+          `aria-label="Face ${DOME_DIRECTION_WORDS[k]}"${k * 45 == face ? ' aria-pressed="true"' : ''}>${n}</button>`
+      ).join('') +
+      `</div>`) +
     `<div ` +
-    `class="dw">${drawDome(S, face, o.cl ? domeClouds(cl, face, 'dq') : '')}${cl && o.cl != null ? `<button class="ccb" data-do="clouds" aria-pressed="${!!o.cl}" aria-label="Clouds over the stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.6 4.3 4.3 0 0 0 7 18Z"/>${o.cl ? '' : '<path d="M4 4l16 17"/>'}</svg>${o.cl ? 'Hide' : 'Show'}</button>` : ''}</div>` +
+    (`class="dw">` +
+      drawDome(S, face, o.cl ? domeClouds(cl, face, 'dq') : '') +
+      `` +
+      (cl && o.cl != null
+        ? `<button class="ccb" data-do="clouds" aria-pressed="${!!o.cl}" aria-label="Clouds over the stars">` +
+          `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.6 ` +
+          `4.3 4.3 0 0 0 7 ` +
+          `18Z"/>${o.cl ? '' : '<path d="M4 4l16 17"/>'}</svg>${o.cl ? 'Hide' : 'Show'}</button>`
+        : '') +
+      `</div>`) +
     `</div>
   <div ` +
-    `class="upl">${foldSec('look', `Where to look, facing ${w}`, `<ul class="ups">${up.map(c => `<li><b>${c.n}</b>${CONSTELLATION_NICKNAMES[c.n] ? `, ${CONSTELLATION_NICKNAMES[c.n]}` : ''}: ${place(c)}</li>`).join('')}${S.planets.map(p => `<li><b>${p.n}</b>, a planet: ${place({ mean: p.alt, az: p.az })}</li>`).join('')}</ul>`)}</div>`;
+    (`class="upl">` +
+      foldSec(
+        'look',
+        `Where to look, facing ${w}`,
+        `<ul class="ups">` +
+          up
+            .map(
+              c =>
+                `<li><b>${c.n}</b>` +
+                (CONSTELLATION_NICKNAMES[c.n] ? `, ${CONSTELLATION_NICKNAMES[c.n]}` : '') +
+                `: ${place(c)}</li>`
+            )
+            .join('') +
+          `` +
+          S.planets
+            .map(p => `<li><b>${p.n}</b>, a planet: ${place({ mean: p.alt, az: p.az })}</li>`)
+            .join('') +
+          `</ul>`
+      ) +
+      `</div>`);
   return o.bare ? out : `<section id="stars">${out}</section>`;
 }
 // the whole sky again, small enough for a round picture: the brighter stars, the best known constellations,
@@ -251,13 +285,27 @@ function domeMini(S, face, over = '') {
       2.3
     )}</g>` +
     `<path class="cl0" ` +
-    `d="${conLines({ con: S.con.filter(c => c.up > 0.6 && FAMOUS_CONSTELLATIONS.indexOf(c.n) >= 0 && FAMOUS_CONSTELLATIONS.indexOf(c.n) < 14) }, pr)}"/>${S.planets
-      .filter(p => p.alt > 0)
-      .map(p => {
-        const a = pr(p);
-        return `<circle class="plt" cx="${f(a.x)}" cy="${f(a.y)}" r="9"/>`;
-      })
-      .join('')}${m ? moonGroup(S.moon.age, f(m.x), f(m.y), 21, 0) : ''}${over}</svg>`
+    (`d="` +
+      conLines(
+        {
+          con: S.con.filter(
+            c =>
+              c.up > 0.6 && FAMOUS_CONSTELLATIONS.indexOf(c.n) >= 0 && FAMOUS_CONSTELLATIONS.indexOf(c.n) < 14
+          )
+        },
+        pr
+      ) +
+      `"/>` +
+      S.planets
+        .filter(p => p.alt > 0)
+        .map(p => {
+          const a = pr(p);
+          return `<circle class="plt" cx="${f(a.x)}" cy="${f(a.y)}" r="9"/>`;
+        })
+        .join('') +
+      `` +
+      (m ? moonGroup(S.moon.age, f(m.x), f(m.y), 21, 0) : '') +
+      `${over}</svg>`)
   );
 }
 // the Sky page: clouds, the Moon and the stars, a row each. on: which parts are switched on

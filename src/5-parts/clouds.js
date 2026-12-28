@@ -311,7 +311,31 @@ const cloudInk = id => {
     rad = (n, x, y, ...s) =>
       `<radialGradient id="${id}${n}" cx="${x}" cy="${y}" r=".5" fx="${x}" ` +
       `fy="${y}">${s.map(([o, c, a]) => `<stop offset="${o}" class="${c}" stop-opacity="${a}"/>`).join('')}</radialGradient>`;
-  return `<defs>${lin('b', [0, 'g1'], [0.5, 'g2'], [1, 'g3'])}${lin('bd', [0, 'g3', 0], [0.22, 'g3', 0.9], [0.55, 'g3', 1], [0.8, 'g4', 0.8], [1, 'g4', 0])}${lin('bk', [0, 'g4', 0], [0.16, 'g4', 0.95], [0.6, 'g5', 1], [0.8, 'g5', 0.75], [1, 'g5', 0])}${rad('h', 0.44, 0.4, [0, 'g1', 0.95], [0.55, 'g1', 0.5], [1, 'g1', 0])}${rad('hd', 0.44, 0.38, [0, 'g1', 0.8], [0.55, 'g2', 0.45], [1, 'g2', 0])}${rad('hk', 0.44, 0.38, [0, 'g3', 0.75], [1, 'g3', 0])}${rad('u', 0.5, 0.5, [0, 'g0', 0.95], [0.35, 'g0', 0.7], [1, 'g0', 0])}${rad('s', 0.5, 0.5, [0, 'g1', 0.8], [0.6, 'g1', 0.4], [1, 'g1', 0])}${rad('v', 0.5, 0.5, [0, 'g1', 0.42], [0.6, 'g1', 0.26], [1, 'g1', 0])}${rad('g', 0.5, 0.5, [0, 'g3', 0.95], [0.6, 'g3', 0.6], [1, 'g3', 0])}${rad('d', 0.5, 0.5, [0, 'g4', 0.8], [0.6, 'g4', 0.45], [1, 'g4', 0])}${rad('k', 0.5, 0.5, [0, 'g5', 0.95], [0.6, 'g5', 0.6], [1, 'g5', 0])}</defs>`;
+  return (
+    `<defs>${lin('b', [0, 'g1'], [0.5, 'g2'], [1, 'g3'])}` +
+    lin('bd', [0, 'g3', 0], [0.22, 'g3', 0.9], [0.55, 'g3', 1], [0.8, 'g4', 0.8], [1, 'g4', 0]) +
+    `` +
+    lin('bk', [0, 'g4', 0], [0.16, 'g4', 0.95], [0.6, 'g5', 1], [0.8, 'g5', 0.75], [1, 'g5', 0]) +
+    `` +
+    rad('h', 0.44, 0.4, [0, 'g1', 0.95], [0.55, 'g1', 0.5], [1, 'g1', 0]) +
+    `` +
+    rad('hd', 0.44, 0.38, [0, 'g1', 0.8], [0.55, 'g2', 0.45], [1, 'g2', 0]) +
+    `` +
+    rad('hk', 0.44, 0.38, [0, 'g3', 0.75], [1, 'g3', 0]) +
+    `` +
+    rad('u', 0.5, 0.5, [0, 'g0', 0.95], [0.35, 'g0', 0.7], [1, 'g0', 0]) +
+    `` +
+    rad('s', 0.5, 0.5, [0, 'g1', 0.8], [0.6, 'g1', 0.4], [1, 'g1', 0]) +
+    `` +
+    rad('v', 0.5, 0.5, [0, 'g1', 0.42], [0.6, 'g1', 0.26], [1, 'g1', 0]) +
+    `` +
+    rad('g', 0.5, 0.5, [0, 'g3', 0.95], [0.6, 'g3', 0.6], [1, 'g3', 0]) +
+    `` +
+    rad('d', 0.5, 0.5, [0, 'g4', 0.8], [0.6, 'g4', 0.45], [1, 'g4', 0]) +
+    `` +
+    rad('k', 0.5, 0.5, [0, 'g5', 0.95], [0.6, 'g5', 0.6], [1, 'g5', 0]) +
+    `</defs>`
+  );
 };
 const cloudSet = (R, id, pic) =>
   ['high', 'mid', 'low', 'all']
@@ -376,16 +400,21 @@ function domeClouds(R, face, id, mini) {
       const [g, h, o] = sheet;
       return (
         `<g ` +
-        `opacity="${o}">${s.c >= 93 ? `<circle cx="${C}" cy="${C}" r="${Q}" class="dv${s.k}"/>` : ''}${P.map((p, i) => cloudSoft(id, p.x, p.y, (78 + 26 * r()) * p.z, (46 + 18 * r()) * p.z, g)).join('')}${P.filter(
-          (_, i) => i % 2
-        )
-          .map(p =>
-            s.k == 'cs'
-              ? `<path class="cw" style="stroke-width:1.3;opacity:.5" d="M${oneDecimal(p.x - 36 * p.z)} ${oneDecimal(p.y)}q${oneDecimal(32 * p.z)} ${oneDecimal(-13 * p.z)} ${oneDecimal(74 * p.z)} ${oneDecimal(-4 * p.z)}"/>`
-              : cloudSoft(id, p.x + (r() - 0.5) * 40, p.y, (66 + 34 * r()) * p.z, (15 + 11 * r()) * p.z, h)
-          )
-          .join('')}${
-          s.k == 'cs'
+        (`opacity="${o}">` +
+          (s.c >= 93 ? `<circle cx="${C}" cy="${C}" r="${Q}" class="dv${s.k}"/>` : '') +
+          `` +
+          P.map((p, i) => cloudSoft(id, p.x, p.y, (78 + 26 * r()) * p.z, (46 + 18 * r()) * p.z, g)).join('') +
+          `` +
+          P.filter((_, i) => i % 2)
+            .map(p =>
+              s.k == 'cs'
+                ? `<path class="cw" style="stroke-width:1.3;opacity:.5" ` +
+                  `d="M${oneDecimal(p.x - 36 * p.z)} ${oneDecimal(p.y)}q${oneDecimal(32 * p.z)} ${oneDecimal(-13 * p.z)} ${oneDecimal(74 * p.z)} ${oneDecimal(-4 * p.z)}"/>`
+                : cloudSoft(id, p.x + (r() - 0.5) * 40, p.y, (66 + 34 * r()) * p.z, (15 + 11 * r()) * p.z, h)
+            )
+            .join('') +
+          `` +
+          (s.k == 'cs'
             ? ''
             : P.filter((_, i) => i % 4 == 0)
                 .map(p =>
@@ -398,8 +427,8 @@ function domeClouds(R, face, id, mini) {
                     'v'
                   )
                 )
-                .join('')
-        }</g>`
+                .join('')) +
+          `</g>`)
       );
     }
     if (s.k == 'ci')
@@ -460,19 +489,22 @@ const skyTabRow = (k, t, o) => {
   const open = o.all || !FOLDS_SHUT.includes(k);
   return (
     `<div class="fs skr${open ? '' : ' shut'}">` +
-    `<h3>${
-      o.all
+    (`<h3>` +
+      (o.all
         ? `<span class="skh">${t}</span>`
-        : `<button data-fold="${k}" aria-expanded="${open}">${
-            open
-              ? `<span class="skh">${t}</span>`
-              : `${o.pic || '<svg viewBox="0 0 9 9" aria-hidden="true"><circle class="sk0" cx="4.500" cy="4.500" r="4.500"/></svg>'}<span class="skt"><em>${t}</em><strong>${o.name}</strong>${o.L.filter(
-                  Boolean
-                )
-                  .map((x, i) => `<span${i ? '' : ' class="sk1"'}>${x}</span>`)
-                  .join('')}</span>`
-          }<i></i></button>`
-    }</h3>${open ? `<div class="fb">${o.body()}</div>` : ''}</div>`
+        : `<button data-fold="${k}" aria-expanded="${open}">` +
+          (open
+            ? `<span class="skh">${t}</span>`
+            : '' +
+              (o.pic ||
+                '<svg viewBox="0 0 9 9" aria-hidden="true"><circle class="sk0" cx="4.500" cy="4.500" r="4.500"/></svg>') +
+              `<span class="skt"><em>${t}</em><strong>${o.name}</strong>` +
+              o.L.filter(Boolean)
+                .map((x, i) => `<span${i ? '' : ' class="sk1"'}>${x}</span>`)
+                .join('') +
+              `</span>`) +
+          `<i></i></button>`) +
+      `</h3>${open ? `<div class="fb">${o.body()}</div>` : ''}</div>`)
   );
 };
 function cloudCard(model, ahead, all) {
@@ -495,7 +527,11 @@ function cloudCard(model, ahead, all) {
     const x = R.S.find(q => q.b == b || q.b == 'all') || (b == 'mid' && R.S.find(q => q.k == 'ns'));
     return (
       `<text class="cn1" x="8" ` +
-      `y="${y}">${n}: ${x ? `${CLOUD_KINDS[x.k][0]}${x.alt ? ' or ' + CLOUD_KINDS[x.alt][0] : ''}${x.b == 'all' ? '' : `, ${Math.round(x.c)}%`}` : 'clear'}</text>`
+      (`y="${y}">${n}: ` +
+        (x
+          ? `${CLOUD_KINDS[x.k][0]}${x.alt ? ' or ' + CLOUD_KINDS[x.alt][0] : ''}${x.b == 'all' ? '' : `, ${Math.round(x.c)}%`}`
+          : 'clear') +
+        `</text>`)
     );
   };
   const cov = R.cov;
@@ -514,14 +550,34 @@ function cloudCard(model, ahead, all) {
     pic:
       `<svg class="csc${model.up ? '' : ' nt'}" viewBox="0 0 100 100" ` +
       `aria-hidden="true">${cloudInk('cq')}<rect class="csk" width="100" ` +
-      `height="100"/>${R.S.length ? (model.up && R.m.k == 'cs' ? '<circle class="csu" cx="50" cy="44" r="9"/>' : '') + cloudSet(R, 'cq', 1) + (!model.up ? '' : R.m.k == 'cs' ? '<circle class="cha" cx="50" cy="44" r="27"/>' : R.m.k == 'as' && !R.S.some(s => s.b == 'low') ? cloudSoft('cq', 62, 34, 15, 15, 'u') : '') : clearSky(model.up)}<path ` +
+      (`height="100"/>` +
+        (R.S.length
+          ? (model.up && R.m.k == 'cs' ? '<circle class="csu" cx="50" cy="44" r="9"/>' : '') +
+            cloudSet(R, 'cq', 1) +
+            (!model.up
+              ? ''
+              : R.m.k == 'cs'
+                ? '<circle class="cha" cx="50" cy="44" r="27"/>'
+                : R.m.k == 'as' && !R.S.some(s => s.b == 'low')
+                  ? cloudSoft('cq', 62, 34, 15, 15, 'u')
+                  : '')
+          : clearSky(model.up)) +
+        `<path `) +
       `class="cgr" d="M0 89q50 -5 100 0V100H0Z"/></svg>`,
     body: () =>
       `<div class="chd">` +
       `<b>${R.name}</b>${R.m ? `<span class="lk${R.alt ? ' q' : ''}">${R.alt ? 'Can’t tell which' : 'Likely'}</span>` : ''}</div>` +
       `<p ` +
-      `class="bsay">${!R.m ? 'Little or no cloud over you.' : R.alt == 'st' ? 'Either low, lumpy rolls or one flat gray sheet. Look up: lumps mean the first, plain gray the second.' : R.alt ? 'Either separate puffs or low, lumpy rolls. Look up: blue gaps all around each one mean the first.' : capitalize(CLOUD_KINDS[R.m.k][1]) + '.'}</p>
- ` +
+      (`class="bsay">` +
+        (!R.m
+          ? 'Little or no cloud over you.'
+          : R.alt == 'st'
+            ? 'Either low, lumpy rolls or one flat gray sheet. Look up: lumps mean the first, plain gray the second.'
+            : R.alt
+              ? 'Either separate puffs or low, lumpy rolls. Look up: blue gaps all around each one mean the first.'
+              : capitalize(CLOUD_KINDS[R.m.k][1]) + '.') +
+        `</p>
+ `) +
       ` <svg class="csc${model.up ? '' : ' nt'}" viewBox="0 0 350 290" role="img" aria-label="A side view of ` +
       `the sky, with cloud at three heights">${cloudInk('cw')}<rect class="csk" width="350" ` +
       `height="290"/>${[86, 170].map(y => `<path class="cdv" d="M0 ${y}H350"/>`).join('')}${cloudSet(R, 'cw')}<text ` +

@@ -133,7 +133,10 @@ function jobsFor(model, o) {
       'shovel',
       'Clear the drive',
       d == model.nd ? 'This morning' : `By ${d == tm ? 'tomorrow' : dayNameOf(d)} morning`,
-      `${inches(s2, snowAmountText)}, ${done ? 'which has ended' : `ending around ${at(x)}`}.${c <= 20 && s2.e < hours.length ? ` It hardens as it falls to ${degreesText(c)}.` : ''}`,
+      `${inches(s2, snowAmountText)}, ` +
+        (done ? 'which has ended' : `ending around ${at(x)}`) +
+        `.` +
+        (c <= 20 && s2.e < hours.length ? ` It hardens as it falls to ${degreesText(c)}.` : ''),
       hours[s2.a].ms,
       end(s2.e),
       Date.parse(d + 'T14:00Z'),
@@ -342,7 +345,11 @@ function saverJobs(model, L, off) {
       'Open the windows',
       by,
       `${capitalize(range)} and ` +
-        `dry${clean(r) ? '' : ', with clean air'}.${cool ? ` Close them by ${hourLabel(z.h)}, before it heats up to ${degreesText(hot)}, and the AC can rest.` : ' Fresh air, and no heat or AC needed.'}${clean(r)}`,
+        (`dry${clean(r) ? '' : ', with clean air'}.` +
+          (cool
+            ? ` Close them by ${hourLabel(z.h)}, before it heats up to ${degreesText(hot)}, and the AC can rest.`
+            : ' Fresh air, and no heat or AC needed.') +
+          `${clean(r)}`),
       hours[r.a].ms,
       end(r.e),
       hours[r.a].ms,
@@ -400,7 +407,12 @@ function saverJobs(model, L, off) {
       add(
         'sunin',
         'Open the curtains on the sunny side',
-        `${capitalize(W(d))} ${windowText({ a: d == model.nd && S[0] === model.H[0] ? 0 : 1, e: (d == model.nd && S[0] === model.H[0] ? 0 : 1) + S[S.length - 1].h - S[0].h + 1, h: S[0].h })}`,
+        `${capitalize(W(d))} ` +
+          windowText({
+            a: d == model.nd && S[0] === model.H[0] ? 0 : 1,
+            e: (d == model.nd && S[0] === model.H[0] ? 0 : 1) + S[S.length - 1].h - S[0].h + 1,
+            h: S[0].h
+          }),
         `Free heat from the sun on a ${degreesText(h)} day. Close them by ${clockText(model.sun[1])} to keep it in.`,
         S[0].ms,
         S[S.length - 1].ms + H1,

@@ -83,16 +83,32 @@ function amtBars(model, k, W = 360, Hh = 84) {
     `all</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="${A.name}, ` +
     `next ${HOURS_AHEAD} hours: ${T} inches in all${more ? `, not all given yet` : ``}">${ax}<path ` +
     `class="gl" ` +
-    `d="M0 ${Hh}H${xk.toFixed(1)}"/>${W - xk < 12 ? '' : `<rect class="nay" x="${xk.toFixed(1)}" y="6" width="${(W - xk).toFixed(1)}" height="${Hh - 6}" rx="4"/>${W - xk < 80 ? '' : `<text x="${((xk + W) / 2).toFixed(1)}" y="${(Hh / 2 + 8).toFixed(1)}">Not given yet</text>`}`}${B.filter(
-      b => b.v >= A.min
-    )
-      .map(b => {
-        const x0 = X(b.a) + 1,
-          x1 = Math.min(X(b.b), W) - 1,
-          h = Math.max((b.v / top) * (Hh - 20), 2);
-        return `<rect class="${A.box}" x="${x0.toFixed(1)}" y="${(Hh - h).toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${h.toFixed(1)}" rx="2"/>${x1 - x0 < (k == 'rain' ? 17 : 13) ? '' : `<text class="pk bv" x="${Math.min(Math.max((x0 + x1) / 2, 12), W - 12).toFixed(1)}" y="${(Hh - h - 4).toFixed(1)}">${x1 - x0 < 26 ? A.say(b.v).replace(/^0\./, '.') : A.say(b.v)}</text>`}`;
-      })
-      .join('')}</svg>` +
+    (`d="M0 ${Hh}H${xk.toFixed(1)}"/>` +
+      (W - xk < 12
+        ? ''
+        : `<rect class="nay" x="${xk.toFixed(1)}" y="6" width="${(W - xk).toFixed(1)}" height="${Hh - 6}" rx="4"/>` +
+          (W - xk < 80
+            ? ''
+            : `<text x="${((xk + W) / 2).toFixed(1)}" y="${(Hh / 2 + 8).toFixed(1)}">Not given yet</text>`)) +
+      `` +
+      B.filter(b => b.v >= A.min)
+        .map(b => {
+          const x0 = X(b.a) + 1,
+            x1 = Math.min(X(b.b), W) - 1,
+            h = Math.max((b.v / top) * (Hh - 20), 2);
+          return (
+            `<rect class="${A.box}" x="${x0.toFixed(1)}" y="${(Hh - h).toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${h.toFixed(1)}" rx="2"/>` +
+            (x1 - x0 < (k == 'rain' ? 17 : 13)
+              ? ''
+              : `<text class="pk bv" x="` +
+                Math.min(Math.max((x0 + x1) / 2, 12), W - 12).toFixed(1) +
+                `" y="${(Hh - h - 4).toFixed(1)}">` +
+                (x1 - x0 < 26 ? A.say(b.v).replace(/^0\./, '.') : A.say(b.v)) +
+                `</text>`)
+          );
+        })
+        .join('') +
+      `</svg>`) +
     `</div>`
   );
 }

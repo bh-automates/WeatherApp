@@ -42,7 +42,9 @@ function normCard(model) {
       `x="${X(N.nl).toFixed(1)}" y="47" width="${(X(N.nh) - X(N.nl)).toFixed(1)}" ` +
       `height="10"/>${tick(N.rl[0])}${tick(N.rh[0])}${tick(hi, 'td')}<text class="pk" x="${tx.toFixed(1)}" ` +
       `y="16">${T(hi)}</text><text x="${tx.toFixed(1)}" ` +
-      `y="32">today</text>${lab(a, T(N.rl[0]), 'record ' + N.rl[1])}${lab(b, `${shownDegrees(N.nl)} to ${T(N.nh)}`, 'normal')}${lab(c, T(N.rh[0]), 'record ' + N.rh[1])}</svg>`,
+      (`y="32">today</text>${lab(a, T(N.rl[0]), 'record ' + N.rl[1])}` +
+        lab(b, `${shownDegrees(N.nl)} to ${T(N.nh)}`, 'normal') +
+        `${lab(c, T(N.rh[0]), 'record ' + N.rh[1])}</svg>`),
     say.toLowerCase()
   );
 }

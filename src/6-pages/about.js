@@ -85,7 +85,20 @@ function aboutOf(model, k, o) {
         `hill in a second shade is that day’s temperature from midnight to midnight, on one scale for all ` +
         `five days, so you can see when it warms up and cools down. Blue boxes are the highest chance of ` +
         `rain or ` +
-        `snow.${K.length ? ` ${K.map((k, i) => `${i ? 'the ' : 'The '}${k == 'rain' ? 'drop' : 'purple snowflake'} is inches of ${k}`).join(', ')}, midnight to midnight${D.some(x => K.some(k => !x[k] || x[k].part)) ? '. A dash or a plus means weather.gov hasn’t given the whole day yet' : ''}.` : ''} ${model.uv ? 'UV is the day’s highest. ' : ''}Wind ` +
+        (`snow.` +
+          (K.length
+            ? ` ` +
+              K.map(
+                (k, i) =>
+                  `${i ? 'the ' : 'The '}${k == 'rain' ? 'drop' : 'purple snowflake'} is inches of ${k}`
+              ).join(', ') +
+              `, midnight to midnight` +
+              (D.some(x => K.some(k => !x[k] || x[k].part))
+                ? '. A dash or a plus means weather.gov hasn’t given the whole day yet'
+                : '') +
+              `.`
+            : '') +
+          ` ${model.uv ? 'UV is the day’s highest. ' : ''}Wind `) +
         `is in mph, with gusts after “to”. Today’s ${model.uv ? 'UV, ' : ''}rain, wind and dew point count only ` +
         `the hours left.</p><p><b>Next 96 hours:</b> tap a heading to open or close its graphs. A closed one ` +
         `says what’s coming, in bold green when it stands ` +
@@ -141,7 +154,13 @@ function aboutOf(model, k, o) {
       `${partsText(model)} Wind is the strongest, and rain or snow the highest chance, in each ` +
         `part.${model.uv ? ' UV by the day’s name is that day’s highest. The forecast for it reaches about five days, so the last days have none.' : ''} ` +
         `Two arrows mean wind over ${WIND_STARTS[0]} ` +
-        `mph.${dash ? ' A dash fills in at weather.gov’s next update.' : ''}${o.icons && o.act7 ? '</p><p><b>Good to do:</b> everything that fits at some point that day. ' + icon.replace('an icon for its name', 'a day’s icons for their names') : ''}`
+        (`mph.` +
+          (dash ? ' A dash fills in at weather.gov’s next update.' : '') +
+          `` +
+          (o.icons && o.act7
+            ? '</p><p><b>Good to do:</b> everything that fits at some point that day. ' +
+              icon.replace('an icon for its name', 'a day’s icons for their names')
+            : ''))
     ],
     heat: () => [
       'Heatmaps',
@@ -298,7 +317,10 @@ function sourcesOf(model, K, o) {
             [on('sky'), 'where the stars and planets are']
           ],
           `Standard astronomy ` +
-            `formulas.${on('moon', 'orbit', 'cal') ? ` The Moon’s face is made from a map by ${A('moon')}.` : ''}${on('sky') ? ` The star map is from ${A('d3')}.` : ''}`
+            (`formulas.` +
+              (on('moon', 'orbit', 'cal') ? ` The Moon’s face is made from a map by ${A('moon')}.` : '') +
+              `` +
+              (on('sky') ? ` The star map is from ${A('d3')}.` : ''))
         )
       ]
     ]
