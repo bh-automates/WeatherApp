@@ -703,8 +703,95 @@ const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 // ---- looking ahead: the best time outside today, tomorrow and this weekend ----
 const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],wkd=d=>new Date(d+'T12:00Z').getUTCDay(),nm=d=>DAYS[wkd(d)],Cap=s=>s[0].toUpperCase()+s.slice(1);
 
-// the foot of a bar: the low in bold, and the day's highest dew point beside it, softer, each under a quiet label. The degree sign hangs a little, so the labels sit over the digits
-const foot=(x,c)=>{const ink=inkOn(c)=='#fff'?'#ffffff':'#1a1a1a',bg=deep(c),l=`style="color:${quiet(ink,bg,.36,3.7)}"`;return `<div class="lw"><span><em ${l}>low</em><b>${dgs(x.lo)}</b></span><span style="color:${quiet(ink,bg,.24,4.1)}"><em ${l}>dew</em><b>${dgs(x.dew)}</b></span></div>`};
+const rules=(o,k)=>({...ACT.find(a=>a.k==k),...o.lim[k]});
+// 'show' is the one switch for all of them. The single switches and limits are kept while it is off
+const actsOn=o=>o.show===false?[]:ACT.filter(a=>!o.off.includes(a.k)).map(a=>rules(o,a.k));
+// how high the sun is 10, 30 and 50 minutes into an hour, and how much moonlight there is. Worked out once for each hour
+const sunIn=(M,x)=>x.alt||(x.alt=[6e5,18e5,3e6].map(m=>sunAlt(x.ms+m,M.src))),moonIn=(M,x)=>x.lit??(x.lit=moonAlt(x.ms+18e5,M.src).alt>0?Math.round(phase(x.ms+18e5).lit*100):0);
+const lightOk=(M,a,x)=>{const s=sunIn(M,x);return a.lit=='any'||(a.lit=='gold'?s.some(v=>v>=-4&&v<=6):a.lit=='night'?s.every(v=>v<-12):s[1]>-.83&&(a.lit!='work'||x.h>=8&&x.h<20))};
+const stops=(L,ms)=>L.filter(a=>STORM.test(a.event)||ROUGH.test(a.event)).map(a=>({from:a.from||0,to:a.ends||Math.max(a.off||0,ms+864e5),wet:!STORM.test(a.event)}));
+function dryMap(M){
+  if(M.dm)return M.dm;const H=M.src.hours,now=M.H[0].ms,n=H.length,bad=x=>x.rain>=.01||x.snow>=.02||x.ms>=now&&(x.pop==null||x.pop>30),next=i=>H[i+1].ms-H[i].ms<54e5,S=Array(n).fill(0),U=Array(n).fill(0),R=[];
+  for(let i=1;i<n;i++)S[i]=next(i-1)&&!bad(H[i-1])?S[i-1]+1:0;for(let i=n-2;i>=0;i--)U[i]=next(i)&&!bad(H[i+1])?U[i+1]+1:0;
+  // when each spell of real rain starts. Past the hours that have amounts, a 60% chance counts
+  let last=-9,sum=0,at=0;H.forEach((x,i)=>{const w=x.rain>=.008,g=x.rain==null&&x.t>33&&x.pop>=60;if(!w&&!g)return;if(i-last>6){sum=0;at=x.ms}last=i;const was=sum;sum+=g?RAINY:x.rain;if(was<RAINY&&sum>=RAINY)R.push(at)});
+  const ix=new Map(H.map((x,i)=>[x.ms,i]));return M.dm={S,U,R,ix}}
+function dryOk(M,a,x){const D=dryMap(M),i=D.ix.get(x.ms);return i!=null&&!(D.S[i]<(a.db||0))&&!(D.U[i]<(a.da||0))&&(!a.soon||D.R.some(t=>t>x.ms&&t<=x.ms+a.soon*864e5))}
+function fits(M,a,x,air=100){if(M.stop&&M.stop.some(s=>x.ms+36e5>s.from&&x.ms<s.to&&(!s.wet||a.no==WATER)))return false;
+  const f=x.fx??x.t,snowing=a.snow!=null&&(x.kind=='snow'||!x.kind&&x.t<=33);if(x.wind==null||x.pop==null||f==null||x.kind=='storms')return false;
+  if(f<a.f[0]||f>a.f[1]||x.wind<a.w[0]||x.wind>a.w[1]||a.g!=null&&x.gust>a.g||x.pop>a.p&&!snowing||a.dew!=null&&x.dew>a.dew||a.sky&&(x.sky==null||x.sky<a.sky[0]||x.sky>a.sky[1])||x.air>Math.min(air,a.air??500)||!lightOk(M,a,x)||(a.db||a.da||a.soon)&&!dryOk(M,a,x))return false;
+  if(a.moon!=null&&moonIn(M,x)>a.moon)return false;
+  if(a.snow!=null){const g=M.gnd&&groundAt(M.gnd,x.ms,a.back);if(!g||g.now<a.snow||g.now<g.top*(1-a.melt/100))return false}
+  return true}
+// what an activity needs to know that the forecasts don't reach at some hour, though they do earlier on
+const gap=(M,a,x)=>M.has.air&&x.air==null?'air quality':a.g!=null&&M.has.gust&&x.gust==null?'gusts':a.snow!=null&&M.gnd&&(M.gnd.v?M.gnd.v[Math.round((x.ms-M.gnd.t)/36e5)]==null:x.ms>M.now.ms+864e5)?'snow':'';
+// the stretches of good hours. A night belongs to the day it starts on
+const nightOfDay=x=>x.h<12?new Date(+new Date(x.d+'T12:00Z')-864e5).toISOString().slice(0,10):x.d;
+function wins(M,a,air,n=HRS,sure){const R=[];M.H.slice(0,n).forEach((x,i)=>{if(!fits(M,a,x,air)||sure&&gap(M,a,x))return;const d=a.lit=='night'?nightOfDay(x):x.d,l=R[R.length-1];if(l&&l.e==i&&l.d==d)l.e=i+1;else R.push({a:i,e:i+1,d,h:x.h})});return R.filter(r=>r.e-r.a>=a.r||r.a==0&&a.r<3)}
+const span2=r=>{const a=hr(r.h,1),b=hr((r.h+r.e-r.a)%24,1);return r.a==0?'to '+b:(a.slice(-1)==b.slice(-1)&&r.e-r.a<12?a.slice(0,-1):a)+'–'+b};
+// what fits each day ahead: [activity, its best stretch, the forecast that stops short of it]. Hours that are known come first
+const longSpan=r=>{const b=hr((r.h+r.e-r.a)%24);return r.a==0?'now to '+b:hr(r.h)+' to '+b};
+function dayActs(M,o){
+  const A=actsOn(o),n=M.H.length,top=q=>q.sort((x,y)=>(y.a==0)-(x.a==0)||(y.e-y.a)-(x.e-x.a))[0];M.has={air:M.H.some(x=>x.air!=null),gust:M.H.some(x=>x.gust!=null)};
+  const W=A.map(a=>[a,wins(M,a,o.air,n,1),wins(M,a,o.air,n)]),mine=(q,d)=>q.filter(r=>r.d==d||r.a==0&&d==M.nd);
+  return M.days.map(x=>!x?[]:W.map(([a,s,l])=>{const r=top(mine(s,x.d));if(r)return [a,r,''];const m=top(mine(l,x.d));return m&&[a,m,[...new Set(M.H.slice(m.a,m.e).map(h=>gap(M,a,h)).filter(Boolean))].join(' and ')]}).filter(Boolean))}
+
+// the app's own heads-up, for the first stretch over 100 as far as the charts reach. A state's own air alert takes its place
+function airAlert(M){const H=M.H.slice(0,HRS),i=H.findIndex(x=>x.air>100);if(i<0)return null;let e=i;while(e<H.length&&H[e].air>100)e++;const p=H.slice(i,e).reduce((a,x)=>x.air>a.air?x:a),b=airB(p.air),at=`${hr(p.h)}${p.d==M.nd?' today':' '+day(p.d).slice(0,3)}`,z=e<H.length?`${hr(H[e].h)} ${day(H[e].d)}`:'',sm=i?`May reach ${p.air} around ${at}`:`${H[0].air} now${p.air>H[0].air?`, up to ${p.air} around ${at}`:''}`;
+  return {event:i?'Unhealthy air ahead':'Unhealthy air now',ends:0,off:0,sev:3,air:1,brief:sm,parts:[['When',`${i?`From ${hr(H[i].h)} ${day(H[i].d)}`:'Now'}${z?` until about ${z}`:`, through the next ${HRS} hours`}. Highest around ${at}, at ${p.air} (${b[1].toLowerCase()}).`],['What it means',p.air<=150?'People with asthma, lung or heart trouble, children, and older adults may feel it. Most others won’t.':p.air<=200?'Anyone may feel it, and people with asthma, lung or heart trouble, children, and older adults more so.':'Everyone is likely to feel it.'],['What to do',p.air<=150?'If you’re in one of those groups, take it easier outside and take more breaks.':p.air<=200?'Keep hard or long efforts outside short. If you’re in one of those groups, stay in where you can.':'Stay inside with the windows closed where you can.']]}}
+
+// ---- sun, moon, planets and stars: short versions of the standard formulas (Meeus; JPL's approximate planet orbits). Angles in degrees ----
+const R1=Math.PI/180,sn=x=>Math.sin(x*R1),cs=x=>Math.cos(x*R1),mod=(x,n=360)=>((x%n)+n)%n,near=x=>mod(x+180)-180;
+const cent=ms=>(ms/864e5+2440587.5-2451545+8e-4)/36525;
+ // centuries since 2000, with about 70 s between clock time and orbit time
+const sunAt=T=>{const M=357.5291+35999.0503*T,C=(1.9146-.0048*T)*sn(M)+.02*sn(2*M)+.0003*sn(3*M);return {lon:mod(280.46646+36000.76983*T+C-.0057),lat:0,km:149597871*1.0001*(1-.0167*Math.cos((M+C)*R1))}};
+function moonAt(T){
+  const L=218.3164477+481267.88123421*T,D=297.8501921+445267.1114034*T,M=357.5291092+35999.0502909*T,m=134.9633964+477198.8675055*T,F=93.272095+483202.0175233*T,e=1-.002516*T;
+  const lon=L+6.288774*sn(m)+1.274027*sn(2*D-m)+.658314*sn(2*D)+.213618*sn(2*m)-.185116*e*sn(M)-.114332*sn(2*F)+.058793*sn(2*D-2*m)+.057066*e*sn(2*D-M-m)+.053322*sn(2*D+m)+.045758*e*sn(2*D-M)-.040923*e*sn(M-m)-.03472*sn(D)-.030383*e*sn(M+m)+.015327*sn(2*D-2*F)-.012528*sn(m+2*F)+.01098*sn(m-2*F)+.010675*sn(4*D-m)+.010034*sn(3*m)+.008548*sn(4*D-2*m)-.007888*e*sn(2*D+M-m)-.006766*e*sn(2*D+M)-.005163*sn(D-m)+.004987*e*sn(D+M)+.004036*e*sn(2*D-M+m);
+  const lat=5.128122*sn(F)+.280602*sn(m+F)+.277693*sn(m-F)+.173237*sn(2*D-F)+.055413*sn(2*D-m+F)+.046271*sn(2*D-m-F)+.032573*sn(2*D+F)+.017198*sn(2*m+F)+.009266*sn(2*D+m-F)+.008822*sn(2*m-F);
+  const km=385000.56-20905.355*cs(m)-3699.111*cs(2*D-m)-2955.968*cs(2*D)-569.925*cs(2*m)+48.888*e*cs(M)+246.158*cs(2*D-2*m)-152.138*e*cs(2*D-M-m)-170.733*cs(2*D+m)-204.586*e*cs(2*D-M)-129.62*e*cs(M-m)+108.743*cs(D)+104.755*e*cs(M+m);
+  return {lon:mod(lon),lat,km}}
+const eqOf=(lon,lat,T)=>{const o=23.4393-.013*T;return {ra:mod(Math.atan2(sn(lon)*cs(o)-Math.tan(lat*R1)*sn(o),cs(lon))/R1),dec:Math.asin(sn(lat)*cs(o)+cs(lat)*sn(o)*sn(lon))/R1}};
+const lst=(ms,lon)=>mod(280.46061837+360.98564736629*(ms/864e5+2440587.5-2451545)+lon);
+const altaz=(q,ms,at)=>{const H=lst(ms,at.lon)-q.ra;return {alt:Math.asin(sn(at.lat)*sn(q.dec)+cs(at.lat)*cs(q.dec)*cs(H))/R1,az:mod(Math.atan2(sn(H),cs(H)*sn(at.lat)-Math.tan(q.dec*R1)*cs(at.lat))/R1+180)}};
+// the moon's shape: age is how far it has gone round since new moon, 0 to 360, counted from the sun's direction
+function phase(ms){const T=cent(ms),s=sunAt(T),m=moonAt(T),age=mod(m.lon-s.lon),x=Math.acos(cs(m.lat)*cs(m.lon-s.lon))/R1,i=Math.atan2(s.km*sn(x),m.km-s.km*cs(x))/R1;return {age,lit:(1+cs(i))/2,km:m.km,...eqOf(m.lon,m.lat,T)}}
+function nextPhase(ms,k){let t=ms+mod(k*90-phase(ms).age)/12.19*864e5;for(let i=0;i<6;i++)t+=near(k*90-phase(t).age)/12.19*864e5;return t<ms?nextPhase(ms+2*864e5,k):t}
+const nextPhases=ms=>PH.map((n,k)=>({n,k,ms:nextPhase(ms,k)})).sort((a,b)=>a.ms-b.ms);
+const phaseName=(ms,tz)=>{const z=zoned(tz),d=z(ms).d;for(let k=0;k<4;k++){const t=nextPhase(ms-2*864e5,k);if(z(t).d==d)return PH[k]}const a=phase(ms).age;return a<90?'Waxing crescent':a<180?'Waxing gibbous':a<270?'Waning gibbous':'Waning crescent'};
+const sunAlt=(ms,at)=>{const T=cent(ms);return altaz(eqOf(sunAt(T).lon,0,T),ms,at).alt},moonAlt=(ms,at)=>{const p=phase(ms),a=altaz(p,ms,at);return {...a,alt:a.alt-Math.asin(6378.14/p.km)/R1*cs(a.alt)}};
+// first time the moon comes up and goes down in the next 25 hours
+function moonTimes(ms,at){const f=t=>moonAlt(t,at).alt+.83,o={};let a=f(ms);for(let t=ms;t<ms+25*36e5&&(!o.up||!o.down);t+=6e5){const b=f(t+6e5);if(a<0!=b<0){const x=t+6e5*a/(a-b);if(a<0)o.up=o.up||x;else o.down=o.down||x}a=b}return o}
+function planet(n,T){const xyz=([a,e,i,L,w,N,dL,dw,dN])=>{L+=dL*T;w+=dw*T;N+=dN*T;const M=near(L-w);let E=M;for(let k=0;k<8;k++)E+=(M-(E-e*sn(E)/R1))/(1-e*cs(E));const x=a*(cs(E)-e),y=a*Math.sqrt(1-e*e)*sn(E),o=w-N,X=x*cs(o)-y*sn(o),Y=x*sn(o)+y*cs(o);return [X*cs(N)-Y*sn(N)*cs(i),X*sn(N)+Y*cs(N)*cs(i),Y*sn(i)]};
+  const p=xyz(PL[n]),e=xyz(PL.Earth),x=p[0]-e[0],y=p[1]-e[1],z=p[2]-e[2];return eqOf(mod(Math.atan2(y,x)/R1+1.397*T),Math.atan2(z,Math.hypot(x,y))/R1,T)}
+const TO=['north','northeast','east','southeast','south','southwest','west','northwest'],toward=az=>TO[Math.round(az/45)%8];
+// what is up: stars, constellation lines and planets for a place and time
+function heavens(ms,at){const T=cent(ms),aa=(ra,dec)=>altaz({ra:ra+3.075/2.4*T,dec},ms,at); // a small shift for the slow drift of the sky since 2000
+  const stars=[];for(let i=0;i<STARS.length;i+=3){const p=aa(STARS[i]/10,STARS[i+1]/10);if(p.alt>0)stars.push({...p,m:STARS[i+2]/10})}
+  const con=CON.map(([n,k,r,d,ls])=>{const L=ls.map(q=>{const o=[];for(let i=0;i<q.length;i+=2)o.push(aa(q[i]/10,q[i+1]/10));return o}),pts=L.flat(),up=pts.filter(p=>p.alt>8).length/pts.length;return {n,k,lines:L,up,...aa(r/10,d/10),mean:pts.reduce((a,p)=>a+p.alt,0)/pts.length}}).filter(c=>c.up>0);
+  return {stars,con,named:NAMED.map(([n,r,d])=>({n,...aa(r/10,d/10)})).filter(p=>p.alt>4),planets:['Venus','Mars','Jupiter','Saturn'].map(n=>({n,...altaz(planet(n,T),ms,at)})).filter(p=>p.alt>4),moon:{...moonAlt(ms,at),...(({age,lit})=>({age,lit}))(phase(ms))}}}
+// tonight's times: now if it is dark, first full dark, midnight, and before dawn. From dawn to noon last night is over, so it moves on to the coming one
+function darkTimes(ms,at,tz){const q=zoned(tz)(ms),noon=ms-((q.h+(q.h<12?12:-12))*60+q.m)*6e4,T=nightOf(noon,ms,at);return T.length?T:nightOf(noon+864e5,ms,at)}
+function nightOf(noon,ms,at){const now=sunAlt(ms,at)<-10;let a=0,b=0;for(let t=noon;t<noon+864e5;t+=9e5){const d=sunAlt(t,at)<-12;if(d&&!a)a=t;if(d)b=t}const mid=noon+12*36e5;if(!a)a=b=mid;
+  const h=x=>Math.ceil(x/36e5)*36e5,L=[Math.max(h(a),noon+9*36e5),mid,Math.floor((b-15*6e4)/36e5)*36e5].filter((x,i,r)=>x>ms&&r.indexOf(x)==i&&x<=b+36e5);return (now?[ms]:[]).concat(L.filter(x=>!now||x-ms>40*6e4)).map(x=>({ms:x,now:x==ms}))}
+
+function cloudsOf(c){ // c: {L: layers measured or null, lo, md, hi: forecast cover in percent or null, r: rain or snow in the hour, t: temperature, raw, vis: miles, mi: how far the station is, up: is the sun up}
+  const S0=[],L=c.L,low=(L||[]).filter(l=>l.f<6500),mid=(L||[]).filter(l=>l.f>=6500),big=a=>a.reduce((x,y)=>!x||COVR[y.a][0]>COVR[x.a][0]?y:x,null),bl=big(low),bm=big(mid),near=c.mi==null?'':`The station ${away(c.mi)} away`,ft=l=>l.f.toLocaleString('en-US')+' feet up';
+  const lo=bl?Math.max(COVR[bl.a][0],Math.min(COVR[bl.a][1],c.lo??0)):L?0:c.lo??0,md=Math.max(bm?COVR[bm.a][0]:0,bm?Math.min(COVR[bm.a][1],c.md??0):c.md??0),hi=c.hi??0,wet=c.r>.2||/(^| )[-+]?(RA|SN|PL)/.test(c.raw||''),fc=v=>`The forecast has it over ${Math.round(v)}% of the sky.`;
+  if(/\bCB\b|\+?TS|VCTS/.test(c.raw||''))return done([{k:'cb',b:'all',c:80,w:`${near} reports a thunderstorm or a storm cloud.`}]);
+  if(bl&&bl.a=='VV'||c.vis!=null&&c.vis<=.6&&!/SN/.test(c.raw||''))S0.push({k:'fg',b:'low',c:100,w:`${near} can see only ${c.vis!=null&&c.vis<1?'a short way':'straight up into cloud'}.`});
+  else if(lo>=10){const warm=c.t>=50&&c.up,k=wet&&md>70?'ns':lo>=95?'st':lo>=50?'sc':warm?'cu':'sc',alt=k=='ns'?null:lo>=78&&lo<95?'st':lo>=37&&lo<50&&warm?'sc':null;
+    S0.push({k,b:'low',c:lo,alt,w:`${bl?`${near} measures cloud ${ft(bl)}, and it covers ${COVR[bl.a][2]}.`:fc(lo)} ${k=='ns'?'With thick cloud above and steady rain or snow, it’s one deep layer.':alt=='st'?'It’s too full to be clearly lumpy, and too broken to be one flat sheet.':alt?'By day it could be separate puffs or joined-up rolls.':lo>=95?'A full, even cover that low is usually a flat sheet.':lo>=50?'Low cloud with gaps is usually lumpy.':warm?'Scattered low cloud on a mild day is usually puffy.':'Small low patches in cold or night air are usually lumpy bits.'}`})}
+  if(md>=20){const k=wet&&md>70?'ns':md>=75?'as':'ac';if(!(k=='ns'&&S0.some(s=>s.k=='ns')))S0.push({k,b:'mid',c:md,w:`${bm?`${near} measures cloud ${ft(bm)}. `:''}${c.md==null?'':fc(md)} ${k=='ns'?'With steady rain or snow, it’s thick.':md>=75?'That full, it’s usually a smooth sheet.':'With gaps, it’s usually patches of small puffs.'}`})}
+  if(hi>=20)S0.push({k:hi>=75?'cs':'ci',b:'high',c:hi,w:`${fc(hi)} ${md>=75||lo>=95?'You may not see it past the cloud below.':hi>=75?`Look for a ring around the ${c.up?'sun or moon':'moon'}.`:'Up there it’s all ice, so it looks like wisps.'}`});
+  return done(S0);
+  function done(S0){const m=S0.find(s=>s.k=='cb'||s.k=='fg'||s.k=='ns')||S0.slice().sort((a,b)=>b.c-a.c).find(s=>s.b!='high'||S0.every(x=>x.b=='high'||x.c<25))||S0[0]||null;return {S:S0,m,alt:m&&m.alt,name:!m?'Mostly clear':Cap(CLD[m.k][0])+(m.alt?` or ${CLD[m.alt][0]}`:'')}}}
+// the clouds a forecast gives for a later time. Their height and type come from the same forecast as the Clouds row, the cover in all from weather.gov, as in the words above the sky
+function cloudsAt(M,ms,sky,t){const m=M.met,g=f=>metAt(m,ms,f);if(sky==null&&!m)return null;const R=cloudsOf({L:null,lo:g('lo'),md:g('md'),hi:g('hi'),r:g('r')??0,t:t??M.cur.t,raw:'',vis:null,mi:null,up:false}),top=R.S.length?max(R.S.map(s=>s.c)):0;
+  if(sky==null)return R;if(sky<8)return {S:[]};if(!top)return {S:[{k:sky>=75?'as':'ac',b:'mid',c:sky}]};return {S:R.S.map(s=>({...s,c:Math.min(100,s.c*sky/top)})).filter(s=>s.c>=8)}}
+// what is up there now, and how much of the sky it covers in all. Null while neither the station nor the forecast has answered
+function cloudNow(M){const s=M.stn,m=M.met;if(!m&&!(s&&s.cl))return null;if(M.cln)return M.cln;const R=cloudsOf({L:s?s.cl:null,lo:metAt(m,M.ms,'lo'),md:metAt(m,M.ms,'md'),hi:metAt(m,M.ms,'hi'),r:metAt(m,M.ms,'r')??0,t:M.cur.t,raw:s?s.raw:'',vis:s&&s.vis!=null?s.vis/1609.34:null,mi:s?s.mi:null,up:M.up});R.sn=/SN/.test(s?s.raw||'':'')||M.cur.t<=33;R.cov=R.S.length?Math.round(max(R.S.map(x=>x.c))):0;return M.cln=R}
+
 const partsFor=d=>{const e=AFTEND[Math.floor(d.slice(5,7)%12/3)],h=e-12;return [['Morning','6am-12pm',6,12,'high'],['Afternoon',`12-${h}pm`,12,e,'high'],['Evening',`${h}pm-12am`,e,24,'low'],['Overnight','12-6am',0,6,'low']]};
 // a value weather.gov left out stays null and shows as a dash, never as zero
 const some=f=>a=>{a=a.filter(x=>x!=null);return a.length?f(a):null},avg=some(a=>a.reduce((x,y)=>x+y,0)/a.length),max=some(a=>Math.max(...a)),min=some(a=>Math.min(...a));
@@ -736,7 +823,6 @@ function heatIndex(t,rh){const e=(t+.5*(t+61+(t-68)*1.2+rh*.094))/2;if(e<80)retu
 const feelsRaw=(x,up)=>{const t=x.t,v=x.wx??x.wind,k=Math.max(0,Math.min(1,(80-t)/30)),d=v==null?0:50-chill(50,v),end=x.wind>7?3:0;
     const wind=t<=50?t-chill(t,v):end+(d-end)*k,sun=up&&t>32&&x.sky!=null?5*(1-x.sky/100)*Math.min(1,(t-32)/18):0,damp=x.hum==null||t<=50?0:t<80?(heatIndex(80,x.hum)-80)*(1-k):heatIndex(t,x.hum)-t;return t-wind+sun+damp};
 const feelsLike=(x,up)=>x.t==null?null:Math.round(feelsRaw(x,up));
-const uvTag=v=>{const b=uvB(v);return `<span class="uvt" style="background:${b[3]};color:${b[4]}">UV ${Math.round(v)}</span>`};
 const uvOf=a=>{const L=a.filter(x=>x.uv!=null);return !L.length||a.some(x=>x.uv==null&&x.h>=9&&x.h<16)?null:max(L.map(x=>x.uv))};
 function model(src,ms,amt={rain:1,snow:1},air,obs){ // src: {hours,tz,lat,lon}; ms: the present moment; amt: which amounts to show; air: the air quality numbers, if they came; obs: the temperature right now from the stations near by, measured or worked out, if there is one
   const z=zoned(src.tz),q=z(ms),nd=q.d,nh=q.h+q.m/60,noon=Date.parse(nd+'T12:00Z'),lz=z(noon),off=lz.h+lz.m/60-12+(lz.d>nd?24:lz.d<nd?-24:0),s=sun(nd,src.lat,src.lon,off);
@@ -763,6 +849,230 @@ function model(src,ms,amt={rain:1,snow:1},air,obs){ // src: {hours,tz,lat,lon}; 
 const sumIn=(a,k)=>{const g=a.filter(x=>x[k]!=null);return g.length?{v:g.reduce((s,x)=>s+x[k],0),part:g.length<a.length}:null};
 const inch=v=>v<.02?'0':v<.1?'trace':v>=9.95?String(Math.round(v)):String(+v.toFixed(1));
 const winch=v=>v<.005?'0':v<.995?String(+v.toFixed(2)):String(+v.toFixed(1));
+// how the hours of a part run, as a soft shape behind its number: up for a warm-up, down for a cool-down. The part under way keeps its whole shape, the hours gone by included, so a day has no step in it. lo and sp: the bottom of the picture and how many degrees tall it is
+const swing=d=>{const a=d.per.flatMap(p=>p&&p.ln||[]),l=min(a);return l==null?[null,null]:[l,max(a)-l]};
+// a temperature's color for that shape: its band's own, blending into the next band from 2.5 degrees before the line between the two to 2.5 after it
+function blend(t){const i=TEMP.indexOf(band(t)),up=TEMP[i+1],a=up?up[0]-t:9,b=i?t-TEMP[i][0]:9,j=a<=b?i+1:i-1,k=Math.min(a,b);return k<2.45?[tint(TEMP[i]),tint(TEMP[j]),Math.round(50-k*20)]:[tint(TEMP[i])]}
+const stamp=ms=>{const q=zoned(M?M.src.tz:Intl.DateTimeFormat().resolvedOptions().timeZone)(ms),t=clock(q.h+q.m/60);return q.d==(M?M.nd:q.d)?t:`${day(q.d)}, ${t}`};
+
+const AWAY=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 7918*Math.asin(Math.sqrt(x))};
+const WAYTO=(a,b,c,d)=>{const r=Math.PI/180,y=Math.sin((d-b)*r)*Math.cos(c*r),x=Math.cos(a*r)*Math.sin(c*r)-Math.sin(a*r)*Math.cos(c*r)*Math.cos((d-b)*r);return WAYS[Math.round(((Math.atan2(y,x)/r+360)%360)/45)%8]};
+const nearCity=([a,o])=>{const c=CITY.concat(CAN).map(c=>[c.n,AWAY(a,o,c.lat,c.lon)]).sort((x,y)=>x[1]-y[1])[0];return c[1]<220?c[0]:''};
+
+const dayWord=(M,d)=>d==M.nd?'today':d==nextDate(M.nd)?'tomorrow':nm(d),onDay=(M,d)=>d==M.nd||d==nextDate(M.nd)?dayWord(M,d):'on '+nm(d);
+const outRuns=(M,o)=>wins(M,rules({...o,lim:o.lim||{}},'walk'),o.air,M.H.length),longest=q=>q.slice().sort((x,y)=>(y.e-y.a)-(x.e-x.a))[0],runOn=(R,d)=>longest(R.filter(r=>r.d==d));
+const degs=(M,r)=>{const T=M.H.slice(r.a,r.e).map(x=>x.t),l=min(T),h=max(T);return h-l<4?dgs(h):dg(l)+'–'+dgs(h)},spanN=r=>(r.a==0?'now ':'')+span2(r);
+// the forecast for a day counts as known once it reaches late afternoon
+const reaches=(M,d)=>M.H.some(x=>x.d==d&&x.h>=16&&x.wind!=null&&x.pop!=null);
+// why a day has no good stretch: what rules out the most of its daylight
+function whyNot(M,o,d){
+  const r=rules({...o,lim:o.lim||{}},'walk'),H=M.H.filter(x=>x.d==d&&sunIn(M,x)[1]>-.83);if(!H.length)return '';if(!H.some(x=>x.wind!=null&&x.pop!=null))return 'No forecast that far yet';
+  const f=x=>x.fx??x.t,P=H.reduce((a,x)=>(x.pop??-1)>(a.pop??-1)?x:a),k=P.kind||(P.t<=33?'snow':'rain'),fm=max(H.map(f));
+  const C=[[x=>M.stop&&M.stop.some(s=>!s.wet&&x.ms+36e5>s.from&&x.ms<s.to),()=>'Storm warning'],[x=>x.pop>r.p||x.kind=='storms',()=>`${Cap(k)} ${P.pop>=60?'likely':'possible'}, ${P.pop}% around ${hr(P.h)}`],[x=>f(x)<r.f[0],()=>fm<r.f[0]?`Too cold, feels like ${dgs(fm)} at best`:'Too cold for long'],[x=>f(x)>r.f[1],()=>`Too hot, feels like up to ${dgs(fm)}`],[x=>x.wind>r.w[1],()=>`Too windy, up to ${max(H.map(x=>x.wind))} mph`],[x=>x.air>o.air,()=>'Unhealthy air']].map(([t,s])=>[H.filter(t).length,s]).reduce((a,b)=>b[0]>a[0]?b:a);
+  return C[0]?C[1]():'No good stretch'}
+// one spell of rain or snow: hours with some, and breaks of up to 6 hours between them
+function spells(H,k,least){const R=[];H.forEach((x,i)=>{if(!(x[k]>=least))return;const l=R[R.length-1];if(l&&i-l.e<=6){l.e=i+1;l.v+=x[k]}else R.push({a:i,e:i+1,v:x[k]})});return R.map(r=>({...r,more:r.e<H.length?H[r.e][k]==null:true}))}
+const mild=M=>avg(M.days.filter(Boolean).map(x=>x.hi))>=55,growing=M=>mild(M)&&min(M.days.filter(Boolean).map(x=>x.lo))>32;
+function jobsFor(M,o){ // each job: when, why, and the stretch of time it is about
+  const H=M.src.hours,i0=H.length-M.H.length,J=[],H1=36e5,tm=nextDate(M.nd),W=d=>dayWord(M,d),at=x=>`${hr(x.h)} ${W(x.d)}`,add=(k,t,by,y,from,to,due,rest)=>{if(!o.off.includes(k))J.push({k,t,by,y,from,to,due,rest})};
+  const lowOver=(a,b)=>min(H.slice(a,b).map(x=>x.t)),L=f=>jobLim(o,f),inches=(s,say)=>{const n=say==inch&&s.v>=3?String(Math.round(s.v)):say(s.v);return `About ${n}${s.more?' or more':''} ${n=='1'&&!s.more?'inch':'inches'}`},end=i=>i<H.length?H[i].ms:H[H.length-1].ms+H1,hh=i=>H[Math.min(i,H.length-1)];
+  // snow, and freezing rain, which wants salt too
+  const S=spells(H,'snow',.02).filter(s=>s.v>=L('snow')),s1=S.find(s=>s.a>i0&&s.a<i0+72),ice=H.findIndex((x,i)=>i>i0&&i<i0+72&&x.kind=='freezing rain'&&x.pop>=50),sa=s1&&!(ice>=0&&ice<s1.a)?s1.a:ice;
+  if(sa>=0){const x=H[sa],deep=lowOver(sa,sa+12)<15;add('salt',deep?'Put down ice melt for deep cold':'Put salt down','Before '+at(x),deep?`It falls to ${dgs(lowOver(sa,sa+12))}, and plain rock salt stops working near ${dgs(15)}.`:x.kind=='freezing rain'?'Freezing rain is likely, and salt keeps steps and walks from icing over.':'A thin layer under the snow keeps it from sticking.',x.ms,s1&&sa==s1.a?end(s1.e):x.ms+12*H1,x.ms,12)}
+  // rain or meltwater that freezes later on
+  else{const z=iceAhead(M);if(z)add('salt','Put salt on the wet spots',z.now?'Now':'Before '+at(H[z.a]),z.k=='melt'?'Melted snow can freeze again on steps and walks.':'Rain can freeze on steps and walks.',z.from,z.to,z.from,12)}
+  const morn=s=>{const x=hh(s.e);return x.h<8?x.d:nextDate(x.d)},s2=S.find(s=>s.a<i0+96&&(morn(s)>M.nd||morn(s)==M.nd&&M.nh<12));
+  if(s2){const d=morn(s2),x=hh(s2.e),c=lowOver(s2.e,s2.e+36),done=s2.e<=i0;add('shovel','Clear the drive',d==M.nd?'This morning':`By ${d==tm?'tomorrow':nm(d)} morning`,`${inches(s2,inch)}, ${done?'which has ended':`ending around ${at(x)}`}.${c<=20&&s2.e<H.length?` It hardens as it falls to ${dgs(c)}.`:''}`,H[s2.a].ms,end(s2.e),Date.parse(d+'T14:00Z'),12)}
+  // deep cold
+  const c=H.findIndex((x,i)=>i>=i0&&i<i0+120&&x.t<=L('cold'));
+  if(c>=0){const x=H[c],q=nightOfDay(x),lo=lowOver(c,c+30),nite=x.h>=17||x.h<10;let e=c;while(e<H.length&&(H[e].t<=L('cold')+5))e++;add('tap','Let a faucet drip',c==i0?'Now':nite?(q==M.nd?'Tonight':q<M.nd?'This morning':nm(q)+' night'):Cap(W(x.d)),`Down to ${dgs(lo)}. Pipes on outside walls can freeze.`,x.ms,end(e),x.ms,48)}
+  // the growing season: mild days and no frost
+  const dd=M.days.filter(Boolean),warm=mild(M),grow=growing(M),RN=spells(H,'rain',.008),r1=RN.find(r=>r.e>i0&&r.v>=.1&&r.a<i0+96),r2=RN.find(r=>r.e>i0&&r.v>=L('rain')&&r.a<i0+84);
+  if(grow&&r1&&r1.a>i0){const ok=(x,i)=>i>=i0&&i<r1.a&&x.h>=10&&x.h<20&&x.pop<=25&&x.t>=45&&x.t<=95&&x.wind<=25&&!H.slice(Math.max(0,i-8),i).some(y=>y.rain>=.008||y.pop>50),R=[];H.forEach((x,i)=>{if(!ok(x,i))return;const l=R[R.length-1];if(l&&l.e==i&&l.d==x.d)l.e++;else R.push({a:i,e:i+1,d:x.d,h:x.h})});const b=longest(R.filter(r=>r.e-r.a>=3&&wkd(r.d)%6==0))||longest(R.filter(r=>r.e-r.a>=2)); // a weekend day first, since that is when most people are free
+    if(b)add('mow','Mow the lawn',`${Cap(W(b.d))} ${spanN({...b,a:b.a-i0,e:b.e-i0})}`,`${b.a==i0?'The grass is dry now':'The dew is gone by then'}, and rain ${onDay(M,H[r1.a].d)} leaves it wet.`,H[i0].ms,H[r1.a].ms,H[b.a].ms,96)}
+  if(grow&&r2){const u=H[Math.min(r2.e+47,H.length-1)];add('water','Skip the sprinklers','Until '+W(u.d),`${inches(r2,winch)} of rain ${r2.a<=i0?'now':onDay(M,H[r2.a].d)}.`,H[r2.a].ms,end(r2.e+48),H[i0].ms,0)}
+  // strong wind
+  const g=H.findIndex((x,i)=>i>=i0&&i<i0+96&&x.gust>=L('gust'));
+  if(g>=0){let e=g;H.slice(g,g+24).forEach((x,i)=>{if(x.gust>=L('gust'))e=g+i+1});add('wind',warm?'Bring in cushions and umbrellas':'Tie down loose things outside',g==i0?'Now':'Before '+at(H[g]),`Gusts up to ${max(H.slice(g,e).map(x=>x.gust))} mph.`,H[g].ms,end(e),H[g].ms,12)}
+  // paint needs two dry days before it, one after, and mild air all along
+  if(grow){const p=dd.find(x=>{const a=H.findIndex(y=>y.d==x.d&&y.h==9);if(a<48||a<i0)return false;const all=H.slice(a-48,a+34),day=H.slice(a,a+9);return all.length==82&&all.every(y=>y.pop!=null&&y.pop<=25&&!(y.rain>=.008))&&day.every(y=>y.t>=50&&y.t<=90&&y.wind<=15)&&H.slice(a,a+34).every(y=>y.t>=40)});if(p){const a=H.findIndex(y=>y.d==p.d&&y.h==9);add('paint','Paint or stain outside',Cap(W(p.d)),'Two dry days before it, one after, and mild air.',H[a].ms,H[a].ms+24*H1,H[a].ms,13*24)}}
+  J.push(...saverJobs(M,L,o.off));
+  // and the ones this person added, which all run on the rules in own.js
+  for(const j of JOBS)if(j.own&&!o.off.includes(j.k)){const r=ownJob(M,j);if(r)J.push({k:j.k,t:j.n,...r})}
+  const late=j=>['fresh','shut','sunin','leak'].includes(j.k)?1:0;return J.sort((a,b)=>late(a)-late(b)||a.due-b.due)}
+// ticked off: gone until this spell of weather is over. 'done' holds when each one may come back
+const jobsLeft=(M,o,done={})=>jobsFor(M,o).filter(j=>!(done[j.k]>j.from));
+const jobUntil=(j,ms)=>Math.max(j.to,ms)+j.rest*36e5;
+// ---- fresh air, and small ways to save on heating and cooling. On until you switch them off ----
+function saverJobs(M,L,off){
+  const H=M.H.slice(0,48),J=[],H1=36e5,W=d=>dayWord(M,d),tm=nextDate(M.nd),add=(k,t,by,y,from,to,due,rest)=>{if(!off.includes(k))J.push({k,t,by,y,from,to,due,rest})},of=d=>M.H.filter(x=>x.d==d),hiOf=d=>max(of(d).map(x=>x.t)),end=i=>H[Math.min(i,H.length-1)].ms+(i<H.length?0:H1);
+  const calm=(x,air)=>x.wind!=null&&x.wind<=15&&x.pop!=null&&x.pop<=20&&!(x.rain>=.01)&&x.kind!='storms'&&!(x.air>air)&&!M.smoke,runs=(f,least)=>{const R=[];H.forEach((x,i)=>{if(!f(x))return;const l=R[R.length-1];if(l&&l.e==i)l.e++;else R.push({a:i,e:i+1,h:x.h,d:x.d})});return R.filter(r=>r.e-r.a>=least)},clean=r=>H.slice(r.a,r.e).every(x=>x.air==null)?' Air quality isn’t known right now.':'';
+  // windows: mild, dry, clean air. On a hot day that is the night before or after it, and then the point is to close them again
+  const lo=L('wlo'),hi=L('whi'),R=runs(x=>x.t>=lo&&x.t<=hi&&!(x.dew>60)&&calm(x,60),3),r=R.find(r=>r.d==M.nd||r.a<18)||R[0];
+  if(r){const T=H.slice(r.a,r.e).map(x=>x.t),next=H.slice(r.e,r.e+12),hot=next.length?max(next.map(x=>x.t)):0,nite=r.h>=17||r.h<5,cool=hot>hi+3,z=H[Math.min(r.e,H.length-1)],by=r.a==0?`Now${r.e<H.length?`, until ${hr(z.h)}${z.d==M.nd?'':' '+W(z.d)}`:''}`:nite&&r.e-r.a<16?`${r.d==M.nd?'Tonight':Cap(W(r.d))+' night'} ${span2(r)}`:`${Cap(W(r.d))} ${r.e-r.a>=16?'from '+hr(r.h):span2(r)}`,range=min(T)==max(T)?dgs(T[0]):`${dg(min(T))} to ${dgs(max(T))}`;
+    add('fresh','Open the windows',by,`${Cap(range)} and dry${clean(r)?'':', with clean air'}.${cool?` Close them by ${hr(z.h)}, before it heats up to ${dgs(hot)}, and the AC can rest.`:' Fresh air, and no heat or AC needed.'}${clean(r)}`,H[r.a].ms,end(r.e),H[r.a].ms,8)}
+  else{ // too cool to leave them open: a short airing at the warmest, driest hour of the day
+    const C=H.slice(0,36).map((x,i)=>({x,i})).filter(({x})=>x.h>=10&&x.h<18&&x.t>=35&&x.t<lo&&x.wind<=12&&calm(x,50)),d=C.length&&C[0].x.d,b=C.filter(c=>c.x.d==d).reduce((a,c)=>!a||c.x.t>a.x.t?c:a,null);
+    if(b)add('fresh','Air the house out for 10 minutes',b.i==0?'Now':`${Cap(W(d))} around ${hr(b.x.h)}`,`The mildest dry hour, ${dgs(b.x.t)}${b.x.air==null?'':' with clean air'}. A short, wide-open airing freshens the rooms and loses little heat.${b.x.air==null?' Air quality isn’t known right now.':''}`,b.x.ms,b.x.ms+3*H1,b.x.ms,36)}
+  for(const [d,late] of [[M.nd,15],[tm,24]]){if(d==M.nd&&M.nh>=late)continue;const D=of(d).filter(x=>x.h>=9&&x.h<18),h=hiOf(d);if(!D.length)continue;
+    if(h>=L('sunhot')&&D.filter(x=>x.sky!=null&&x.sky<=60).length>=3&&!J.some(j=>j.k=='shut')){const a=D[0];add('shut','Close the blinds on the sunny side',d==M.nd&&M.nh>=9?'Now, until evening':`${Cap(W(d))} by ${hr(a.h)}`,`Sun through the glass adds heat on a ${dgs(h)} day. Save the oven and dryer for the evening.`,a.ms,D[D.length-1].ms+H1,a.ms,8)}
+    const S=D.filter(x=>x.h<16&&x.sky!=null&&x.sky<=40);if(h<=45&&S.length>=3&&!J.some(j=>j.k=='sunin'))add('sunin','Open the curtains on the sunny side',`${Cap(W(d))} ${span2({a:d==M.nd&&S[0]===M.H[0]?0:1,e:(d==M.nd&&S[0]===M.H[0]?0:1)+S[S.length-1].h-S[0].h+1,h:S[0].h})}`,`Free heat from the sun on a ${dgs(h)} day. Close them by ${clock(M.sun[1])} to keep it in.`,S[0].ms,S[S.length-1].ms+H1,S[0].ms,12)}
+  const V=runs(x=>x.t<=32&&x.wind>=15&&x.h>=9&&x.h<21,3)[0];if(V)add('leak','Look for drafts',V.a==0?`Now, until ${hr((V.h+V.e-V.a)%24)}`:`${Cap(W(V.d))} ${span2(V)}`,`Cold wind up to ${max(H.slice(V.a,V.e).map(x=>x.wind))} mph shows the leaks. Feel around windows, doors and outlets, and seal what you find.`,H[V.a].ms,end(V.e),H[V.a].ms,30*24);
+  return J}
+
+function iceAhead(M){
+  if(M.ice!==undefined)return M.ice;const H=M.src.hours,i0=H.length-M.H.length,n=Math.min(H.length,i0+ICEH),old=H.slice(0,i0).reduce((s,x)=>s+(x.snow||0),0),g=M.gnd&&groundAt(M.gnd,M.now.ms,1),sure=i=>i<i0||H[i].pop==null||H[i].pop>=40;
+  const cover=i=>{if(g)return g.now>=1||H.slice(i0,i).reduce((s,x)=>s+(x.snow||0),0)>=1;return old+H.slice(i0,i).reduce((s,x)=>s+(x.snow||0),0)>=1},wet=i=>H[i].rain>=.005&&H[i].t>32&&sure(i),z=i=>H[i].kind=='freezing rain'&&sure(i);
+  let e=null;
+  for(let i=Math.max(1,i0-3);i<n&&!e;i++){
+    if(i>=i0&&z(i)){e={a:i,k:'zr'};break}
+    if(!(H[i].t<=32&&(H[i-1].t>32||z(i-1))))continue; // the hour it drops to freezing
+    let rain=0,last=-1,melt=0,ml=-1;for(let j=i-1;j>=Math.max(0,i-12);j--){if(wet(j)){rain+=H[j].rain;if(last<0)last=j}if(H[j].t>=35&&cover(j)){melt++;if(ml<0)ml=j}}
+    const dry=last<0?0:H.slice(last+1,i).filter(x=>x.wind>=10&&x.hum<70).length;if(rain>=.02&&dry<5)e={a:i,k:'rain',v:rain,l:last};else if(melt>=3)e={a:i,k:'melt',l:ml}}
+  if(!e)return M.ice=null;let b=e.a,warm=0;while(b<H.length&&b-e.a<18){if(H[b].t>=34){if(++warm>1){b--;break}}else warm=0;b++}b=Math.min(b,H.length-1);
+  const lo=min(H.slice(e.a,b+1).map(x=>x.t));if(b<=i0||e.k!='zr'&&lo>31)return M.ice=null;return M.ice={...e,b,lo,from:H[e.a].ms,to:H[b].ms,now:e.a<=i0}}
+function iceAlert(M){
+  const e=iceAhead(M);if(!e)return null;const H=M.src.hours,w=x=>x.d==M.nd?(x.h<5&&M.nh<5?'this morning':'today'):day(x.d).slice(0,3),at=x=>`${hr(x.h)} ${w(x)}`,a=H[e.a],b=H[e.b],F=dgs(32,CELS?'°C':'°'),last=e.l>=0?H[e.l]:null;
+  const why=e.k=='zr'?'Freezing rain is in the forecast. It turns to ice as it lands.':e.k=='rain'?`About ${winch(e.v)=='0'?'a trace':winch(e.v)+' inches'} of rain ${last.ms<M.now.ms?'has fallen':`falls by ${at(last)}`}, and then it ${e.now?'has dropped':'drops'} to freezing${e.now?'':` around ${at(a)}`}, on the way to ${dgs(e.lo)}. Water that hasn’t dried can freeze.`:`Snow ${last.ms<M.now.ms?'has been melting':'melts'} above freezing, and then it ${e.now?'has dropped':'drops'} below ${F}${e.now?'':` around ${at(a)}`}, on the way to ${dgs(e.lo)}. Meltwater can freeze again.`;
+  return {event:'Possible ice',ends:0,off:0,sev:3,air:1,ice:1,brief:e.now?`Now, until about ${at(b)}`:`${at(a)} to ${at(b)}`,parts:[['Why',why],['Where it forms first','Steps, driveways, parking lots, bridges and shaded roads. Black ice looks like a wet patch.'],['What to do','Put salt or sand down before it freezes, take short steps, and leave extra room when you drive.'],['Keep in mind','This is a guess from the forecast. It can’t see the ground, so no ice warning doesn’t mean the ground is clear.']]}}
+
+const usable=(ms,now)=>now-ms<=OLDEST&&now-ms>-6e5;
+// the forecast at any minute, straight from hour to hour. Hours that came with an older forecast are moved to join the new one, so a new forecast is never taken for a change in the weather
+function tempLine(src,key='t'){
+  const H=key=='t'?src.hours:src.hours.filter(x=>x[key]!=null).map(x=>({ms:x.ms,t:x[key]})),n=src.f0?H.findIndex(x=>x.ms>=src.f0):0,d=i=>H[i]&&H[i+1]&&H[i+1].ms-H[i].ms==36e5?H[i+1].t-H[i].t:null;let P=H.map(x=>[x.ms,x.t]);
+  if(n>0){const s=[d(n),n>1?d(n-2):null].filter(x=>x!=null),off=H[n].t-(s.length?s.reduce((a,b)=>a+b,0)/s.length:0)-H[n-1].t;P=P.map((p,i)=>i<n?[p[0],p[1]+off]:p)}
+  return ms=>{const i=P.findIndex(p=>p[0]>ms);if(i<0||!P.length)return null;if(i==0)return ms<P[0][0]-2*36e5||P.length<2?null:P[0][1]-(P[1][1]-P[0][1])*(P[0][0]-ms)/36e5;const a=P[i-1],b=P[i];return b[0]-a[0]>2*36e5?null:a[1]+(b[1]-a[1])*(ms-a[0])/(b[0]-a[0])}
+}
+function bigNow(src,L,ms){
+  const f=tempLine(src),n=f(ms);if(n==null)return null;
+  let X=L.filter(x=>usable(x.ms,ms)).map(x=>({...x,r:x.t-(f(x.ms)??n)})).filter(x=>Math.abs(x.r)<=25).sort((a,b)=>a.mi-b.mi); // 25 degrees off the forecast is more likely a broken thermometer
+  // a reading 12 degrees away from what the others say is left out; with only two, the one farther from the forecast goes
+  if(X.length>2){const s=X.map(x=>x.r).sort((a,b)=>a-b),m=(s[(s.length-1)>>1]+s[s.length>>1])/2;X=X.filter(x=>Math.abs(x.r-m)<=12)}else if(X.length==2&&Math.abs(X[0].r-X[1].r)>12)X=[Math.abs(X[0].r)<=Math.abs(X[1].r)?X[0]:X[1]];
+  if(!X.length)return null;
+  // the dew point's gap, from the same stations. Left out where a station gives none, or one that is above its temperature or 25 degrees off
+  const wt=x=>Math.exp(-((x.mi/8)**2))*Math.exp(-Math.max(0,ms-x.ms)/48e5),fd=tempLine(src,'dew'),D=X.filter(x=>x.dw!=null&&x.dw<=x.t+1).map(x=>[x.dw-(fd(x.ms)??NaN),wt(x)]).filter(x=>Math.abs(x[0])<=25),dgap=D.length?D.reduce((s,x)=>s+x[0]*x[1],0)/(.02+D.reduce((s,x)=>s+x[1],0)):0;
+  const a=X[0],last={t:Math.round(a.t),ms:a.ms,mi:a.mi};if(a.mi<=NEAR&&ms-a.ms<=FRESH)return {...last,last,gap:a.r,dgap};
+  let w=.02,s=0;const C=[];for(const x of X){const k=wt(x);w+=k;s+=k*x.r;if(k>=.01||x==a)C.push(x)} // .02: with only far or old readings, the forecast has its say. C: the ones that count for something
+  return {t:Math.round(n+s/w),est:1,ms,mi:a.mi,n:C.length,far:C[C.length-1].mi,last,gap:s/w,dgap};
+}
+const obsNow=()=>{const k=id(here()),o=!SNAP&&S.obs[k],d=S.data[k];return o&&o.L&&d?bigNow(d,o.L,nowMs()):null};
+const away=mi=>mi<.75?'less than a mile':Math.round(mi)==1?'1 mile':Math.round(mi)+' miles';
+const keepAt=h=>{h=Math.max(0,h);const i=Math.floor(h),a=KEEP[i]??0;return a+((KEEP[i+1]??0)-a)*(h-i)};
+// how far to move an hour that is h hours away. The part of a gap past 8 degrees is mostly a change that came early or late, and is gone in 3 hours
+const moveBy=(g,h)=>Math.sign(g)*(Math.min(Math.abs(g),8)*keepAt(h)+Math.max(0,Math.abs(g)-8)*Math.max(0,1-Math.max(0,h)/3));
+// readings far off the forecast, or far off both of their neighbors, are left out
+const soundPast=(L,f)=>L.filter(([ms,t],i)=>{const g=f(ms),a=L[i-1],b=L[i+1];return (g==null||Math.abs(t-g)<=25)&&!(a&&b&&Math.abs(t-a[1])>12&&Math.abs(t-b[1])>12&&(t>a[1])==(t>b[1]))});
+const lineAt=(L,ms)=>{const i=L.findIndex(o=>o[0]>=ms);if(i<0){const l=L[L.length-1];return l&&ms-l[0]<=18e5?l[1]:null}const b=L[i],a=L[i-1];if(!a||b[0]==ms)return b[0]-ms<=18e5?b[1]:null;return b[0]-a[0]>9e6?null:a[1]+(b[1]-a[1])*(ms-a[0])/(b[0]-a[0])};
+// a copy of the forecast with this hour, the hours ahead and today's earlier hours corrected. weather.gov's own numbers stay as they came in src. gov: its number, on the hours that were changed
+function adjusted(src,obs,past,ms){
+  const f=tempLine(src),nd=zoned(src.tz)(ms).d,L=past&&past.d==nd?soundPast(past.L.filter(o=>o[0]<=ms),f):[],g=obs?obs.gap:0,dg=obs&&obs.dgap||0;if(!L.length&&!g&&!dg)return src;
+  let to=0;const hours=src.hours.map(x=>{const h=(x.ms-ms)/36e5;let t=x.t,dew=x.dew;if(h>-1){t=Math.round(x.t+moveBy(g,h));if(dew!=null)dew=Math.round(dew+moveBy(dg,h));if(t!=x.t&&h>0)to=x.ms+36e5}else if(x.d==nd){const r=lineAt(L,x.ms);if(r!=null)t=Math.round(r)}
+    if(dew!=null)dew=Math.min(dew,t);if(t==x.t&&dew==x.dew)return x;return {...x,t,...(t==x.t?{}:{was:x.t}),dew,hum:dew==null?x.hum:humAt(dew,t)}});
+  const T=L.map(o=>Math.round(o[1])).concat(obs?obs.t:[]);
+  // the hours of today from before the forecast began, as measured
+  const early=[];for(let q=src.hours[0].ms-36e5;zoned(src.tz)(q).d==nd;q-=36e5){const r=lineAt(L,q);if(r!=null)early.push([zoned(src.tz)(q).h,Math.round(r)])}
+  return {...src,hours,early,adj:to?{gap:g,to}:null,seen:T.length?{hi:Math.max(...T),lo:Math.min(...T)}:null}}
+// a gap in the degrees on show, and which way it goes
+const gapSay=g=>{const n=Math.abs(Math.round(CELS?g/1.8:g));return `${n}° ${g>0?'warmer':'colder'}`};
+const hourSay=(M,ms)=>{const q=zoned(M.src.tz)(ms);return hr(q.h)+(q.d==M.nd?'':' tomorrow')};
+// one line under the top sentence, once the correction is big enough to notice
+const adjNote=M=>{const a=M.src.adj;return a&&Math.abs(a.gap)>=1.5?`<small class="adj">It’s ${gapSay(a.gap)} than forecast, so the hours until ${hourSay(M,a.to)} are adjusted.</small>`:''};
+// ---- what is normal for the date, and the records, from the closest station with at least 50 years behind it at about the same height ----
+const stnName=n=>n.toLowerCase().replace(/\b(intl|international|regional|rgnl|muni|municipal)\b ?/g,'').replace(/\b(ap|arpt)\b.*/,'airport').replace(/\bafb\b/,'air base').replace(/\s+\d.*$/,'').replace(/\s+/g,' ').trim().replace(/\b[a-z]/g,c=>c.toUpperCase()).replace(/Airport|Air Base/,x=>x.toLowerCase());
+
+function setOwn(o){
+  o=o&&typeof o=='object'?o:{};const list=(a,job)=>{const seen=new Set();return (Array.isArray(a)?a:[]).slice(0,MAXOWN).map(x=>{const c=cleanItem(x,job),k=x&&typeof x.k=='string'&&/^u[a-z0-9]{1,16}$/.test(x.k)?x.k:'';return c&&k&&!seen.has(k)&&seen.add(k)?{k,...c}:null}).filter(Boolean)},r={act:list(o.act),job:list(o.job,1)};
+  ACT.splice(ACT0,ACT.length,...r.act.map(actOf));JOBS.splice(JOBS0,JOBS.length,...r.job.map(j=>({...j,i:ICO[j.ic],own:1})));return r}
+const actOf=x=>({...x,s:x.n,i:ICO[x.ic],own:1,...(x.sea?{no:WATER}:{})});
+// what someone gets when they duplicate one: the same limits it has now. The seven jobs that came with the app become the nearest rule a person can change
+function copyOf(job,k,so){
+  if(!job){const a=rules(so.act,k);return cleanItem({...a,n:'Copy of '+a.n,ic:a.own?a.ic:k,lit:a.lit||'day',sea:a.no==WATER,l:null},0)}
+  const j=JOBS.find(x=>x.k==k),L=f=>jobLim(so.job,f);if(j.own)return cleanItem({...j,n:'Copy of '+j.n,l:null},1);
+  const R={salt:E_('snow','b',L('snow')),shovel:E_('snow','a',L('snow')),tap:E_('cold','d',L('cold'),{rest:2}),wind:E_('wind','b',L('gust')),water:E_('rain','s',L('rain'),{hrs:48,mo:'grow'}),
+   mow:GO({f:[45,95],w:[0,25],p:25,db:8,soon:4,r:2,mo:'grow',rest:4}),paint:GO({f:[50,90],w:[0,15],p:25,db:48,da:24,r:4,mo:'grow',rest:13}),
+   fresh:GO({f:[L('wlo'),L('whi')],w:[0,15],p:20,dew:60,air:60,lit:'any',r:3}),shut:E_('hot','d',L('sunhot')),sunin:GO({f:[-40,45],p:100,sky:[0,40],r:3}),leak:GO({f:[-40,32],w:[15,60],p:100,r:3,rest:30})};
+  return cleanItem({n:'Copy of '+j.n,ic:k,...R[k]},1)}
+// ---- a rule in one line, always written from the rule itself, so it stays true after a change ----
+const inOf=v=>v==1?'1 inch':v+' inches',hrsOf=n=>n%24?`${n} hour${n==1?'':'s'}`:`${n/24} day${n==24?'':'s'}`,degR=([a,b])=>a<=-40&&b>=120?'':a<=-40?`up to ${dgs(b)}`:b>=120?`${dgs(a)} or warmer`:`${dg(a)} to ${dgs(b)}`,andL=(L,w='and')=>L.length<3?L.join(` ${w} `):L.slice(0,-1).join(', ')+` ${w} `+L[L.length-1];
+const moSay=m=>m=='grow'?'in the growing season':m?m[0]==m[1]?'in '+MON[m[0]-1]:`${MON[m[0]-1]} to ${MON[m[1]-1]}`:'';
+const icy=x=>x.at=='a'?'':', or ice';
+ // ice needs salt before it, but leaves nothing to clear
+const evWhat=x=>({rain:()=>x.vx?`${x.v} to ${inOf(x.vx)} of rain`:`${inOf(x.v)} of rain or more`,snow:()=>x.vx?`${x.v} to ${inOf(x.vx)} of snow${icy(x)}`:`${inOf(x.v)} of snow or more${icy(x)}`,wind:()=>`gusts of ${x.v} mph or more`,cold:()=>`${dgs(x.v)} or colder`,hot:()=>`${dgs(x.v)} or hotter`,storm:()=>'thunderstorms'})[x.e]();
+function goodSay(x){ // what sets a rule apart comes first
+  const L=[];if(x.lit=='gold')L.push('near sunrise or sunset');if(x.lit=='night')L.push('after dark');if(x.snow!=null)L.push(`${inOf(x.snow)} of snow on the ground`);if(x.db&&x.da)L.push(`dry for ${hrsOf(x.db)} before and ${hrsOf(x.da)} after`);else if(x.db)L.push(`dry for ${hrsOf(x.db)} before`);else if(x.da)L.push(`dry for ${hrsOf(x.da)} after`);if(x.soon)L.push(`rain coming within ${hrsOf(x.soon*24)}`);
+  L.push(degR(x.f));if(x.w[0]>0)L.push(`wind ${x.w[0]} to ${x.w[1]} mph`);else if(x.w[1]<60)L.push(`wind up to ${x.w[1]} mph`);if(x.g!=null)L.push(`gusts up to ${x.g}`);if(x.p<100)L.push(`rain chance up to ${x.p}%`);if(x.dew!=null)L.push(`dew point up to ${dgs(x.dew)}`);if(x.sky)L.push(x.sky[0]<=0?`cloud up to ${x.sky[1]}%`:x.sky[1]>=100?`at least ${x.sky[0]}% cloud`:`${x.sky[0]} to ${x.sky[1]}% cloud`);
+  if(x.moon!=null)L.push('little moonlight');if(x.air!=null)L.push('clean air');if(x.mo)L.push(moSay(x.mo));return L.filter(Boolean).join(', ')||'Any weather'}
+const evSay=x=>{const w=evWhat(x);return ({b:x.e=='cold'||x.e=='hot'?'Before it’s '+w:'Before '+w,d:x.e=='cold'||x.e=='hot'?'When it’s '+w:'During '+w,a:'After '+w,s:`Hold off until ${x.hrs?hrsOf(x.hrs)+' after ':'the end of '}${w}`})[x.at]+(x.mo?', '+moSay(x.mo):'')};
+const drySay=x=>`Under ${inOf(x.v)} of rain in the next ${x.days==1?'day':x.days+' days'}${x.hi!=null?`, and highs of ${dgs(x.hi)} or more`:''}${x.mo?', '+moSay(x.mo):''}`;
+const ruleSay=(x,job)=>Cap(!job||x.ty=='good'?goodSay(x):x.ty=='ev'?evSay(x):drySay(x));
+// the seven that came with the app, said the same way with their limits as they are now
+const jobSay=(k,o)=>{const L=f=>jobLim(o,f);return ({salt:()=>`Before ${inOf(L('snow'))} of snow or more, or freezing rain`,shovel:()=>`After ${inOf(L('snow'))} of snow or more, by the next morning`,tap:()=>`When it’s ${dgs(L('cold'))} or colder`,mow:()=>'Dry grass, before the next rain, in the growing season',water:()=>`Hold off until 2 days after ${inOf(L('rain'))} of rain or more`,wind:()=>`Before gusts of ${L('gust')} mph or more`,paint:()=>`${dg(50)} to ${dgs(90)}, light wind, dry for 2 days before and 1 day after`,fresh:()=>`${dg(L('wlo'))} to ${dgs(L('whi'))}, dry, calm and clean air, or 10 minutes at the mildest hour`,shut:()=>`Sunny days of ${dgs(L('sunhot'))} or more`,sunin:()=>`Sunny days of ${dgs(45)} or colder`,leak:()=>`Wind of 15 mph or more at ${dgs(32)} or colder`})[k]()};
+// ---- when a job of someone's own shows ----
+const inMo=(M,mo,d)=>{if(!mo)return true;if(mo=='grow')return growing(M);const m=+d.slice(5,7);return mo[0]<=mo[1]?m>=mo[0]&&m<=mo[1]:m>=mo[0]||m<=mo[1]};
+// stretches of hours that pass a test, with breaks of up to 'gap' hours between them
+function runsOf(H,test,gap){const R=[];H.forEach((x,i)=>{if(!test(x))return;const l=R[R.length-1];if(l&&i-l.e<=gap)l.e=i+1;else R.push({a:i,e:i+1})});return R}
+function evRuns(M,x){
+  const H=M.src.hours,hs=r=>H.slice(r.a,r.e),sum=(r,k)=>hs(r).reduce((s,y)=>s+(y[k]||0),0),most=v=>!x.vx||v<=x.vx,ice=y=>x.at!='a'&&y.kind=='freezing rain'&&y.pop>=50;
+  if(x.e=='rain')return runsOf(H,y=>y.rain>=.008,6).map(r=>({...r,v:sum(r,'rain')})).filter(r=>+r.v.toFixed(2)>=x.v&&most(r.v));
+  if(x.e=='snow')return runsOf(H,y=>y.snow>=.02||ice(y),6).map(r=>({...r,v:sum(r,'snow'),ice:hs(r).some(ice)})).filter(r=>r.ice||+r.v.toFixed(2)>=x.v&&most(r.v));
+  if(x.e=='wind')return runsOf(H,y=>(y.gust??y.wind)>=x.v,6).map(r=>({...r,v:max(hs(r).map(y=>y.gust??y.wind))}));
+  if(x.e=='storm')return runsOf(H,y=>y.kind=='storms'&&y.pop>=30,6).map(r=>({...r,v:max(hs(r).map(y=>y.pop))}));
+  return runsOf(H,y=>x.e=='cold'?y.t<=x.v:y.t>=x.v,3).map(r=>({...r,v:(x.e=='cold'?min:max)(hs(r).map(y=>y.t))}))}
+function ownJob(M,x){
+  const H=M.src.hours,i0=H.length-M.H.length,H1=36e5,tm=nextDate(M.nd),W=d=>dayWord(M,d),hh=i=>H[Math.min(i,H.length-1)],end=i=>i<H.length?H[i].ms:H[H.length-1].ms+H1,at=y=>`${hr(y.h)} ${W(y.d)}`,now=H[i0].ms;
+  if(x.ty=='ev'){
+    const say=r=>({rain:()=>`About ${winch(r.v)} ${winch(r.v)=='1'?'inch':'inches'} of rain ${r.a<=i0?(r.e>i0?'now':'has fallen'):onDay(M,H[r.a].d)}.`,snow:()=>r.ice&&r.v<.1?`Ice ${r.a<=i0?'now':onDay(M,H[r.a].d)}.`:`About ${inch(r.v)} ${inch(r.v)=='1'?'inch':'inches'} of snow${r.ice?' and ice':''}${r.e<=i0?', which has ended':r.e<H.length?`, ending around ${at(hh(r.e))}`:''}.`,wind:()=>`Gusts up to ${r.v} mph.`,storm:()=>`Thunderstorms, ${r.v}% around ${at(H.slice(r.a,r.e).reduce((a,y)=>y.pop>a.pop?y:a))}.`,cold:()=>`Down to ${dgs(r.v)}.`,hot:()=>`Up to ${dgs(r.v)}.`})[x.e]();
+    const R=evRuns(M,x).filter(r=>inMo(M,x.mo,H[r.a].d)),far=x.at=='b'?96:120,rest=12+(x.rest||0)*24,mk=(r,by,due,to=end(r.e))=>({by,y:say(r),from:H[r.a].ms,to,due,rest});
+    if(x.at=='b'){const r=R.find(r=>r.a>i0&&r.a<i0+far);if(!r)return null;const y=H[r.a],q=nightOfDay(y);
+      // frost in the small hours is a job for the evening before
+      return mk(r,x.e=='cold'&&y.h<11&&q>=M.nd&&(q>M.nd||M.nh<20)?`By ${q==M.nd?'this evening':q==tm?'tomorrow evening':nm(q)+' evening'}`:'Before '+at(y),y.ms)}
+    if(x.at=='s'){const n=x.hrs*H1,r=R.find(r=>r.a<i0+84&&end(r.e)+n>now&&(r.e<H.length||r.a>i0));if(!r)return null;const t=end(r.e)+n,z=zoned(M.src.tz)(t);return {...mk(r,'Until '+(z.d==M.nd?hr(z.h)+' today':W(z.d)),now,t),rest:x.rest?x.rest*24:0}}
+    if(x.at=='a'){const r=R.find(r=>r.e>i0-24&&r.a<i0+72&&r.e<H.length);return r?mk(r,r.e<=i0?'Now':'After '+at(H[r.e]),Math.max(end(r.e),now)):null}
+    const r=R.find(r=>r.e>i0&&r.a<i0+far);if(!r)return null;const a=H[Math.max(r.a,i0)],z=hh(r.e),q=nightOfDay(a),nite=(a.h>=17||a.h<10)&&x.e=='cold';
+    return mk(r,r.a<=i0?(r.e<H.length&&r.e-i0<30?'Now, until '+(z.d==M.nd?hr(z.h):at(z)):'Now'):nite?(q==M.nd?'Tonight':q<M.nd?'This morning':q==tm?'Tomorrow night':nm(q)+' night'):a.d==z.d||z.h==0?`${Cap(W(a.d))} ${span2({a:r.a,e:r.e,h:a.h})}`:`${Cap(W(a.d))} from ${hr(a.h)}`,a.ms)}
+  if(x.ty=='dry'){
+    if(!inMo(M,x.mo,M.nd))return null;const N=H.slice(i0,i0+x.days*24);if(N.length<x.days*24-6||N.some(y=>y.rain==null&&!(y.pop<=30)))return null;
+    const was=H.slice(Math.max(0,i0-24),i0).reduce((s,y)=>s+(y.rain||0),0),v=N.reduce((s,y)=>s+(y.rain||0),0),hi=max(M.days.slice(0,x.days).filter(Boolean).map(d=>d.hi));if(was+v>=x.v||x.hi!=null&&hi<x.hi)return null;
+    const to=N[N.length-1].d;return {by:'Today',y:`${v<.01?'No':'Only '+winch(v)+' inches of'} rain through ${W(to)=='today'?'tonight':W(to)}, with highs up to ${dgs(hi)}.`,from:now,to:now,due:now+12*H1,rest:(x.rest||1)*24}}
+  const R=goodRuns(M,x);if(!R.length)return null;const D=[...new Set(R.map(r=>r.d))],b=runOn(R,D[0]),one=`${Cap(W(D[0]))} ${spanN(b)}`;
+  return {by:D.length==1?one:D.length<4?Cap(andL(D.map(W),'or')):`${Cap(W(D[0]))}, or ${D.length-1} other days`,y:`${D.length==1?'':one+', '}${degs(M,b)}.${x.da>=12?` Dry for ${hrsOf(x.da)} after.`:x.db>=12?` Dry for ${hrsOf(x.db)} before.`:''}${x.soon?' Then rain.':''}`,from:now,to:now,due:M.H[b.a].ms,rest:(x.rest||1)*24}}
+const goodRuns=(M,x)=>wins(M,{...x,lit:!x.lit||x.lit=='day'?'work':x.lit},100,M.H.length).filter(r=>inMo(M,x.mo,r.d));
+// ---- what a rule would do in the forecast on screen, and when it does nothing, what is in the way ----
+function weekSay(M,x,job,air=100){
+  if(!M)return '';M.has=M.has||{};const W=d=>dayWord(M,d),off=x.mo&&!inMo(M,x.mo,M.nd)?x.mo=='grow'?'It waits for mild days with no frost.':`It shows only ${/^in/.test(moSay(x.mo))?moSay(x.mo):'from '+moSay(x.mo)}.`:'';
+  if(job&&x.ty!='good'){const r=ownJob(M,x);return r?`<b>This week:</b> it shows as “${r.by}”. ${r.y}`:`<b>This week:</b> it wouldn’t show. ${off||(x.ty=='dry'?'It isn’t dry or warm enough for this.':'Nothing like that is in the forecast.')}`}
+  const run=y=>job?goodRuns(M,y):wins(M,y,air,M.H.length),days=R=>[...new Set(R.map(r=>r.d))],D=days(run(x));if(D.length)return `<b>This week:</b> good ${andL(D.map(W))}.`;if(off)return `<b>This week:</b> it wouldn’t show. ${off}`;
+  if(x.snow!=null&&!M.gnd)return '<b>This week:</b> can’t tell yet. It needs the snow on the ground, which loads once this is on your list.';
+  // the first limit that, on its own, keeps it from showing
+  const free={f:WIDE.f,w:WIDE.w,p:100,g:null,dew:null,sky:null,moon:null,air:null,snow:null,db:0,da:0,soon:0,r:1,lit:'any'},why={f:'the temperature range',w:'the wind range',p:'the chance of rain',g:'the gust limit',dew:'the dew point',sky:'the cloud range',moon:'the moonlight',air:'the air quality',snow:'the snow on the ground',db:'the dry time before it',da:'the dry time after it',soon:'the rain that has to follow',r:'the number of hours in a row',lit:'the time of day'},L=Object.keys(free).filter(k=>x[k]!=null&&run({...x,[k]:free[k]}).length);
+  return `<b>This week:</b> it wouldn’t show. ${L.length?`What’s in the way is ${andL(L.slice(0,2).map(k=>why[k]),'or')}.`:'More than one limit is in the way.'}`}
+const sameItem=(a,b)=>{const f=x=>{const {k,l,...y}=x;return JSON.stringify(Object.entries(y).sort())};return f(a)==f(b)};
+
+// ---- the wider view: air pressure, the weather map, gusts and direction, how today compares, more numbers, and clouds ----
+// Everything here comes from other places than the forecast itself, each asked for on its own, so none of them can hold it up.
+const prN=mb=>CELS?String(Math.round(mb)):(mb*.02953).toFixed(2),prU=()=>CELS?' mb':' in',prS=mb=>prN(mb)+prU();
+function metAt(m,ms,f='p'){if(!m)return null;const x=(ms-m.t)/36e5,H=m.h,i=H.findIndex(h=>h>=x);if(i<0||x<-1)return null;if(i==0||H[i]==x)return m[f][i];const a=m[f][i-1],b=m[f][i];return a==null||b==null||H[i]-H[i-1]>7?null:a+(b-a)*(x-H[i-1])/(H[i]-H[i-1])}
+// ---- pressure: the line as measured, the forecast from here on (moved up or down to meet the measurement), and which way it is going ----
+function pressOf(M){
+  if(M.pz!==undefined)return M.pz;const ms=M.ms,P=M.stn?M.stn.p:[],has=P.length>1&&ms-P[P.length-1][0]<9e6,now=has?P[P.length-1]:[ms,metAt(M.met,ms)];if(now[1]==null)return M.pz=null;
+  const f0=metAt(M.met,now[0]),off=has&&f0!=null&&Math.abs(now[1]-f0)<=8?now[1]-f0:0,at=t=>{const v=metAt(M.met,t);return v==null?null:v+off},F=[];if(M.met)for(let t=Math.ceil((now[0]+6e5)/36e5)*36e5;t<=now[0]+HRS*36e5;t+=36e5){const v=at(t);if(v==null)break;F.push([t,v])}
+  const o=has?P.reduce((a,b)=>Math.abs(b[0]-now[0]+108e5)<Math.abs(a[0]-now[0]+108e5)?b:a):null,span=o&&now[0]-o[0],d3=o&&span>54e5?(now[1]-o[1])*108e5/span:null,day1=at(now[0]+864e5),end=day1==null?null:day1-now[1];
+  const word=d3==null?'':Math.abs(d3)<.7?'Steady':(d3>0?'Rising ':'Falling ')+(Math.abs(d3)>=2?'quickly':'slowly');
+  return M.pz={P,F,now,has,d3,end,at,word}}
+const baroSay=z=>{const up='Rising pressure usually means drier, calmer weather is on the way.',dn='Falling pressure often comes before wind, clouds, rain or snow.',flat=z.d3!=null&&Math.abs(z.d3)<.7,d=z.d3||0,e=z.end;
+  if(d>=2&&e!=null&&e<=-2)return 'Climbing quickly now, but it turns back down by tomorrow, so any clearing may be short.';if(d<=-2&&e!=null&&e>=2)return 'Dropping quickly now, then climbing by tomorrow. That often means a front is passing.';
+  if(e!=null&&Math.abs(e)>=2)return (flat?`Holding for now, then ${e>0?'climbing':'dropping'} by tomorrow. `:'')+(e>0?up:dn);if(d>=.7)return up;if(d<=-.7)return dn;return e==null?'It isn’t changing much right now.':'Little change is coming, so the weather should hold much as it is.'};
+
+// inches at a time, and the deepest in the days before it. Measured where there are stations, carried on by the forecast's change
+function groundAt(g,ms,back){
+  const F=t=>g.v?g.v[Math.round((t-g.t)/36e5)]??null:null,ref=g.s?g.s0+g.s.last*864e5:0,base=g.s?g.s.v[g.s.last]:null,f0=g.s?F(ref):null;
+  const at=t=>{if(!g.s)return F(t);if(t<=ref)return g.s.v[Math.max(0,Math.round((t-g.s0)/864e5))];const f=F(t);if(f==null||f0==null)return base;return f>=f0?base+f-f0:f0>0?base*f/f0:base};
+  const now=at(ms);if(now==null)return null;let top=now;for(let k=1;k<=back*4;k++){const v=at(ms-k*216e5);if(v>top)top=v}return {now,top}}
+const snowSay=(g,ms,back)=>{const x=g&&groundAt(g,ms,back);return !x?'':x.top<.5?`No snow on the ground near you${g.s?', by the nearest weather stations':', by a computer estimate'}.`:`Near you: about ${x.now<.5?'no snow':Math.round(x.now)+' in'} now, ${Math.round(x.top)} in at its deepest in the last ${back} days${g.s?`, measured at ${g.s.n} weather station${g.s.n>1?'s':''}`:', by a computer estimate'}.`};
+
+// the foot of a bar: the low in bold, and the day's highest dew point beside it, softer, each under a quiet label. The degree sign hangs a little, so the labels sit over the digits
+const foot=(x,c)=>{const ink=inkOn(c)=='#fff'?'#ffffff':'#1a1a1a',bg=deep(c),l=`style="color:${quiet(ink,bg,.36,3.7)}"`;return `<div class="lw"><span><em ${l}>low</em><b>${dgs(x.lo)}</b></span><span style="color:${quiet(ink,bg,.24,4.1)}"><em ${l}>dew</em><b>${dgs(x.dew)}</b></span></div>`};
+const uvTag=v=>{const b=uvB(v);return `<span class="uvt" style="background:${b[3]};color:${b[4]}">UV ${Math.round(v)}</span>`};
 const drop=(z=14)=>`<svg class="dp" width="${z}" height="${z}" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6C10.4 5 12.6 7.5 12.6 10.100a4.6 4.6 0 0 1-9.2 0C3.4 7.5 5.6 5 8 1.600Z"/></svg>`;
 const flake=(z=14)=>`<svg class="fk" width="${z}" height="${z}" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2v13.6M2.1 4.6l11.8 6.8M2.1 11.4l11.8-6.8M6.2 2.4 8 4l1.8-1.6M6.2 13.6 8 12l1.8 1.6M2.2 7l2.3-.8-.4-2.4M13.8 9l-2.3.8.4 2.4M2.2 9l2.3.8-.4 2.4M13.8 7l-2.3-.8.4-2.4"/></svg>`;
 // ---- drawing ----
@@ -822,10 +1132,6 @@ function five(M,under=''){ // under: what goes right below the days
    return `<div class="c"><b>${i?day(x.d):'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOn(b[2])}">${hill(M,x,up,h,deep(b[2]))}<strong>${dgs(x.hi)}</strong>${foot(x,b[2])}</div></div>${sun?x.uv==null?'<span class="uvt no">–</span>':uvTag(x.uv):''}
    <div class="rn"><i class="r${rainLvl(x.popD||0)}"><em>Day</em>${x.popD==null?'–':x.popD+'%'}</i><i class="r${rainLvl(x.popN||0)}"><em>Night</em>${x.popN==null?'–':x.popN+'%'}</i></div>${K.map(k=>amtRow(k,x[k])).join('')}${skyPair(x)}
    <small>${arrowI(x.dir,x.wind,14)}${val(x.wind)}${x.gust>=x.wind+10&&x.gust>=20?`<u> to ${x.gust}</u>`:''}</small></div>`}).join('')}</div>${under}${ns}</section>`}
-// how the hours of a part run, as a soft shape behind its number: up for a warm-up, down for a cool-down. The part under way keeps its whole shape, the hours gone by included, so a day has no step in it. lo and sp: the bottom of the picture and how many degrees tall it is
-const swing=d=>{const a=d.per.flatMap(p=>p&&p.ln||[]),l=min(a);return l==null?[null,null]:[l,max(a)-l]};
-// a temperature's color for that shape: its band's own, blending into the next band from 2.5 degrees before the line between the two to 2.5 after it
-function blend(t){const i=TEMP.indexOf(band(t)),up=TEMP[i+1],a=up?up[0]-t:9,b=i?t-TEMP[i][0]:9,j=a<=b?i+1:i-1,k=Math.min(a,b);return k<2.45?[tint(TEMP[i]),tint(TEMP[j]),Math.round(50-k*20)]:[tint(TEMP[i])]}
 // id: a name for the shape's gradient, its own on the page and the same at every drawing
 function hump(p,lo,sp,id){const n=p.ln.length-1,L=p.ln.map((v,i)=>v==null?null:[n?i/n*100:0,Math.max(2,Math.min(100,100-(v-lo)/sp*100)),v]).filter(Boolean);if(!L.length)return '';if(L.length<2)L.push([100,L[0][1],L[0][2]]);const f=v=>v.toFixed(1),S=[];
   // colors four times an hour, so a fast change still blends; the ones that repeat both neighbors are left out
@@ -873,37 +1179,6 @@ function curves(M,W,Hh,Hs,ids=CHARTS,folds=0){const am=ids.includes('amt')?KINDS
     const t=g[0]=='gsun'&&r.length<2?(r[0]=='uv'?'UV index':'Air quality'):g[1];if(b.split('<h3>').length==2)b=b.replace(`<h3>${t}<span>`,'<h3><span>');o+=foldSec(g[0],t,b,grpSum(M,g[0],r))}
   return o&&`<section id="ahead"><h2>Next ${HRS} hours</h2>${o}</section>`}
 
-// ---- sun, moon, planets and stars: short versions of the standard formulas (Meeus; JPL's approximate planet orbits). Angles in degrees ----
-const R1=Math.PI/180,sn=x=>Math.sin(x*R1),cs=x=>Math.cos(x*R1),mod=(x,n=360)=>((x%n)+n)%n,near=x=>mod(x+180)-180;
-const cent=ms=>(ms/864e5+2440587.5-2451545+8e-4)/36525;
- // centuries since 2000, with about 70 s between clock time and orbit time
-const sunAt=T=>{const M=357.5291+35999.0503*T,C=(1.9146-.0048*T)*sn(M)+.02*sn(2*M)+.0003*sn(3*M);return {lon:mod(280.46646+36000.76983*T+C-.0057),lat:0,km:149597871*1.0001*(1-.0167*Math.cos((M+C)*R1))}};
-function moonAt(T){
-  const L=218.3164477+481267.88123421*T,D=297.8501921+445267.1114034*T,M=357.5291092+35999.0502909*T,m=134.9633964+477198.8675055*T,F=93.272095+483202.0175233*T,e=1-.002516*T;
-  const lon=L+6.288774*sn(m)+1.274027*sn(2*D-m)+.658314*sn(2*D)+.213618*sn(2*m)-.185116*e*sn(M)-.114332*sn(2*F)+.058793*sn(2*D-2*m)+.057066*e*sn(2*D-M-m)+.053322*sn(2*D+m)+.045758*e*sn(2*D-M)-.040923*e*sn(M-m)-.03472*sn(D)-.030383*e*sn(M+m)+.015327*sn(2*D-2*F)-.012528*sn(m+2*F)+.01098*sn(m-2*F)+.010675*sn(4*D-m)+.010034*sn(3*m)+.008548*sn(4*D-2*m)-.007888*e*sn(2*D+M-m)-.006766*e*sn(2*D+M)-.005163*sn(D-m)+.004987*e*sn(D+M)+.004036*e*sn(2*D-M+m);
-  const lat=5.128122*sn(F)+.280602*sn(m+F)+.277693*sn(m-F)+.173237*sn(2*D-F)+.055413*sn(2*D-m+F)+.046271*sn(2*D-m-F)+.032573*sn(2*D+F)+.017198*sn(2*m+F)+.009266*sn(2*D+m-F)+.008822*sn(2*m-F);
-  const km=385000.56-20905.355*cs(m)-3699.111*cs(2*D-m)-2955.968*cs(2*D)-569.925*cs(2*m)+48.888*e*cs(M)+246.158*cs(2*D-2*m)-152.138*e*cs(2*D-M-m)-170.733*cs(2*D+m)-204.586*e*cs(2*D-M)-129.62*e*cs(M-m)+108.743*cs(D)+104.755*e*cs(M+m);
-  return {lon:mod(lon),lat,km}}
-const eqOf=(lon,lat,T)=>{const o=23.4393-.013*T;return {ra:mod(Math.atan2(sn(lon)*cs(o)-Math.tan(lat*R1)*sn(o),cs(lon))/R1),dec:Math.asin(sn(lat)*cs(o)+cs(lat)*sn(o)*sn(lon))/R1}};
-const lst=(ms,lon)=>mod(280.46061837+360.98564736629*(ms/864e5+2440587.5-2451545)+lon);
-const altaz=(q,ms,at)=>{const H=lst(ms,at.lon)-q.ra;return {alt:Math.asin(sn(at.lat)*sn(q.dec)+cs(at.lat)*cs(q.dec)*cs(H))/R1,az:mod(Math.atan2(sn(H),cs(H)*sn(at.lat)-Math.tan(q.dec*R1)*cs(at.lat))/R1+180)}};
-// the moon's shape: age is how far it has gone round since new moon, 0 to 360, counted from the sun's direction
-function phase(ms){const T=cent(ms),s=sunAt(T),m=moonAt(T),age=mod(m.lon-s.lon),x=Math.acos(cs(m.lat)*cs(m.lon-s.lon))/R1,i=Math.atan2(s.km*sn(x),m.km-s.km*cs(x))/R1;return {age,lit:(1+cs(i))/2,km:m.km,...eqOf(m.lon,m.lat,T)}}
-function nextPhase(ms,k){let t=ms+mod(k*90-phase(ms).age)/12.19*864e5;for(let i=0;i<6;i++)t+=near(k*90-phase(t).age)/12.19*864e5;return t<ms?nextPhase(ms+2*864e5,k):t}
-const nextPhases=ms=>PH.map((n,k)=>({n,k,ms:nextPhase(ms,k)})).sort((a,b)=>a.ms-b.ms);
-const phaseName=(ms,tz)=>{const z=zoned(tz),d=z(ms).d;for(let k=0;k<4;k++){const t=nextPhase(ms-2*864e5,k);if(z(t).d==d)return PH[k]}const a=phase(ms).age;return a<90?'Waxing crescent':a<180?'Waxing gibbous':a<270?'Waning gibbous':'Waning crescent'};
-const sunAlt=(ms,at)=>{const T=cent(ms);return altaz(eqOf(sunAt(T).lon,0,T),ms,at).alt},moonAlt=(ms,at)=>{const p=phase(ms),a=altaz(p,ms,at);return {...a,alt:a.alt-Math.asin(6378.14/p.km)/R1*cs(a.alt)}};
-// first time the moon comes up and goes down in the next 25 hours
-function moonTimes(ms,at){const f=t=>moonAlt(t,at).alt+.83,o={};let a=f(ms);for(let t=ms;t<ms+25*36e5&&(!o.up||!o.down);t+=6e5){const b=f(t+6e5);if(a<0!=b<0){const x=t+6e5*a/(a-b);if(a<0)o.up=o.up||x;else o.down=o.down||x}a=b}return o}
-function planet(n,T){const xyz=([a,e,i,L,w,N,dL,dw,dN])=>{L+=dL*T;w+=dw*T;N+=dN*T;const M=near(L-w);let E=M;for(let k=0;k<8;k++)E+=(M-(E-e*sn(E)/R1))/(1-e*cs(E));const x=a*(cs(E)-e),y=a*Math.sqrt(1-e*e)*sn(E),o=w-N,X=x*cs(o)-y*sn(o),Y=x*sn(o)+y*cs(o);return [X*cs(N)-Y*sn(N)*cs(i),X*sn(N)+Y*cs(N)*cs(i),Y*sn(i)]};
-  const p=xyz(PL[n]),e=xyz(PL.Earth),x=p[0]-e[0],y=p[1]-e[1],z=p[2]-e[2];return eqOf(mod(Math.atan2(y,x)/R1+1.397*T),Math.atan2(z,Math.hypot(x,y))/R1,T)}
-const TO=['north','northeast','east','southeast','south','southwest','west','northwest'],toward=az=>TO[Math.round(az/45)%8];
-// what is up: stars, constellation lines and planets for a place and time
-function heavens(ms,at){const T=cent(ms),aa=(ra,dec)=>altaz({ra:ra+3.075/2.4*T,dec},ms,at); // a small shift for the slow drift of the sky since 2000
-  const stars=[];for(let i=0;i<STARS.length;i+=3){const p=aa(STARS[i]/10,STARS[i+1]/10);if(p.alt>0)stars.push({...p,m:STARS[i+2]/10})}
-  const con=CON.map(([n,k,r,d,ls])=>{const L=ls.map(q=>{const o=[];for(let i=0;i<q.length;i+=2)o.push(aa(q[i]/10,q[i+1]/10));return o}),pts=L.flat(),up=pts.filter(p=>p.alt>8).length/pts.length;return {n,k,lines:L,up,...aa(r/10,d/10),mean:pts.reduce((a,p)=>a+p.alt,0)/pts.length}}).filter(c=>c.up>0);
-  return {stars,con,named:NAMED.map(([n,r,d])=>({n,...aa(r/10,d/10)})).filter(p=>p.alt>4),planets:['Venus','Mars','Jupiter','Saturn'].map(n=>({n,...altaz(planet(n,T),ms,at)})).filter(p=>p.alt>4),moon:{...moonAlt(ms,at),...(({age,lit})=>({age,lit}))(phase(ms))}}}
-
 // ---- moon drawing: the lit part for how far round it is (0 new, 90 first quarter, 180 full), as seen from the northern half of the world ----
 function litPath(age,r=1){const a=mod(age),wax=a<180,k=Math.abs(cs(a))*r,big=a>90&&a<270;return `M0 ${-r}A${r} ${r} 0 0 ${wax?1:0} 0 ${r}A${k.toFixed(3)} ${r} 0 0 ${big==wax?1:0} 0 ${-r}Z`}
 const moonG=(age,x,y,r)=>`<g transform="translate(${x} ${y}) scale(${r})"><circle class="mdk" r="1"/><path class="mlt" d="${litPath(age)}"/></g>`;
@@ -935,10 +1210,6 @@ function moonView(ms,at,tz,sel,on=['moon','orbit','cal'],bare){ // sel: a day ta
   cal:()=>{const N=nextPhases(ms);return `<div class="mcal">${foldSec('phases','Next Moon phases',`<div class="nx">${N.map(x=>`<div>${moonI(x.k*90,38)}<b>${x.n}</b><span>${dd(x.ms).slice(0,3)}, ${md(x.ms)}</span></div>`).join('')}</div>`,`${N[0].n} ${md(N[0].ms)}`)}${foldSec('weeks','Five weeks',`<div class="cal">${DOW.map(d=>`<i>${d}</i>`).join('')}${cal}</div>`)}</div>`}};
   const h=on.map(k=>O[k]()).join('');return !h?'':bare?`<div class="moonv">${h}</div>`:`<section id="moon" class="moonv">${h}</section>`;
 }
-// tonight's times: now if it is dark, first full dark, midnight, and before dawn. From dawn to noon last night is over, so it moves on to the coming one
-function darkTimes(ms,at,tz){const q=zoned(tz)(ms),noon=ms-((q.h+(q.h<12?12:-12))*60+q.m)*6e4,T=nightOf(noon,ms,at);return T.length?T:nightOf(noon+864e5,ms,at)}
-function nightOf(noon,ms,at){const now=sunAlt(ms,at)<-10;let a=0,b=0;for(let t=noon;t<noon+864e5;t+=9e5){const d=sunAlt(t,at)<-12;if(d&&!a)a=t;if(d)b=t}const mid=noon+12*36e5;if(!a)a=b=mid;
-  const h=x=>Math.ceil(x/36e5)*36e5,L=[Math.max(h(a),noon+9*36e5),mid,Math.floor((b-15*6e4)/36e5)*36e5].filter((x,i,r)=>x>ms&&r.indexOf(x)==i&&x<=b+36e5);return (now?[ms]:[]).concat(L.filter(x=>!now||x-ms>40*6e4)).map(x=>({ms:x,now:x==ms}))}
 const stars=(L,s=1)=>L.map(p=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(Math.max(.55,2.75-.52*p.m)*s).toFixed(2)}"/>`).join('');
 function labels(L,W,H,inside,used=[]){const o=[];for(const t of L){const w=t.n.length*t.f*.48+4;for(const [u,v] of t.c=='cn'?[[0,0],[0,-15],[0,15],[-26,0],[26,0],[-22,-22],[22,-22],[-22,22],[22,22],[0,-32],[0,30],[-46,14],[46,14],[-46,-14],[46,-14]]:t.c=='sn'?[[0,0],[0,-20]]:[[0,0]]){const x=t.x+u,y=t.y+v,box=[x-w/2,y-t.f,x+w/2,y+3];if(box[0]<2||box[2]>W-2||box[1]<2||box[3]>H-2||(inside&&!inside(box))||used.some(u=>box[0]<u[2]&&box[2]>u[0]&&box[1]<u[3]&&box[3]>u[1]))continue;used.push(box);o.push(`<text class="${t.c}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${t.f}">${t.n}</text>`);break}}return o.join('')}
 function names(S,pr,W,H,inside){const w=c=>{const i=FAME.indexOf(c.n);return i<0?50+c.k*10:i},L=[],keep=S.planets.concat(S.moon).filter(p=>p.alt>0).map(p=>[pr(p),p===S.moon?10:5]).filter(a=>a[0]).map(([a,r])=>[a.x-r,a.y-r,a.x+r,a.y+r]);
@@ -1022,42 +1293,7 @@ function airCurve(M,W=360,Hh=84){const H=M.H.slice(0,HRS),p=peakOf(H);if(p<0)ret
   const free=(x0,x1,y)=>!P.some(q=>q[0]>x0-3&&q[0]<x1+3&&q[1]>y-13&&q[1]<y+5)&&!(px+14>x0&&px-14<x1&&Math.abs(py-y)<14);
   const name=b=>{const w=b.n.length*6+4;if(b.y1-b.y0<13)return '';const at=[[4,b.y0+11],[4,b.y1-3.5],[end-w-4,b.y0+11],[end-w-4,b.y1-3.5]];if(!b.a)at.unshift(at.splice(1,1)[0]);const s=at.find(q=>free(q[0],q[0]+w,q[1]));return s?`<text class="bn" x="${f(s[0])}" y="${f(s[1])}">${b.n}</text>`:''};
   return `<div class="cv"><h3>Air quality${airHead(H)}</h3><svg viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="Air quality, next ${HRS} hours, highest ${H[p].air}, ${airB(H[p].air)[1].toLowerCase()}">${B.map(b=>`<rect class="ab0" x="0" y="${f(b.y0)}" width="${f(end)}" height="${f(b.y1-b.y0)}" fill="${b.c}"/>`).join('')}${W-end<12?'':`<rect class="nay" x="${f(end)}" y="6" width="${f(W-end)}" height="${Hh-6}" rx="4"/>${W-end<80?'':`<text x="${f((end+W)/2)}" y="${f(Hh/2+8)}">Not given yet</text>`}`}${axisOf(H,W,Hh)}${B.map(name).join('')}${runs.map(q=>`<path class="ka li" d="M${q.map(z=>z.map(f).join(' ')).join('L')}"/>`).join('')}<text class="pk" x="${f(px)}" y="${f(py)}">${H[p].air}</text></svg></div>`}
-// the app's own heads-up, for the first stretch over 100 as far as the charts reach. A state's own air alert takes its place
-function airAlert(M){const H=M.H.slice(0,HRS),i=H.findIndex(x=>x.air>100);if(i<0)return null;let e=i;while(e<H.length&&H[e].air>100)e++;const p=H.slice(i,e).reduce((a,x)=>x.air>a.air?x:a),b=airB(p.air),at=`${hr(p.h)}${p.d==M.nd?' today':' '+day(p.d).slice(0,3)}`,z=e<H.length?`${hr(H[e].h)} ${day(H[e].d)}`:'',sm=i?`May reach ${p.air} around ${at}`:`${H[0].air} now${p.air>H[0].air?`, up to ${p.air} around ${at}`:''}`;
-  return {event:i?'Unhealthy air ahead':'Unhealthy air now',ends:0,off:0,sev:3,air:1,brief:sm,parts:[['When',`${i?`From ${hr(H[i].h)} ${day(H[i].d)}`:'Now'}${z?` until about ${z}`:`, through the next ${HRS} hours`}. Highest around ${at}, at ${p.air} (${b[1].toLowerCase()}).`],['What it means',p.air<=150?'People with asthma, lung or heart trouble, children, and older adults may feel it. Most others won’t.':p.air<=200?'Anyone may feel it, and people with asthma, lung or heart trouble, children, and older adults more so.':'Everyone is likely to feel it.'],['What to do',p.air<=150?'If you’re in one of those groups, take it easier outside and take more breaks.':p.air<=200?'Keep hard or long efforts outside short. If you’re in one of those groups, stay in where you can.':'Stay inside with the windows closed where you can.']]}}
-const rules=(o,k)=>({...ACT.find(a=>a.k==k),...o.lim[k]});
-// 'show' is the one switch for all of them. The single switches and limits are kept while it is off
-const actsOn=o=>o.show===false?[]:ACT.filter(a=>!o.off.includes(a.k)).map(a=>rules(o,a.k));
 const actI=(a,z=24)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${a.i}</svg>`;
-// how high the sun is 10, 30 and 50 minutes into an hour, and how much moonlight there is. Worked out once for each hour
-const sunIn=(M,x)=>x.alt||(x.alt=[6e5,18e5,3e6].map(m=>sunAlt(x.ms+m,M.src))),moonIn=(M,x)=>x.lit??(x.lit=moonAlt(x.ms+18e5,M.src).alt>0?Math.round(phase(x.ms+18e5).lit*100):0);
-const lightOk=(M,a,x)=>{const s=sunIn(M,x);return a.lit=='any'||(a.lit=='gold'?s.some(v=>v>=-4&&v<=6):a.lit=='night'?s.every(v=>v<-12):s[1]>-.83&&(a.lit!='work'||x.h>=8&&x.h<20))};
-const stops=(L,ms)=>L.filter(a=>STORM.test(a.event)||ROUGH.test(a.event)).map(a=>({from:a.from||0,to:a.ends||Math.max(a.off||0,ms+864e5),wet:!STORM.test(a.event)}));
-function dryMap(M){
-  if(M.dm)return M.dm;const H=M.src.hours,now=M.H[0].ms,n=H.length,bad=x=>x.rain>=.01||x.snow>=.02||x.ms>=now&&(x.pop==null||x.pop>30),next=i=>H[i+1].ms-H[i].ms<54e5,S=Array(n).fill(0),U=Array(n).fill(0),R=[];
-  for(let i=1;i<n;i++)S[i]=next(i-1)&&!bad(H[i-1])?S[i-1]+1:0;for(let i=n-2;i>=0;i--)U[i]=next(i)&&!bad(H[i+1])?U[i+1]+1:0;
-  // when each spell of real rain starts. Past the hours that have amounts, a 60% chance counts
-  let last=-9,sum=0,at=0;H.forEach((x,i)=>{const w=x.rain>=.008,g=x.rain==null&&x.t>33&&x.pop>=60;if(!w&&!g)return;if(i-last>6){sum=0;at=x.ms}last=i;const was=sum;sum+=g?RAINY:x.rain;if(was<RAINY&&sum>=RAINY)R.push(at)});
-  const ix=new Map(H.map((x,i)=>[x.ms,i]));return M.dm={S,U,R,ix}}
-function dryOk(M,a,x){const D=dryMap(M),i=D.ix.get(x.ms);return i!=null&&!(D.S[i]<(a.db||0))&&!(D.U[i]<(a.da||0))&&(!a.soon||D.R.some(t=>t>x.ms&&t<=x.ms+a.soon*864e5))}
-function fits(M,a,x,air=100){if(M.stop&&M.stop.some(s=>x.ms+36e5>s.from&&x.ms<s.to&&(!s.wet||a.no==WATER)))return false;
-  const f=x.fx??x.t,snowing=a.snow!=null&&(x.kind=='snow'||!x.kind&&x.t<=33);if(x.wind==null||x.pop==null||f==null||x.kind=='storms')return false;
-  if(f<a.f[0]||f>a.f[1]||x.wind<a.w[0]||x.wind>a.w[1]||a.g!=null&&x.gust>a.g||x.pop>a.p&&!snowing||a.dew!=null&&x.dew>a.dew||a.sky&&(x.sky==null||x.sky<a.sky[0]||x.sky>a.sky[1])||x.air>Math.min(air,a.air??500)||!lightOk(M,a,x)||(a.db||a.da||a.soon)&&!dryOk(M,a,x))return false;
-  if(a.moon!=null&&moonIn(M,x)>a.moon)return false;
-  if(a.snow!=null){const g=M.gnd&&groundAt(M.gnd,x.ms,a.back);if(!g||g.now<a.snow||g.now<g.top*(1-a.melt/100))return false}
-  return true}
-// what an activity needs to know that the forecasts don't reach at some hour, though they do earlier on
-const gap=(M,a,x)=>M.has.air&&x.air==null?'air quality':a.g!=null&&M.has.gust&&x.gust==null?'gusts':a.snow!=null&&M.gnd&&(M.gnd.v?M.gnd.v[Math.round((x.ms-M.gnd.t)/36e5)]==null:x.ms>M.now.ms+864e5)?'snow':'';
-// the stretches of good hours. A night belongs to the day it starts on
-const nightOfDay=x=>x.h<12?new Date(+new Date(x.d+'T12:00Z')-864e5).toISOString().slice(0,10):x.d;
-function wins(M,a,air,n=HRS,sure){const R=[];M.H.slice(0,n).forEach((x,i)=>{if(!fits(M,a,x,air)||sure&&gap(M,a,x))return;const d=a.lit=='night'?nightOfDay(x):x.d,l=R[R.length-1];if(l&&l.e==i&&l.d==d)l.e=i+1;else R.push({a:i,e:i+1,d,h:x.h})});return R.filter(r=>r.e-r.a>=a.r||r.a==0&&a.r<3)}
-const span2=r=>{const a=hr(r.h,1),b=hr((r.h+r.e-r.a)%24,1);return r.a==0?'to '+b:(a.slice(-1)==b.slice(-1)&&r.e-r.a<12?a.slice(0,-1):a)+'–'+b};
-// what fits each day ahead: [activity, its best stretch, the forecast that stops short of it]. Hours that are known come first
-const longSpan=r=>{const b=hr((r.h+r.e-r.a)%24);return r.a==0?'now to '+b:hr(r.h)+' to '+b};
-function dayActs(M,o){
-  const A=actsOn(o),n=M.H.length,top=q=>q.sort((x,y)=>(y.a==0)-(x.a==0)||(y.e-y.a)-(x.e-x.a))[0];M.has={air:M.H.some(x=>x.air!=null),gust:M.H.some(x=>x.gust!=null)};
-  const W=A.map(a=>[a,wins(M,a,o.air,n,1),wins(M,a,o.air,n)]),mine=(q,d)=>q.filter(r=>r.d==d||r.a==0&&d==M.nd);
-  return M.days.map(x=>!x?[]:W.map(([a,s,l])=>{const r=top(mine(s,x.d));if(r)return [a,r,''];const m=top(mine(l,x.d));return m&&[a,m,[...new Set(M.H.slice(m.a,m.e).map(h=>gap(M,a,h)).filter(Boolean))].join(' and ')]}).filter(Boolean))}
 // one icon to tap for its name and hours. A dashed edge: it fits as far as anyone can tell, but a forecast stops short
 const actB=(M,d,[a,r,g],z)=>{const t=`${a.n}, ${d==M.nd?'today':day(d)}: ${longSpan(r)}${g?`. The ${g} forecast doesn’t reach that far yet`:''}`;return `<button data-say="${t}" aria-label="${t}" title="${t}"${g?' class="du"':''}>${actI(a,z)}</button>`};
 // under the 5 days: just the icons, two across, in a section that folds
@@ -1069,24 +1305,7 @@ function dayIcons(M,o){
 function weekIcons(M,o){
   if(!actsOn(o).length)return null;return dayActs(M,o).map((L,i)=>{const x=M.days[i];if(!x)return '';const n=i?day(x.d):'Today',t=L.length?`${n}: ${L.map(([a,r])=>`${a.s.toLowerCase()} ${r.a==0?'now ':''}${span2(r)}`).join(', ')}`:'';
     return `<td class="ga">${t?`<button data-say="${t}" aria-label="Good to do, ${t}"${L.length>6?' class="mny"':''}>${L.map(([a,,g],k)=>`<span class="${g?'du':''}${L.length>8&&k>6?' xt':''}">${actI(a,19)}</span>`).join('')}${L.length>8?`<em class="mr">+${L.length-7}</em>`:''}</button>`:`<em>${M.H.some(h=>h.d==x.d&&h.wind!=null&&h.pop!=null)?'None':'–'}</em>`}</td>`})}
-// inches at a time, and the deepest in the days before it. Measured where there are stations, carried on by the forecast's change
-function groundAt(g,ms,back){
-  const F=t=>g.v?g.v[Math.round((t-g.t)/36e5)]??null:null,ref=g.s?g.s0+g.s.last*864e5:0,base=g.s?g.s.v[g.s.last]:null,f0=g.s?F(ref):null;
-  const at=t=>{if(!g.s)return F(t);if(t<=ref)return g.s.v[Math.max(0,Math.round((t-g.s0)/864e5))];const f=F(t);if(f==null||f0==null)return base;return f>=f0?base+f-f0:f0>0?base*f/f0:base};
-  const now=at(ms);if(now==null)return null;let top=now;for(let k=1;k<=back*4;k++){const v=at(ms-k*216e5);if(v>top)top=v}return {now,top}}
-const snowSay=(g,ms,back)=>{const x=g&&groundAt(g,ms,back);return !x?'':x.top<.5?`No snow on the ground near you${g.s?', by the nearest weather stations':', by a computer estimate'}.`:`Near you: about ${x.now<.5?'no snow':Math.round(x.now)+' in'} now, ${Math.round(x.top)} in at its deepest in the last ${back} days${g.s?`, measured at ${g.s.n} weather station${g.s.n>1?'s':''}`:', by a computer estimate'}.`};
 
-const dayWord=(M,d)=>d==M.nd?'today':d==nextDate(M.nd)?'tomorrow':nm(d),onDay=(M,d)=>d==M.nd||d==nextDate(M.nd)?dayWord(M,d):'on '+nm(d);
-const outRuns=(M,o)=>wins(M,rules({...o,lim:o.lim||{}},'walk'),o.air,M.H.length),longest=q=>q.slice().sort((x,y)=>(y.e-y.a)-(x.e-x.a))[0],runOn=(R,d)=>longest(R.filter(r=>r.d==d));
-const degs=(M,r)=>{const T=M.H.slice(r.a,r.e).map(x=>x.t),l=min(T),h=max(T);return h-l<4?dgs(h):dg(l)+'–'+dgs(h)},spanN=r=>(r.a==0?'now ':'')+span2(r);
-// the forecast for a day counts as known once it reaches late afternoon
-const reaches=(M,d)=>M.H.some(x=>x.d==d&&x.h>=16&&x.wind!=null&&x.pop!=null);
-// why a day has no good stretch: what rules out the most of its daylight
-function whyNot(M,o,d){
-  const r=rules({...o,lim:o.lim||{}},'walk'),H=M.H.filter(x=>x.d==d&&sunIn(M,x)[1]>-.83);if(!H.length)return '';if(!H.some(x=>x.wind!=null&&x.pop!=null))return 'No forecast that far yet';
-  const f=x=>x.fx??x.t,P=H.reduce((a,x)=>(x.pop??-1)>(a.pop??-1)?x:a),k=P.kind||(P.t<=33?'snow':'rain'),fm=max(H.map(f));
-  const C=[[x=>M.stop&&M.stop.some(s=>!s.wet&&x.ms+36e5>s.from&&x.ms<s.to),()=>'Storm warning'],[x=>x.pop>r.p||x.kind=='storms',()=>`${Cap(k)} ${P.pop>=60?'likely':'possible'}, ${P.pop}% around ${hr(P.h)}`],[x=>f(x)<r.f[0],()=>fm<r.f[0]?`Too cold, feels like ${dgs(fm)} at best`:'Too cold for long'],[x=>f(x)>r.f[1],()=>`Too hot, feels like up to ${dgs(fm)}`],[x=>x.wind>r.w[1],()=>`Too windy, up to ${max(H.map(x=>x.wind))} mph`],[x=>x.air>o.air,()=>'Unhealthy air']].map(([t,s])=>[H.filter(t).length,s]).reduce((a,b)=>b[0]>a[0]?b:a);
-  return C[0]?C[1]():'No good stretch'}
 function ahead(M,o){
   const R=outRuns(M,o),A=dayActs(M,o),D=M.days.map(x=>x&&x.d),of=d=>A[D.indexOf(d)]||[],tm=nextDate(M.nd),ico=(d,L=of(d))=>L.length?`<i>${L.map(x=>actB(M,d,x,22)).join('')}</i>`:'';
   const row=(t,d)=>{const r=runOn(R,d),L=of(d),y=r?'':whyNot(M,o,d);if(!r&&!L.length&&!y)return '';const b=!r&&L.slice().sort((x,z)=>(z[1].e-z[1].a)-(x[1].e-x[1].a))[0];
@@ -1109,187 +1328,28 @@ function ahead(M,o){
   const t=!dark&&runOn(R,M.nd),u=runOn(R,tm),h=rows.filter(Boolean).join('');
   return h&&foldSec('best','Best times outside',`<div class="las">${h}</div>`,t?'Today '+spanN(t):u?'Tomorrow '+span2(u):'')}
 const jobI=(j,z=26)=>`<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${j.i}</svg>`;
-// one spell of rain or snow: hours with some, and breaks of up to 6 hours between them
-function spells(H,k,least){const R=[];H.forEach((x,i)=>{if(!(x[k]>=least))return;const l=R[R.length-1];if(l&&i-l.e<=6){l.e=i+1;l.v+=x[k]}else R.push({a:i,e:i+1,v:x[k]})});return R.map(r=>({...r,more:r.e<H.length?H[r.e][k]==null:true}))}
-const mild=M=>avg(M.days.filter(Boolean).map(x=>x.hi))>=55,growing=M=>mild(M)&&min(M.days.filter(Boolean).map(x=>x.lo))>32;
-function jobsFor(M,o){ // each job: when, why, and the stretch of time it is about
-  const H=M.src.hours,i0=H.length-M.H.length,J=[],H1=36e5,tm=nextDate(M.nd),W=d=>dayWord(M,d),at=x=>`${hr(x.h)} ${W(x.d)}`,add=(k,t,by,y,from,to,due,rest)=>{if(!o.off.includes(k))J.push({k,t,by,y,from,to,due,rest})};
-  const lowOver=(a,b)=>min(H.slice(a,b).map(x=>x.t)),L=f=>jobLim(o,f),inches=(s,say)=>{const n=say==inch&&s.v>=3?String(Math.round(s.v)):say(s.v);return `About ${n}${s.more?' or more':''} ${n=='1'&&!s.more?'inch':'inches'}`},end=i=>i<H.length?H[i].ms:H[H.length-1].ms+H1,hh=i=>H[Math.min(i,H.length-1)];
-  // snow, and freezing rain, which wants salt too
-  const S=spells(H,'snow',.02).filter(s=>s.v>=L('snow')),s1=S.find(s=>s.a>i0&&s.a<i0+72),ice=H.findIndex((x,i)=>i>i0&&i<i0+72&&x.kind=='freezing rain'&&x.pop>=50),sa=s1&&!(ice>=0&&ice<s1.a)?s1.a:ice;
-  if(sa>=0){const x=H[sa],deep=lowOver(sa,sa+12)<15;add('salt',deep?'Put down ice melt for deep cold':'Put salt down','Before '+at(x),deep?`It falls to ${dgs(lowOver(sa,sa+12))}, and plain rock salt stops working near ${dgs(15)}.`:x.kind=='freezing rain'?'Freezing rain is likely, and salt keeps steps and walks from icing over.':'A thin layer under the snow keeps it from sticking.',x.ms,s1&&sa==s1.a?end(s1.e):x.ms+12*H1,x.ms,12)}
-  // rain or meltwater that freezes later on
-  else{const z=iceAhead(M);if(z)add('salt','Put salt on the wet spots',z.now?'Now':'Before '+at(H[z.a]),z.k=='melt'?'Melted snow can freeze again on steps and walks.':'Rain can freeze on steps and walks.',z.from,z.to,z.from,12)}
-  const morn=s=>{const x=hh(s.e);return x.h<8?x.d:nextDate(x.d)},s2=S.find(s=>s.a<i0+96&&(morn(s)>M.nd||morn(s)==M.nd&&M.nh<12));
-  if(s2){const d=morn(s2),x=hh(s2.e),c=lowOver(s2.e,s2.e+36),done=s2.e<=i0;add('shovel','Clear the drive',d==M.nd?'This morning':`By ${d==tm?'tomorrow':nm(d)} morning`,`${inches(s2,inch)}, ${done?'which has ended':`ending around ${at(x)}`}.${c<=20&&s2.e<H.length?` It hardens as it falls to ${dgs(c)}.`:''}`,H[s2.a].ms,end(s2.e),Date.parse(d+'T14:00Z'),12)}
-  // deep cold
-  const c=H.findIndex((x,i)=>i>=i0&&i<i0+120&&x.t<=L('cold'));
-  if(c>=0){const x=H[c],q=nightOfDay(x),lo=lowOver(c,c+30),nite=x.h>=17||x.h<10;let e=c;while(e<H.length&&(H[e].t<=L('cold')+5))e++;add('tap','Let a faucet drip',c==i0?'Now':nite?(q==M.nd?'Tonight':q<M.nd?'This morning':nm(q)+' night'):Cap(W(x.d)),`Down to ${dgs(lo)}. Pipes on outside walls can freeze.`,x.ms,end(e),x.ms,48)}
-  // the growing season: mild days and no frost
-  const dd=M.days.filter(Boolean),warm=mild(M),grow=growing(M),RN=spells(H,'rain',.008),r1=RN.find(r=>r.e>i0&&r.v>=.1&&r.a<i0+96),r2=RN.find(r=>r.e>i0&&r.v>=L('rain')&&r.a<i0+84);
-  if(grow&&r1&&r1.a>i0){const ok=(x,i)=>i>=i0&&i<r1.a&&x.h>=10&&x.h<20&&x.pop<=25&&x.t>=45&&x.t<=95&&x.wind<=25&&!H.slice(Math.max(0,i-8),i).some(y=>y.rain>=.008||y.pop>50),R=[];H.forEach((x,i)=>{if(!ok(x,i))return;const l=R[R.length-1];if(l&&l.e==i&&l.d==x.d)l.e++;else R.push({a:i,e:i+1,d:x.d,h:x.h})});const b=longest(R.filter(r=>r.e-r.a>=3&&wkd(r.d)%6==0))||longest(R.filter(r=>r.e-r.a>=2)); // a weekend day first, since that is when most people are free
-    if(b)add('mow','Mow the lawn',`${Cap(W(b.d))} ${spanN({...b,a:b.a-i0,e:b.e-i0})}`,`${b.a==i0?'The grass is dry now':'The dew is gone by then'}, and rain ${onDay(M,H[r1.a].d)} leaves it wet.`,H[i0].ms,H[r1.a].ms,H[b.a].ms,96)}
-  if(grow&&r2){const u=H[Math.min(r2.e+47,H.length-1)];add('water','Skip the sprinklers','Until '+W(u.d),`${inches(r2,winch)} of rain ${r2.a<=i0?'now':onDay(M,H[r2.a].d)}.`,H[r2.a].ms,end(r2.e+48),H[i0].ms,0)}
-  // strong wind
-  const g=H.findIndex((x,i)=>i>=i0&&i<i0+96&&x.gust>=L('gust'));
-  if(g>=0){let e=g;H.slice(g,g+24).forEach((x,i)=>{if(x.gust>=L('gust'))e=g+i+1});add('wind',warm?'Bring in cushions and umbrellas':'Tie down loose things outside',g==i0?'Now':'Before '+at(H[g]),`Gusts up to ${max(H.slice(g,e).map(x=>x.gust))} mph.`,H[g].ms,end(e),H[g].ms,12)}
-  // paint needs two dry days before it, one after, and mild air all along
-  if(grow){const p=dd.find(x=>{const a=H.findIndex(y=>y.d==x.d&&y.h==9);if(a<48||a<i0)return false;const all=H.slice(a-48,a+34),day=H.slice(a,a+9);return all.length==82&&all.every(y=>y.pop!=null&&y.pop<=25&&!(y.rain>=.008))&&day.every(y=>y.t>=50&&y.t<=90&&y.wind<=15)&&H.slice(a,a+34).every(y=>y.t>=40)});if(p){const a=H.findIndex(y=>y.d==p.d&&y.h==9);add('paint','Paint or stain outside',Cap(W(p.d)),'Two dry days before it, one after, and mild air.',H[a].ms,H[a].ms+24*H1,H[a].ms,13*24)}}
-  J.push(...saverJobs(M,L,o.off));
-  // and the ones this person added, which all run on the rules in own.js
-  for(const j of JOBS)if(j.own&&!o.off.includes(j.k)){const r=ownJob(M,j);if(r)J.push({k:j.k,t:j.n,...r})}
-  const late=j=>['fresh','shut','sunin','leak'].includes(j.k)?1:0;return J.sort((a,b)=>late(a)-late(b)||a.due-b.due)}
-// ticked off: gone until this spell of weather is over. 'done' holds when each one may come back
-const jobsLeft=(M,o,done={})=>jobsFor(M,o).filter(j=>!(done[j.k]>j.from));
-const jobUntil=(j,ms)=>Math.max(j.to,ms)+j.rest*36e5;
 function house(M,o,done,undo){
   if(o.show===false)return ''; // the one switch for all of them. The single switches and limits are kept while it is off
   const L=jobsLeft(M,o,done);if(!L.length&&!undo)return '';
   return foldSec('jobs','Around the house',L.map(j=>`<div class="jb">${jobI(JOBS.find(x=>x.k==j.k))}<span><b>${j.t}</b><strong>${j.by}</strong><small>${j.y}</small></span><button class="tick" data-job="${j.k}" aria-label="${j.t}: tick off"><i></i></button></div>`).join('')+(undo?`<p class="undo">${undo} is ticked off. <button data-job="undo">Undo</button></p>`:''),L.length?L.length+' to do':'All done')}
 
-function setOwn(o){
-  o=o&&typeof o=='object'?o:{};const list=(a,job)=>{const seen=new Set();return (Array.isArray(a)?a:[]).slice(0,MAXOWN).map(x=>{const c=cleanItem(x,job),k=x&&typeof x.k=='string'&&/^u[a-z0-9]{1,16}$/.test(x.k)?x.k:'';return c&&k&&!seen.has(k)&&seen.add(k)?{k,...c}:null}).filter(Boolean)},r={act:list(o.act),job:list(o.job,1)};
-  ACT.splice(ACT0,ACT.length,...r.act.map(actOf));JOBS.splice(JOBS0,JOBS.length,...r.job.map(j=>({...j,i:ICO[j.ic],own:1})));return r}
-const actOf=x=>({...x,s:x.n,i:ICO[x.ic],own:1,...(x.sea?{no:WATER}:{})});
-// what someone gets when they duplicate one: the same limits it has now. The seven jobs that came with the app become the nearest rule a person can change
-function copyOf(job,k,so){
-  if(!job){const a=rules(so.act,k);return cleanItem({...a,n:'Copy of '+a.n,ic:a.own?a.ic:k,lit:a.lit||'day',sea:a.no==WATER,l:null},0)}
-  const j=JOBS.find(x=>x.k==k),L=f=>jobLim(so.job,f);if(j.own)return cleanItem({...j,n:'Copy of '+j.n,l:null},1);
-  const R={salt:E_('snow','b',L('snow')),shovel:E_('snow','a',L('snow')),tap:E_('cold','d',L('cold'),{rest:2}),wind:E_('wind','b',L('gust')),water:E_('rain','s',L('rain'),{hrs:48,mo:'grow'}),
-   mow:GO({f:[45,95],w:[0,25],p:25,db:8,soon:4,r:2,mo:'grow',rest:4}),paint:GO({f:[50,90],w:[0,15],p:25,db:48,da:24,r:4,mo:'grow',rest:13}),
-   fresh:GO({f:[L('wlo'),L('whi')],w:[0,15],p:20,dew:60,air:60,lit:'any',r:3}),shut:E_('hot','d',L('sunhot')),sunin:GO({f:[-40,45],p:100,sky:[0,40],r:3}),leak:GO({f:[-40,32],w:[15,60],p:100,r:3,rest:30})};
-  return cleanItem({n:'Copy of '+j.n,ic:k,...R[k]},1)}
-// ---- a rule in one line, always written from the rule itself, so it stays true after a change ----
-const inOf=v=>v==1?'1 inch':v+' inches',hrsOf=n=>n%24?`${n} hour${n==1?'':'s'}`:`${n/24} day${n==24?'':'s'}`,degR=([a,b])=>a<=-40&&b>=120?'':a<=-40?`up to ${dgs(b)}`:b>=120?`${dgs(a)} or warmer`:`${dg(a)} to ${dgs(b)}`,andL=(L,w='and')=>L.length<3?L.join(` ${w} `):L.slice(0,-1).join(', ')+` ${w} `+L[L.length-1];
-const moSay=m=>m=='grow'?'in the growing season':m?m[0]==m[1]?'in '+MON[m[0]-1]:`${MON[m[0]-1]} to ${MON[m[1]-1]}`:'';
-const icy=x=>x.at=='a'?'':', or ice';
- // ice needs salt before it, but leaves nothing to clear
-const evWhat=x=>({rain:()=>x.vx?`${x.v} to ${inOf(x.vx)} of rain`:`${inOf(x.v)} of rain or more`,snow:()=>x.vx?`${x.v} to ${inOf(x.vx)} of snow${icy(x)}`:`${inOf(x.v)} of snow or more${icy(x)}`,wind:()=>`gusts of ${x.v} mph or more`,cold:()=>`${dgs(x.v)} or colder`,hot:()=>`${dgs(x.v)} or hotter`,storm:()=>'thunderstorms'})[x.e]();
-function goodSay(x){ // what sets a rule apart comes first
-  const L=[];if(x.lit=='gold')L.push('near sunrise or sunset');if(x.lit=='night')L.push('after dark');if(x.snow!=null)L.push(`${inOf(x.snow)} of snow on the ground`);if(x.db&&x.da)L.push(`dry for ${hrsOf(x.db)} before and ${hrsOf(x.da)} after`);else if(x.db)L.push(`dry for ${hrsOf(x.db)} before`);else if(x.da)L.push(`dry for ${hrsOf(x.da)} after`);if(x.soon)L.push(`rain coming within ${hrsOf(x.soon*24)}`);
-  L.push(degR(x.f));if(x.w[0]>0)L.push(`wind ${x.w[0]} to ${x.w[1]} mph`);else if(x.w[1]<60)L.push(`wind up to ${x.w[1]} mph`);if(x.g!=null)L.push(`gusts up to ${x.g}`);if(x.p<100)L.push(`rain chance up to ${x.p}%`);if(x.dew!=null)L.push(`dew point up to ${dgs(x.dew)}`);if(x.sky)L.push(x.sky[0]<=0?`cloud up to ${x.sky[1]}%`:x.sky[1]>=100?`at least ${x.sky[0]}% cloud`:`${x.sky[0]} to ${x.sky[1]}% cloud`);
-  if(x.moon!=null)L.push('little moonlight');if(x.air!=null)L.push('clean air');if(x.mo)L.push(moSay(x.mo));return L.filter(Boolean).join(', ')||'Any weather'}
-const evSay=x=>{const w=evWhat(x);return ({b:x.e=='cold'||x.e=='hot'?'Before it’s '+w:'Before '+w,d:x.e=='cold'||x.e=='hot'?'When it’s '+w:'During '+w,a:'After '+w,s:`Hold off until ${x.hrs?hrsOf(x.hrs)+' after ':'the end of '}${w}`})[x.at]+(x.mo?', '+moSay(x.mo):'')};
-const drySay=x=>`Under ${inOf(x.v)} of rain in the next ${x.days==1?'day':x.days+' days'}${x.hi!=null?`, and highs of ${dgs(x.hi)} or more`:''}${x.mo?', '+moSay(x.mo):''}`;
-const ruleSay=(x,job)=>Cap(!job||x.ty=='good'?goodSay(x):x.ty=='ev'?evSay(x):drySay(x));
-// the seven that came with the app, said the same way with their limits as they are now
-const jobSay=(k,o)=>{const L=f=>jobLim(o,f);return ({salt:()=>`Before ${inOf(L('snow'))} of snow or more, or freezing rain`,shovel:()=>`After ${inOf(L('snow'))} of snow or more, by the next morning`,tap:()=>`When it’s ${dgs(L('cold'))} or colder`,mow:()=>'Dry grass, before the next rain, in the growing season',water:()=>`Hold off until 2 days after ${inOf(L('rain'))} of rain or more`,wind:()=>`Before gusts of ${L('gust')} mph or more`,paint:()=>`${dg(50)} to ${dgs(90)}, light wind, dry for 2 days before and 1 day after`,fresh:()=>`${dg(L('wlo'))} to ${dgs(L('whi'))}, dry, calm and clean air, or 10 minutes at the mildest hour`,shut:()=>`Sunny days of ${dgs(L('sunhot'))} or more`,sunin:()=>`Sunny days of ${dgs(45)} or colder`,leak:()=>`Wind of 15 mph or more at ${dgs(32)} or colder`})[k]()};
-// ---- when a job of someone's own shows ----
-const inMo=(M,mo,d)=>{if(!mo)return true;if(mo=='grow')return growing(M);const m=+d.slice(5,7);return mo[0]<=mo[1]?m>=mo[0]&&m<=mo[1]:m>=mo[0]||m<=mo[1]};
-// stretches of hours that pass a test, with breaks of up to 'gap' hours between them
-function runsOf(H,test,gap){const R=[];H.forEach((x,i)=>{if(!test(x))return;const l=R[R.length-1];if(l&&i-l.e<=gap)l.e=i+1;else R.push({a:i,e:i+1})});return R}
-function evRuns(M,x){
-  const H=M.src.hours,hs=r=>H.slice(r.a,r.e),sum=(r,k)=>hs(r).reduce((s,y)=>s+(y[k]||0),0),most=v=>!x.vx||v<=x.vx,ice=y=>x.at!='a'&&y.kind=='freezing rain'&&y.pop>=50;
-  if(x.e=='rain')return runsOf(H,y=>y.rain>=.008,6).map(r=>({...r,v:sum(r,'rain')})).filter(r=>+r.v.toFixed(2)>=x.v&&most(r.v));
-  if(x.e=='snow')return runsOf(H,y=>y.snow>=.02||ice(y),6).map(r=>({...r,v:sum(r,'snow'),ice:hs(r).some(ice)})).filter(r=>r.ice||+r.v.toFixed(2)>=x.v&&most(r.v));
-  if(x.e=='wind')return runsOf(H,y=>(y.gust??y.wind)>=x.v,6).map(r=>({...r,v:max(hs(r).map(y=>y.gust??y.wind))}));
-  if(x.e=='storm')return runsOf(H,y=>y.kind=='storms'&&y.pop>=30,6).map(r=>({...r,v:max(hs(r).map(y=>y.pop))}));
-  return runsOf(H,y=>x.e=='cold'?y.t<=x.v:y.t>=x.v,3).map(r=>({...r,v:(x.e=='cold'?min:max)(hs(r).map(y=>y.t))}))}
-function ownJob(M,x){
-  const H=M.src.hours,i0=H.length-M.H.length,H1=36e5,tm=nextDate(M.nd),W=d=>dayWord(M,d),hh=i=>H[Math.min(i,H.length-1)],end=i=>i<H.length?H[i].ms:H[H.length-1].ms+H1,at=y=>`${hr(y.h)} ${W(y.d)}`,now=H[i0].ms;
-  if(x.ty=='ev'){
-    const say=r=>({rain:()=>`About ${winch(r.v)} ${winch(r.v)=='1'?'inch':'inches'} of rain ${r.a<=i0?(r.e>i0?'now':'has fallen'):onDay(M,H[r.a].d)}.`,snow:()=>r.ice&&r.v<.1?`Ice ${r.a<=i0?'now':onDay(M,H[r.a].d)}.`:`About ${inch(r.v)} ${inch(r.v)=='1'?'inch':'inches'} of snow${r.ice?' and ice':''}${r.e<=i0?', which has ended':r.e<H.length?`, ending around ${at(hh(r.e))}`:''}.`,wind:()=>`Gusts up to ${r.v} mph.`,storm:()=>`Thunderstorms, ${r.v}% around ${at(H.slice(r.a,r.e).reduce((a,y)=>y.pop>a.pop?y:a))}.`,cold:()=>`Down to ${dgs(r.v)}.`,hot:()=>`Up to ${dgs(r.v)}.`})[x.e]();
-    const R=evRuns(M,x).filter(r=>inMo(M,x.mo,H[r.a].d)),far=x.at=='b'?96:120,rest=12+(x.rest||0)*24,mk=(r,by,due,to=end(r.e))=>({by,y:say(r),from:H[r.a].ms,to,due,rest});
-    if(x.at=='b'){const r=R.find(r=>r.a>i0&&r.a<i0+far);if(!r)return null;const y=H[r.a],q=nightOfDay(y);
-      // frost in the small hours is a job for the evening before
-      return mk(r,x.e=='cold'&&y.h<11&&q>=M.nd&&(q>M.nd||M.nh<20)?`By ${q==M.nd?'this evening':q==tm?'tomorrow evening':nm(q)+' evening'}`:'Before '+at(y),y.ms)}
-    if(x.at=='s'){const n=x.hrs*H1,r=R.find(r=>r.a<i0+84&&end(r.e)+n>now&&(r.e<H.length||r.a>i0));if(!r)return null;const t=end(r.e)+n,z=zoned(M.src.tz)(t);return {...mk(r,'Until '+(z.d==M.nd?hr(z.h)+' today':W(z.d)),now,t),rest:x.rest?x.rest*24:0}}
-    if(x.at=='a'){const r=R.find(r=>r.e>i0-24&&r.a<i0+72&&r.e<H.length);return r?mk(r,r.e<=i0?'Now':'After '+at(H[r.e]),Math.max(end(r.e),now)):null}
-    const r=R.find(r=>r.e>i0&&r.a<i0+far);if(!r)return null;const a=H[Math.max(r.a,i0)],z=hh(r.e),q=nightOfDay(a),nite=(a.h>=17||a.h<10)&&x.e=='cold';
-    return mk(r,r.a<=i0?(r.e<H.length&&r.e-i0<30?'Now, until '+(z.d==M.nd?hr(z.h):at(z)):'Now'):nite?(q==M.nd?'Tonight':q<M.nd?'This morning':q==tm?'Tomorrow night':nm(q)+' night'):a.d==z.d||z.h==0?`${Cap(W(a.d))} ${span2({a:r.a,e:r.e,h:a.h})}`:`${Cap(W(a.d))} from ${hr(a.h)}`,a.ms)}
-  if(x.ty=='dry'){
-    if(!inMo(M,x.mo,M.nd))return null;const N=H.slice(i0,i0+x.days*24);if(N.length<x.days*24-6||N.some(y=>y.rain==null&&!(y.pop<=30)))return null;
-    const was=H.slice(Math.max(0,i0-24),i0).reduce((s,y)=>s+(y.rain||0),0),v=N.reduce((s,y)=>s+(y.rain||0),0),hi=max(M.days.slice(0,x.days).filter(Boolean).map(d=>d.hi));if(was+v>=x.v||x.hi!=null&&hi<x.hi)return null;
-    const to=N[N.length-1].d;return {by:'Today',y:`${v<.01?'No':'Only '+winch(v)+' inches of'} rain through ${W(to)=='today'?'tonight':W(to)}, with highs up to ${dgs(hi)}.`,from:now,to:now,due:now+12*H1,rest:(x.rest||1)*24}}
-  const R=goodRuns(M,x);if(!R.length)return null;const D=[...new Set(R.map(r=>r.d))],b=runOn(R,D[0]),one=`${Cap(W(D[0]))} ${spanN(b)}`;
-  return {by:D.length==1?one:D.length<4?Cap(andL(D.map(W),'or')):`${Cap(W(D[0]))}, or ${D.length-1} other days`,y:`${D.length==1?'':one+', '}${degs(M,b)}.${x.da>=12?` Dry for ${hrsOf(x.da)} after.`:x.db>=12?` Dry for ${hrsOf(x.db)} before.`:''}${x.soon?' Then rain.':''}`,from:now,to:now,due:M.H[b.a].ms,rest:(x.rest||1)*24}}
-const goodRuns=(M,x)=>wins(M,{...x,lit:!x.lit||x.lit=='day'?'work':x.lit},100,M.H.length).filter(r=>inMo(M,x.mo,r.d));
-// ---- what a rule would do in the forecast on screen, and when it does nothing, what is in the way ----
-function weekSay(M,x,job,air=100){
-  if(!M)return '';M.has=M.has||{};const W=d=>dayWord(M,d),off=x.mo&&!inMo(M,x.mo,M.nd)?x.mo=='grow'?'It waits for mild days with no frost.':`It shows only ${/^in/.test(moSay(x.mo))?moSay(x.mo):'from '+moSay(x.mo)}.`:'';
-  if(job&&x.ty!='good'){const r=ownJob(M,x);return r?`<b>This week:</b> it shows as “${r.by}”. ${r.y}`:`<b>This week:</b> it wouldn’t show. ${off||(x.ty=='dry'?'It isn’t dry or warm enough for this.':'Nothing like that is in the forecast.')}`}
-  const run=y=>job?goodRuns(M,y):wins(M,y,air,M.H.length),days=R=>[...new Set(R.map(r=>r.d))],D=days(run(x));if(D.length)return `<b>This week:</b> good ${andL(D.map(W))}.`;if(off)return `<b>This week:</b> it wouldn’t show. ${off}`;
-  if(x.snow!=null&&!M.gnd)return '<b>This week:</b> can’t tell yet. It needs the snow on the ground, which loads once this is on your list.';
-  // the first limit that, on its own, keeps it from showing
-  const free={f:WIDE.f,w:WIDE.w,p:100,g:null,dew:null,sky:null,moon:null,air:null,snow:null,db:0,da:0,soon:0,r:1,lit:'any'},why={f:'the temperature range',w:'the wind range',p:'the chance of rain',g:'the gust limit',dew:'the dew point',sky:'the cloud range',moon:'the moonlight',air:'the air quality',snow:'the snow on the ground',db:'the dry time before it',da:'the dry time after it',soon:'the rain that has to follow',r:'the number of hours in a row',lit:'the time of day'},L=Object.keys(free).filter(k=>x[k]!=null&&run({...x,[k]:free[k]}).length);
-  return `<b>This week:</b> it wouldn’t show. ${L.length?`What’s in the way is ${andL(L.slice(0,2).map(k=>why[k]),'or')}.`:'More than one limit is in the way.'}`}
 // ---- sharing: the items themselves, packed into a link or a code. No places, and nothing kept anywhere else ----
 const packOwn=L=>{const b=new TextEncoder().encode(JSON.stringify(L.map(([t,x])=>{const {k,...y}=x;return [t,y]})));let s='';b.forEach(c=>s+=String.fromCharCode(c));return 'W1'+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 function unpackOwn(t){ // takes a whole link or just its code. Gives null for anything that isn't one
   t=String(t).slice(0,60000);const m=/(?:#add=|^\s*)(W1[A-Za-z0-9_-]+)\s*$/.exec(t.replace(/\s+/g,''));if(!m)return null;
   try{const s=atob(m[1].slice(2).replace(/-/g,'+').replace(/_/g,'/')),a=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(s,c=>c.charCodeAt(0))));if(!Array.isArray(a))return null;
     const L=a.slice(0,2*MAXOWN).map(e=>{if(!Array.isArray(e))return null;const t=e[0]==='job'?'job':e[0]==='act'?'act':'',x=t&&cleanItem(e[1],t=='job');return x&&[t,x]}).filter(Boolean);return L.length?L:null}catch{return null}}
-const sameItem=(a,b)=>{const f=x=>{const {k,l,...y}=x;return JSON.stringify(Object.entries(y).sort())};return f(a)==f(b)};
 
-const usable=(ms,now)=>now-ms<=OLDEST&&now-ms>-6e5;
-// the forecast at any minute, straight from hour to hour. Hours that came with an older forecast are moved to join the new one, so a new forecast is never taken for a change in the weather
-function tempLine(src,key='t'){
-  const H=key=='t'?src.hours:src.hours.filter(x=>x[key]!=null).map(x=>({ms:x.ms,t:x[key]})),n=src.f0?H.findIndex(x=>x.ms>=src.f0):0,d=i=>H[i]&&H[i+1]&&H[i+1].ms-H[i].ms==36e5?H[i+1].t-H[i].t:null;let P=H.map(x=>[x.ms,x.t]);
-  if(n>0){const s=[d(n),n>1?d(n-2):null].filter(x=>x!=null),off=H[n].t-(s.length?s.reduce((a,b)=>a+b,0)/s.length:0)-H[n-1].t;P=P.map((p,i)=>i<n?[p[0],p[1]+off]:p)}
-  return ms=>{const i=P.findIndex(p=>p[0]>ms);if(i<0||!P.length)return null;if(i==0)return ms<P[0][0]-2*36e5||P.length<2?null:P[0][1]-(P[1][1]-P[0][1])*(P[0][0]-ms)/36e5;const a=P[i-1],b=P[i];return b[0]-a[0]>2*36e5?null:a[1]+(b[1]-a[1])*(ms-a[0])/(b[0]-a[0])}
-}
-function bigNow(src,L,ms){
-  const f=tempLine(src),n=f(ms);if(n==null)return null;
-  let X=L.filter(x=>usable(x.ms,ms)).map(x=>({...x,r:x.t-(f(x.ms)??n)})).filter(x=>Math.abs(x.r)<=25).sort((a,b)=>a.mi-b.mi); // 25 degrees off the forecast is more likely a broken thermometer
-  // a reading 12 degrees away from what the others say is left out; with only two, the one farther from the forecast goes
-  if(X.length>2){const s=X.map(x=>x.r).sort((a,b)=>a-b),m=(s[(s.length-1)>>1]+s[s.length>>1])/2;X=X.filter(x=>Math.abs(x.r-m)<=12)}else if(X.length==2&&Math.abs(X[0].r-X[1].r)>12)X=[Math.abs(X[0].r)<=Math.abs(X[1].r)?X[0]:X[1]];
-  if(!X.length)return null;
-  // the dew point's gap, from the same stations. Left out where a station gives none, or one that is above its temperature or 25 degrees off
-  const wt=x=>Math.exp(-((x.mi/8)**2))*Math.exp(-Math.max(0,ms-x.ms)/48e5),fd=tempLine(src,'dew'),D=X.filter(x=>x.dw!=null&&x.dw<=x.t+1).map(x=>[x.dw-(fd(x.ms)??NaN),wt(x)]).filter(x=>Math.abs(x[0])<=25),dgap=D.length?D.reduce((s,x)=>s+x[0]*x[1],0)/(.02+D.reduce((s,x)=>s+x[1],0)):0;
-  const a=X[0],last={t:Math.round(a.t),ms:a.ms,mi:a.mi};if(a.mi<=NEAR&&ms-a.ms<=FRESH)return {...last,last,gap:a.r,dgap};
-  let w=.02,s=0;const C=[];for(const x of X){const k=wt(x);w+=k;s+=k*x.r;if(k>=.01||x==a)C.push(x)} // .02: with only far or old readings, the forecast has its say. C: the ones that count for something
-  return {t:Math.round(n+s/w),est:1,ms,mi:a.mi,n:C.length,far:C[C.length-1].mi,last,gap:s/w,dgap};
-}
-const obsNow=()=>{const k=id(here()),o=!SNAP&&S.obs[k],d=S.data[k];return o&&o.L&&d?bigNow(d,o.L,nowMs()):null};
-const away=mi=>mi<.75?'less than a mile':Math.round(mi)==1?'1 mile':Math.round(mi)+' miles';
 function nowLine(){
   const k=id(here()),o=S.obs[k]||{},T=`<b>${dgs(M.cur.t)}</b>`,z=ms=>{const q=zoned(M.src.tz)(ms);return clock(q.h+q.m/60)},m=M.obs;
   if(m&&m.est)return `${T} is an estimate for ${z(m.ms)}, worked out from ${m.n>1?`${m.n} weather stations within ${away(m.far)}`:'the nearest weather station'} and the forecast’s change since they reported. The closest last measured ${dgs(m.last.t)} at ${z(m.last.ms)}, ${away(m.last.mi)} away. The number is worked out again every minute, and new readings are looked for every 5.`;
   return `${m?`${T} was measured at ${z(m.ms)}, ${away(m.mi)} away.`:`${T} is the forecast for this hour. ${SNAP?'':asked['o'+k]&&!o.err?'Checking the weather stations…':o.err>(o.at||0)?'The weather stations didn’t answer.':'No station nearby has a fresh reading.'}`}`;
 }
 
-const keepAt=h=>{h=Math.max(0,h);const i=Math.floor(h),a=KEEP[i]??0;return a+((KEEP[i+1]??0)-a)*(h-i)};
-// how far to move an hour that is h hours away. The part of a gap past 8 degrees is mostly a change that came early or late, and is gone in 3 hours
-const moveBy=(g,h)=>Math.sign(g)*(Math.min(Math.abs(g),8)*keepAt(h)+Math.max(0,Math.abs(g)-8)*Math.max(0,1-Math.max(0,h)/3));
-// readings far off the forecast, or far off both of their neighbors, are left out
-const soundPast=(L,f)=>L.filter(([ms,t],i)=>{const g=f(ms),a=L[i-1],b=L[i+1];return (g==null||Math.abs(t-g)<=25)&&!(a&&b&&Math.abs(t-a[1])>12&&Math.abs(t-b[1])>12&&(t>a[1])==(t>b[1]))});
-const lineAt=(L,ms)=>{const i=L.findIndex(o=>o[0]>=ms);if(i<0){const l=L[L.length-1];return l&&ms-l[0]<=18e5?l[1]:null}const b=L[i],a=L[i-1];if(!a||b[0]==ms)return b[0]-ms<=18e5?b[1]:null;return b[0]-a[0]>9e6?null:a[1]+(b[1]-a[1])*(ms-a[0])/(b[0]-a[0])};
-// a copy of the forecast with this hour, the hours ahead and today's earlier hours corrected. weather.gov's own numbers stay as they came in src. gov: its number, on the hours that were changed
-function adjusted(src,obs,past,ms){
-  const f=tempLine(src),nd=zoned(src.tz)(ms).d,L=past&&past.d==nd?soundPast(past.L.filter(o=>o[0]<=ms),f):[],g=obs?obs.gap:0,dg=obs&&obs.dgap||0;if(!L.length&&!g&&!dg)return src;
-  let to=0;const hours=src.hours.map(x=>{const h=(x.ms-ms)/36e5;let t=x.t,dew=x.dew;if(h>-1){t=Math.round(x.t+moveBy(g,h));if(dew!=null)dew=Math.round(dew+moveBy(dg,h));if(t!=x.t&&h>0)to=x.ms+36e5}else if(x.d==nd){const r=lineAt(L,x.ms);if(r!=null)t=Math.round(r)}
-    if(dew!=null)dew=Math.min(dew,t);if(t==x.t&&dew==x.dew)return x;return {...x,t,...(t==x.t?{}:{was:x.t}),dew,hum:dew==null?x.hum:humAt(dew,t)}});
-  const T=L.map(o=>Math.round(o[1])).concat(obs?obs.t:[]);
-  // the hours of today from before the forecast began, as measured
-  const early=[];for(let q=src.hours[0].ms-36e5;zoned(src.tz)(q).d==nd;q-=36e5){const r=lineAt(L,q);if(r!=null)early.push([zoned(src.tz)(q).h,Math.round(r)])}
-  return {...src,hours,early,adj:to?{gap:g,to}:null,seen:T.length?{hi:Math.max(...T),lo:Math.min(...T)}:null}}
-// a gap in the degrees on show, and which way it goes
-const gapSay=g=>{const n=Math.abs(Math.round(CELS?g/1.8:g));return `${n}° ${g>0?'warmer':'colder'}`};
-const hourSay=(M,ms)=>{const q=zoned(M.src.tz)(ms);return hr(q.h)+(q.d==M.nd?'':' tomorrow')};
-// one line under the top sentence, once the correction is big enough to notice
-const adjNote=M=>{const a=M.src.adj;return a&&Math.abs(a.gap)>=1.5?`<small class="adj">It’s ${gapSay(a.gap)} than forecast, so the hours until ${hourSay(M,a.to)} are adjusted.</small>`:''};
 function adjText(M){
   const a=M.src.adj,at=h=>Math.round(keepAt(h)*100)+'%';
   return `${a&&Math.abs(a.gap)>=.5?`Right now it’s ${gapSay(a.gap)} than weather.gov’s forecast, so the hours until ${hourSay(M,a.to)} are ${a.gap>0?'raised':'lowered'}. `:'When it’s warmer or colder than weather.gov’s forecast, the next hours are corrected. Right now the two agree. '}The whole gap counts now, ${at(1)} of it in an hour, ${at(3)} in 3 hours, ${at(6)} in 6 and none after 9. Those shares made past forecasts in Minnesota and Wisconsin the most accurate. Dew point is corrected the same way. Tap an hour on the clock to see what it was before.</p><p>Today’s earlier hours are what the nearest station measured. Wind, clouds and rain, the days ahead and official warnings are weather.gov’s own.`}
 
-// ---- the wider view: air pressure, the weather map, gusts and direction, how today compares, more numbers, and clouds ----
-// Everything here comes from other places than the forecast itself, each asked for on its own, so none of them can hold it up.
-const prN=mb=>CELS?String(Math.round(mb)):(mb*.02953).toFixed(2),prU=()=>CELS?' mb':' in',prS=mb=>prN(mb)+prU();
-const AWAY=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 7918*Math.asin(Math.sqrt(x))};
-const WAYTO=(a,b,c,d)=>{const r=Math.PI/180,y=Math.sin((d-b)*r)*Math.cos(c*r),x=Math.cos(a*r)*Math.sin(c*r)-Math.sin(a*r)*Math.cos(c*r)*Math.cos((d-b)*r);return WAYS[Math.round(((Math.atan2(y,x)/r+360)%360)/45)%8]};
-function metAt(m,ms,f='p'){if(!m)return null;const x=(ms-m.t)/36e5,H=m.h,i=H.findIndex(h=>h>=x);if(i<0||x<-1)return null;if(i==0||H[i]==x)return m[f][i];const a=m[f][i-1],b=m[f][i];return a==null||b==null||H[i]-H[i-1]>7?null:a+(b-a)*(x-H[i-1])/(H[i]-H[i-1])}
-// ---- what is normal for the date, and the records, from the closest station with at least 50 years behind it at about the same height ----
-const stnName=n=>n.toLowerCase().replace(/\b(intl|international|regional|rgnl|muni|municipal)\b ?/g,'').replace(/\b(ap|arpt)\b.*/,'airport').replace(/\bafb\b/,'air base').replace(/\s+\d.*$/,'').replace(/\s+/g,' ').trim().replace(/\b[a-z]/g,c=>c.toUpperCase()).replace(/Airport|Air Base/,x=>x.toLowerCase());
-// ---- pressure: the line as measured, the forecast from here on (moved up or down to meet the measurement), and which way it is going ----
-function pressOf(M){
-  if(M.pz!==undefined)return M.pz;const ms=M.ms,P=M.stn?M.stn.p:[],has=P.length>1&&ms-P[P.length-1][0]<9e6,now=has?P[P.length-1]:[ms,metAt(M.met,ms)];if(now[1]==null)return M.pz=null;
-  const f0=metAt(M.met,now[0]),off=has&&f0!=null&&Math.abs(now[1]-f0)<=8?now[1]-f0:0,at=t=>{const v=metAt(M.met,t);return v==null?null:v+off},F=[];if(M.met)for(let t=Math.ceil((now[0]+6e5)/36e5)*36e5;t<=now[0]+HRS*36e5;t+=36e5){const v=at(t);if(v==null)break;F.push([t,v])}
-  const o=has?P.reduce((a,b)=>Math.abs(b[0]-now[0]+108e5)<Math.abs(a[0]-now[0]+108e5)?b:a):null,span=o&&now[0]-o[0],d3=o&&span>54e5?(now[1]-o[1])*108e5/span:null,day1=at(now[0]+864e5),end=day1==null?null:day1-now[1];
-  const word=d3==null?'':Math.abs(d3)<.7?'Steady':(d3>0?'Rising ':'Falling ')+(Math.abs(d3)>=2?'quickly':'slowly');
-  return M.pz={P,F,now,has,d3,end,at,word}}
-const baroSay=z=>{const up='Rising pressure usually means drier, calmer weather is on the way.',dn='Falling pressure often comes before wind, clouds, rain or snow.',flat=z.d3!=null&&Math.abs(z.d3)<.7,d=z.d3||0,e=z.end;
-  if(d>=2&&e!=null&&e<=-2)return 'Climbing quickly now, but it turns back down by tomorrow, so any clearing may be short.';if(d<=-2&&e!=null&&e>=2)return 'Dropping quickly now, then climbing by tomorrow. That often means a front is passing.';
-  if(e!=null&&Math.abs(e)>=2)return (flat?`Holding for now, then ${e>0?'climbing':'dropping'} by tomorrow. `:'')+(e>0?up:dn);if(d>=.7)return up;if(d<=-.7)return dn;return e==null?'It isn’t changing much right now.':'Little change is coming, so the weather should hold much as it is.'};
 const baroWay=d=>`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="${Math.abs(d)<.7?'M3 12h17M14 6l6 6-6 6':d>0?'M5 18 18 6M9 6h9v9':'M5 6l13 12M18 9v9H9'}"/></svg>`;
 function baroCard(M){
   const z=pressOf(M);if(!z)return M.metErr&&M.stnErr?foldSec('baro','Air pressure','<p class="cap">The pressure readings didn’t come through. They’re asked for again in a few minutes.</p>'):'';
@@ -1343,17 +1403,6 @@ function uvCurve(M,W=360,Hh=84){
   const D=[...new Set(H.map(x=>x.d))].map(d=>H.map((x,i)=>({x,i})).filter(a=>a.x.d==d&&a.x.uv!=null)).map(L=>L.length?L.reduce((a,b)=>b.x.uv>a.x.uv?b:a):null).filter((a,k)=>a&&a.x.uv>=.5&&(k?a.i<n-1||a.x.h>=12:1)).map(a=>[Math.min(Math.max(X(a.i),12),end-12),Y(a.x.uv)-5,Math.round(a.x.uv)]),d0=M.days[0]&&M.days[0].uv,today=d0>=.5?`up to ${Math.round(d0)} today, ${uvB(d0)[1].toLowerCase()}`:M.days[1]&&M.days[1].uv!=null?`up to ${Math.round(M.days[1].uv)} tomorrow, ${uvB(M.days[1].uv)[1].toLowerCase()}`:'';
   const free=(x0,x1,y)=>!P.some(q=>q[0]>x0-3&&q[0]<x1+3&&q[1]>y-13&&q[1]<y+5)&&!D.some(q=>q[0]+12>x0&&q[0]-12<x1&&Math.abs(q[1]-y)<14),name=b=>{const w=b.n.length*6+4;if(b.y1-b.y0<13)return '';const s=[];for(let x=4;x<end-w;x+=Math.max(end/12,1))s.push([x,b.y1-3.5]);const q=s.find(q=>free(q[0],q[0]+w,q[1]));return q?`<text class="bn" x="${f(q[0])}" y="${f(q[1])}">${b.n}</text>`:''},B=uvBands(end,Hh,top,Y);
   return `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="UV index, next ${HRS} hours, highest ${Math.round(hi)}, ${uvB(hi)[1].toLowerCase()}">${B.map(b=>b.box).join('')}${W-end<12?'':`<rect class="nay" x="${f(end)}" y="6" width="${f(W-end)}" height="${Hh-6}" rx="4"/>`}${axisOf(H,W,Hh)}${B.map(name).join('')}<path class="ka li" d="M${P.map(p=>p.map(f).join(' ')).join('L')}"/>${D.map(q=>`<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</svg></div>`}
-function cloudsOf(c){ // c: {L: layers measured or null, lo, md, hi: forecast cover in percent or null, r: rain or snow in the hour, t: temperature, raw, vis: miles, mi: how far the station is, up: is the sun up}
-  const S0=[],L=c.L,low=(L||[]).filter(l=>l.f<6500),mid=(L||[]).filter(l=>l.f>=6500),big=a=>a.reduce((x,y)=>!x||COVR[y.a][0]>COVR[x.a][0]?y:x,null),bl=big(low),bm=big(mid),near=c.mi==null?'':`The station ${away(c.mi)} away`,ft=l=>l.f.toLocaleString('en-US')+' feet up';
-  const lo=bl?Math.max(COVR[bl.a][0],Math.min(COVR[bl.a][1],c.lo??0)):L?0:c.lo??0,md=Math.max(bm?COVR[bm.a][0]:0,bm?Math.min(COVR[bm.a][1],c.md??0):c.md??0),hi=c.hi??0,wet=c.r>.2||/(^| )[-+]?(RA|SN|PL)/.test(c.raw||''),fc=v=>`The forecast has it over ${Math.round(v)}% of the sky.`;
-  if(/\bCB\b|\+?TS|VCTS/.test(c.raw||''))return done([{k:'cb',b:'all',c:80,w:`${near} reports a thunderstorm or a storm cloud.`}]);
-  if(bl&&bl.a=='VV'||c.vis!=null&&c.vis<=.6&&!/SN/.test(c.raw||''))S0.push({k:'fg',b:'low',c:100,w:`${near} can see only ${c.vis!=null&&c.vis<1?'a short way':'straight up into cloud'}.`});
-  else if(lo>=10){const warm=c.t>=50&&c.up,k=wet&&md>70?'ns':lo>=95?'st':lo>=50?'sc':warm?'cu':'sc',alt=k=='ns'?null:lo>=78&&lo<95?'st':lo>=37&&lo<50&&warm?'sc':null;
-    S0.push({k,b:'low',c:lo,alt,w:`${bl?`${near} measures cloud ${ft(bl)}, and it covers ${COVR[bl.a][2]}.`:fc(lo)} ${k=='ns'?'With thick cloud above and steady rain or snow, it’s one deep layer.':alt=='st'?'It’s too full to be clearly lumpy, and too broken to be one flat sheet.':alt?'By day it could be separate puffs or joined-up rolls.':lo>=95?'A full, even cover that low is usually a flat sheet.':lo>=50?'Low cloud with gaps is usually lumpy.':warm?'Scattered low cloud on a mild day is usually puffy.':'Small low patches in cold or night air are usually lumpy bits.'}`})}
-  if(md>=20){const k=wet&&md>70?'ns':md>=75?'as':'ac';if(!(k=='ns'&&S0.some(s=>s.k=='ns')))S0.push({k,b:'mid',c:md,w:`${bm?`${near} measures cloud ${ft(bm)}. `:''}${c.md==null?'':fc(md)} ${k=='ns'?'With steady rain or snow, it’s thick.':md>=75?'That full, it’s usually a smooth sheet.':'With gaps, it’s usually patches of small puffs.'}`})}
-  if(hi>=20)S0.push({k:hi>=75?'cs':'ci',b:'high',c:hi,w:`${fc(hi)} ${md>=75||lo>=95?'You may not see it past the cloud below.':hi>=75?`Look for a ring around the ${c.up?'sun or moon':'moon'}.`:'Up there it’s all ice, so it looks like wisps.'}`});
-  return done(S0);
-  function done(S0){const m=S0.find(s=>s.k=='cb'||s.k=='fg'||s.k=='ns')||S0.slice().sort((a,b)=>b.c-a.c).find(s=>s.b!='high'||S0.every(x=>x.b=='high'||x.c<25))||S0[0]||null;return {S:S0,m,alt:m&&m.alt,name:!m?'Mostly clear':Cap(CLD[m.k][0])+(m.alt?` or ${CLD[m.alt][0]}`:'')}}}
 // ---- drawings of the ten kinds of cloud, built from many small rounded lumps, soft patches and hair-thin streaks. The same cloud always looks the same ----
 const rng=s=>()=>(s=s*16807%2147483647)/2147483647,f1=v=>+v.toFixed(1);
 const ball=(x,y,r)=>`M${f1(x-r)} ${f1(y)}a${f1(r)} ${f1(r)} 0 1 1 ${f1(2*r)} 0a${f1(r)} ${f1(r)} 0 1 1 ${f1(-2*r)} 0`;
@@ -1390,9 +1439,6 @@ function cloudArt(k,x,y,w,h,c,id,sn){
 const cloudInk=id=>{const lin=(n,...s)=>`<linearGradient id="${id}${n}" x1="0" y1="0" x2="0" y2="1">${s.map(([o,c,a=1])=>`<stop offset="${o}" class="${c}"${a<1?` stop-opacity="${a}"`:''}/>`).join('')}</linearGradient>`,rad=(n,x,y,...s)=>`<radialGradient id="${id}${n}" cx="${x}" cy="${y}" r=".5" fx="${x}" fy="${y}">${s.map(([o,c,a])=>`<stop offset="${o}" class="${c}" stop-opacity="${a}"/>`).join('')}</radialGradient>`;
   return `<defs>${lin('b',[0,'g1'],[.5,'g2'],[1,'g3'])}${lin('bd',[0,'g3',0],[.22,'g3',.9],[.55,'g3',1],[.8,'g4',.8],[1,'g4',0])}${lin('bk',[0,'g4',0],[.16,'g4',.95],[.6,'g5',1],[.8,'g5',.75],[1,'g5',0])}${rad('h',.44,.4,[0,'g1',.95],[.55,'g1',.5],[1,'g1',0])}${rad('hd',.44,.38,[0,'g1',.8],[.55,'g2',.45],[1,'g2',0])}${rad('hk',.44,.38,[0,'g3',.75],[1,'g3',0])}${rad('u',.5,.5,[0,'g0',.95],[.35,'g0',.7],[1,'g0',0])}${rad('s',.5,.5,[0,'g1',.8],[.6,'g1',.4],[1,'g1',0])}${rad('v',.5,.5,[0,'g1',.42],[.6,'g1',.26],[1,'g1',0])}${rad('g',.5,.5,[0,'g3',.95],[.6,'g3',.6],[1,'g3',0])}${rad('d',.5,.5,[0,'g4',.8],[.6,'g4',.45],[1,'g4',0])}${rad('k',.5,.5,[0,'g5',.95],[.6,'g5',.6],[1,'g5',0])}</defs>`};
 const cloudSet=(R,id,pic)=>['high','mid','low','all'].map(b=>R.S.filter(s=>s.b==b).map(s=>{const [y,h]=pic?CPIC[s.k]||[10,76]:s.k=='ns'&&b=='low'?[112,146]:CBOX[b];return cloudArt(s.k,0,y,pic?100:350,h,s.c,id,R.sn)}).join('')).join('');
-// the clouds a forecast gives for a later time. Their height and type come from the same forecast as the Clouds row, the cover in all from weather.gov, as in the words above the sky
-function cloudsAt(M,ms,sky,t){const m=M.met,g=f=>metAt(m,ms,f);if(sky==null&&!m)return null;const R=cloudsOf({L:null,lo:g('lo'),md:g('md'),hi:g('hi'),r:g('r')??0,t:t??M.cur.t,raw:'',vis:null,mi:null,up:false}),top=R.S.length?max(R.S.map(s=>s.c)):0;
-  if(sky==null)return R;if(sky<8)return {S:[]};if(!top)return {S:[{k:sky>=75?'as':'ac',b:'mid',c:sky}]};return {S:R.S.map(s=>({...s,c:Math.min(100,s.c*sky/top)})).filter(s=>s.c>=8)}}
 // clouds over the whole-sky view, over the stars and under their names. Straight up is the middle, so clouds are biggest there and smaller toward the edge. They turn with the sky but stay upright
 function domeClouds(R,face,id,mini){
   if(!R||!R.S.length)return '';const C=200,Q=184,G=137.508;
@@ -1406,8 +1452,6 @@ function domeClouds(R,face,id,mini){
 const clearSky=up=>up?'<circle class="csu" cx="50" cy="42" r="13"/>':[[24,30],[43,18],[70,26],[58,44],[33,56],[80,52],[17,64],[61,68]].map(([x,y],i)=>`<circle class="cst" cx="${x}" cy="${y}" r="${i%3?.9:1.5}"/>`).join('');
 // one row of the Sky page: a small round picture with a few facts, which opens in place. On a computer (o.all) there is room for all of it at once
 const skyRow=(k,t,o)=>{const open=o.all||!SHUT.includes(k);return `<div class="fs skr${open?'':' shut'}"><h3>${o.all?`<span class="skh">${t}</span>`:`<button data-fold="${k}" aria-expanded="${open}">${open?`<span class="skh">${t}</span>`:`${o.pic||'<svg viewBox="0 0 9 9" aria-hidden="true"><circle class="sk0" cx="4.500" cy="4.500" r="4.500"/></svg>'}<span class="skt"><em>${t}</em><strong>${o.name}</strong>${o.L.filter(Boolean).map((x,i)=>`<span${i?'':' class="sk1"'}>${x}</span>`).join('')}</span>`}<i></i></button>`}</h3>${open?`<div class="fb">${o.body()}</div>`:''}</div>`};
-// what is up there now, and how much of the sky it covers in all. Null while neither the station nor the forecast has answered
-function cloudNow(M){const s=M.stn,m=M.met;if(!m&&!(s&&s.cl))return null;if(M.cln)return M.cln;const R=cloudsOf({L:s?s.cl:null,lo:metAt(m,M.ms,'lo'),md:metAt(m,M.ms,'md'),hi:metAt(m,M.ms,'hi'),r:metAt(m,M.ms,'r')??0,t:M.cur.t,raw:s?s.raw:'',vis:s&&s.vis!=null?s.vis/1609.34:null,mi:s?s.mi:null,up:M.up});R.sn=/SN/.test(s?s.raw||'':'')||M.cur.t<=33;R.cov=R.S.length?Math.round(max(R.S.map(x=>x.c))):0;return M.cln=R}
 function cloudCard(M,ahead,all){ // ahead: the cloud cover later on, in words
   const s=M.stn,m=M.met;if(!m&&!(s&&s.cl)){const e=M.metErr;return skyRow('kc','Clouds',{all,name:e?'No answer':'Checking',L:[e?'Asked again in a few minutes':'Getting the readings',ahead],body:()=>`<p class="cap">${e?'The cloud readings didn’t come through. They’re asked for again in a few minutes.':'Getting the cloud readings…'}</p>`})}
   const R=cloudNow(M),NM={low:'Low',mid:'Middle',high:'High',all:'All heights'};
@@ -1417,7 +1461,6 @@ function cloudCard(M,ahead,all){ // ahead: the cloud cover later on, in words
   <svg class="csc${M.up?'':' nt'}" viewBox="0 0 350 290" role="img" aria-label="A side view of the sky, with cloud at three heights">${cloudInk('cw')}<rect class="csk" width="350" height="290"/>${[86,170].map(y=>`<path class="cdv" d="M0 ${y}H350"/>`).join('')}${cloudSet(R,'cw')}<text class="cft" x="344" y="82">20,000 ft</text><text class="cft" x="344" y="166">6,500 ft</text><path class="cgr" d="M0 270q90 -9 175 -2t175 -3V290H0Z"/><path class="chm" d="M168 270v-10l8 -7 8 7v10Z"/>${lab('High','high',18)}${lab('Middle','mid',103)}${lab('Low','low',188)}</svg>
   <ul class="why0">${R.S.slice().reverse().map(x=>`<li><b>${NM[x.b]}: ${CLD[x.k][0]}${x.alt?` or ${CLD[x.alt][0]}`:''}</b>${x.w}</li>`).join('')}</ul>`})}
 
-const nearCity=([a,o])=>{const c=CITY.concat(CAN).map(c=>[c.n,AWAY(a,o,c.lat,c.lon)]).sort((x,y)=>x[1]-y[1])[0];return c[1]<220?c[0]:''};
 // ---- drawing ----
 const wmProj=(W,H,at,near)=>{const span=near?21:61,zf=Math.log2(W*360/(span*256)),z=Math.max(4,Math.min(near?7:6,Math.ceil(zf+.35))),s=2**(zf-z),c=near?merc(at.lat,at.lon,z):merc(38.6,-96,z);return {W,H,z,s,c,near,k:W>500?1.4:near?1.15:1,xy:([a,o])=>{const q=merc(a,o,z);return [(q[0]-c[0])*s+W/2,(q[1]-c[1])*s+H/2]}}};
 const smoothP=(P,n=7)=>{const o=[];for(let i=0;i<P.length-1;i++){const a=P[i-1]||P[i],b=P[i],c=P[i+1],d=P[i+2]||c;for(let k=0;k<n;k++){const t=k/n,f=j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t**3);o.push([f(0),f(1)])}}o.push(P[P.length-1]);return o};
@@ -1454,38 +1497,6 @@ const frontKey=o=>{const T=(x,y)=>`<path class="qcf" d="M${x} ${y}l4.500-7 4.500
   return `<div class="fk0">${Object.keys(N).filter(k=>o.has(k)).map(k=>`<span><svg viewBox="0 0 34 12" aria-hidden="true">${I[k]}</svg>${N[k]}</span>`).join('')}</div>`};
 const cityDots=(V,skip,big)=>CITY.slice(0,big?45:200).map(c=>{const p=V.xy([c.lat,c.lon]);return {n:c.n,x:p[0],y:p[1]}}).filter(c=>c.x>28&&c.x<V.W-28&&c.y>20&&c.y<V.H-14&&!(c.x<200&&c.y>V.H-44)&&Math.hypot(c.x-V.W/2,c.y-V.H/2)>(V.near?26:0)&&!skip.some(u=>Math.abs(u[0]-c.x)<44&&Math.abs(u[1]-c.y)<30)).reduce((a,c)=>a.some(b=>Math.abs(b.x-c.x)<78&&Math.abs(b.y-c.y)<26)?a:a.concat(c),[]).map(c=>`<circle class="cd" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2"/><text class="ct" x="${c.x.toFixed(1)}" y="${(c.y-5).toFixed(1)}">${c.n}</text>`).join('');
 const wmTiles=V=>tiles(V.W,V.H,V.c[0],V.c[1],V.z,V.s,'c/tile.py/1.0.0/usstates','sta'),youDot=(V,at)=>{const [x,y]=V.xy([at.lat,at.lon]);return `<circle class="you" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${V.near?6:5}"/>`};
-
-function iceAhead(M){
-  if(M.ice!==undefined)return M.ice;const H=M.src.hours,i0=H.length-M.H.length,n=Math.min(H.length,i0+ICEH),old=H.slice(0,i0).reduce((s,x)=>s+(x.snow||0),0),g=M.gnd&&groundAt(M.gnd,M.now.ms,1),sure=i=>i<i0||H[i].pop==null||H[i].pop>=40;
-  const cover=i=>{if(g)return g.now>=1||H.slice(i0,i).reduce((s,x)=>s+(x.snow||0),0)>=1;return old+H.slice(i0,i).reduce((s,x)=>s+(x.snow||0),0)>=1},wet=i=>H[i].rain>=.005&&H[i].t>32&&sure(i),z=i=>H[i].kind=='freezing rain'&&sure(i);
-  let e=null;
-  for(let i=Math.max(1,i0-3);i<n&&!e;i++){
-    if(i>=i0&&z(i)){e={a:i,k:'zr'};break}
-    if(!(H[i].t<=32&&(H[i-1].t>32||z(i-1))))continue; // the hour it drops to freezing
-    let rain=0,last=-1,melt=0,ml=-1;for(let j=i-1;j>=Math.max(0,i-12);j--){if(wet(j)){rain+=H[j].rain;if(last<0)last=j}if(H[j].t>=35&&cover(j)){melt++;if(ml<0)ml=j}}
-    const dry=last<0?0:H.slice(last+1,i).filter(x=>x.wind>=10&&x.hum<70).length;if(rain>=.02&&dry<5)e={a:i,k:'rain',v:rain,l:last};else if(melt>=3)e={a:i,k:'melt',l:ml}}
-  if(!e)return M.ice=null;let b=e.a,warm=0;while(b<H.length&&b-e.a<18){if(H[b].t>=34){if(++warm>1){b--;break}}else warm=0;b++}b=Math.min(b,H.length-1);
-  const lo=min(H.slice(e.a,b+1).map(x=>x.t));if(b<=i0||e.k!='zr'&&lo>31)return M.ice=null;return M.ice={...e,b,lo,from:H[e.a].ms,to:H[b].ms,now:e.a<=i0}}
-function iceAlert(M){
-  const e=iceAhead(M);if(!e)return null;const H=M.src.hours,w=x=>x.d==M.nd?(x.h<5&&M.nh<5?'this morning':'today'):day(x.d).slice(0,3),at=x=>`${hr(x.h)} ${w(x)}`,a=H[e.a],b=H[e.b],F=dgs(32,CELS?'°C':'°'),last=e.l>=0?H[e.l]:null;
-  const why=e.k=='zr'?'Freezing rain is in the forecast. It turns to ice as it lands.':e.k=='rain'?`About ${winch(e.v)=='0'?'a trace':winch(e.v)+' inches'} of rain ${last.ms<M.now.ms?'has fallen':`falls by ${at(last)}`}, and then it ${e.now?'has dropped':'drops'} to freezing${e.now?'':` around ${at(a)}`}, on the way to ${dgs(e.lo)}. Water that hasn’t dried can freeze.`:`Snow ${last.ms<M.now.ms?'has been melting':'melts'} above freezing, and then it ${e.now?'has dropped':'drops'} below ${F}${e.now?'':` around ${at(a)}`}, on the way to ${dgs(e.lo)}. Meltwater can freeze again.`;
-  return {event:'Possible ice',ends:0,off:0,sev:3,air:1,ice:1,brief:e.now?`Now, until about ${at(b)}`:`${at(a)} to ${at(b)}`,parts:[['Why',why],['Where it forms first','Steps, driveways, parking lots, bridges and shaded roads. Black ice looks like a wet patch.'],['What to do','Put salt or sand down before it freezes, take short steps, and leave extra room when you drive.'],['Keep in mind','This is a guess from the forecast. It can’t see the ground, so no ice warning doesn’t mean the ground is clear.']]}}
-// ---- fresh air, and small ways to save on heating and cooling. On until you switch them off ----
-function saverJobs(M,L,off){
-  const H=M.H.slice(0,48),J=[],H1=36e5,W=d=>dayWord(M,d),tm=nextDate(M.nd),add=(k,t,by,y,from,to,due,rest)=>{if(!off.includes(k))J.push({k,t,by,y,from,to,due,rest})},of=d=>M.H.filter(x=>x.d==d),hiOf=d=>max(of(d).map(x=>x.t)),end=i=>H[Math.min(i,H.length-1)].ms+(i<H.length?0:H1);
-  const calm=(x,air)=>x.wind!=null&&x.wind<=15&&x.pop!=null&&x.pop<=20&&!(x.rain>=.01)&&x.kind!='storms'&&!(x.air>air)&&!M.smoke,runs=(f,least)=>{const R=[];H.forEach((x,i)=>{if(!f(x))return;const l=R[R.length-1];if(l&&l.e==i)l.e++;else R.push({a:i,e:i+1,h:x.h,d:x.d})});return R.filter(r=>r.e-r.a>=least)},clean=r=>H.slice(r.a,r.e).every(x=>x.air==null)?' Air quality isn’t known right now.':'';
-  // windows: mild, dry, clean air. On a hot day that is the night before or after it, and then the point is to close them again
-  const lo=L('wlo'),hi=L('whi'),R=runs(x=>x.t>=lo&&x.t<=hi&&!(x.dew>60)&&calm(x,60),3),r=R.find(r=>r.d==M.nd||r.a<18)||R[0];
-  if(r){const T=H.slice(r.a,r.e).map(x=>x.t),next=H.slice(r.e,r.e+12),hot=next.length?max(next.map(x=>x.t)):0,nite=r.h>=17||r.h<5,cool=hot>hi+3,z=H[Math.min(r.e,H.length-1)],by=r.a==0?`Now${r.e<H.length?`, until ${hr(z.h)}${z.d==M.nd?'':' '+W(z.d)}`:''}`:nite&&r.e-r.a<16?`${r.d==M.nd?'Tonight':Cap(W(r.d))+' night'} ${span2(r)}`:`${Cap(W(r.d))} ${r.e-r.a>=16?'from '+hr(r.h):span2(r)}`,range=min(T)==max(T)?dgs(T[0]):`${dg(min(T))} to ${dgs(max(T))}`;
-    add('fresh','Open the windows',by,`${Cap(range)} and dry${clean(r)?'':', with clean air'}.${cool?` Close them by ${hr(z.h)}, before it heats up to ${dgs(hot)}, and the AC can rest.`:' Fresh air, and no heat or AC needed.'}${clean(r)}`,H[r.a].ms,end(r.e),H[r.a].ms,8)}
-  else{ // too cool to leave them open: a short airing at the warmest, driest hour of the day
-    const C=H.slice(0,36).map((x,i)=>({x,i})).filter(({x})=>x.h>=10&&x.h<18&&x.t>=35&&x.t<lo&&x.wind<=12&&calm(x,50)),d=C.length&&C[0].x.d,b=C.filter(c=>c.x.d==d).reduce((a,c)=>!a||c.x.t>a.x.t?c:a,null);
-    if(b)add('fresh','Air the house out for 10 minutes',b.i==0?'Now':`${Cap(W(d))} around ${hr(b.x.h)}`,`The mildest dry hour, ${dgs(b.x.t)}${b.x.air==null?'':' with clean air'}. A short, wide-open airing freshens the rooms and loses little heat.${b.x.air==null?' Air quality isn’t known right now.':''}`,b.x.ms,b.x.ms+3*H1,b.x.ms,36)}
-  for(const [d,late] of [[M.nd,15],[tm,24]]){if(d==M.nd&&M.nh>=late)continue;const D=of(d).filter(x=>x.h>=9&&x.h<18),h=hiOf(d);if(!D.length)continue;
-    if(h>=L('sunhot')&&D.filter(x=>x.sky!=null&&x.sky<=60).length>=3&&!J.some(j=>j.k=='shut')){const a=D[0];add('shut','Close the blinds on the sunny side',d==M.nd&&M.nh>=9?'Now, until evening':`${Cap(W(d))} by ${hr(a.h)}`,`Sun through the glass adds heat on a ${dgs(h)} day. Save the oven and dryer for the evening.`,a.ms,D[D.length-1].ms+H1,a.ms,8)}
-    const S=D.filter(x=>x.h<16&&x.sky!=null&&x.sky<=40);if(h<=45&&S.length>=3&&!J.some(j=>j.k=='sunin'))add('sunin','Open the curtains on the sunny side',`${Cap(W(d))} ${span2({a:d==M.nd&&S[0]===M.H[0]?0:1,e:(d==M.nd&&S[0]===M.H[0]?0:1)+S[S.length-1].h-S[0].h+1,h:S[0].h})}`,`Free heat from the sun on a ${dgs(h)} day. Close them by ${clock(M.sun[1])} to keep it in.`,S[0].ms,S[S.length-1].ms+H1,S[0].ms,12)}
-  const V=runs(x=>x.t<=32&&x.wind>=15&&x.h>=9&&x.h<21,3)[0];if(V)add('leak','Look for drafts',V.a==0?`Now, until ${hr((V.h+V.e-V.a)%24)}`:`${Cap(W(V.d))} ${span2(V)}`,`Cold wind up to ${max(H.slice(V.a,V.e).map(x=>x.wind))} mph shows the leaks. Feel around windows, doors and outlets, and seal what you find.`,H[V.a].ms,end(V.e),H[V.a].ms,30*24);
-  return J}
 
 // ---- the i at the top right of a page: what its parts mean, kept off the page itself ----
 const infoB=p=>`<button class="inf" data-info="${p}" aria-label="About this page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.700h.01"/></svg></button>`;
@@ -1792,7 +1803,6 @@ function radar(L,cw){
   return radarView(M,p,RD.F,min([S.frame,RD.F.length-1]),w[0],w[1],M.src.tz,{top,low,wide:S.wide,A:S.wide?A:null,late:WM.busy||!WM.at?'Adding the fronts…':'The fronts didn’t come through.'});
 }
 let M=null;
-const stamp=ms=>{const q=zoned(M?M.src.tz:Intl.DateTimeFormat().resolvedOptions().timeZone)(ms),t=clock(q.h+q.m/60);return q.d==(M?M.nd:q.d)?t:`${day(q.d)}, ${t}`};
 const FORM='<form class="add"><input name="q" placeholder="Zip code or town" aria-label="Zip code or town" autocomplete="off"><button>Add</button></form>';
 const LOC=`<button class="wide" data-do="locate">${I.pin}Use my location</button>`;
 const tabOrder=()=>S.first?[MY,0,1,2,3,4]:[0,1,2,3,4,MY];

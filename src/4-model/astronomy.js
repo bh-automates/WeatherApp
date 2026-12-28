@@ -28,3 +28,7 @@ function heavens(ms,at){const T=cent(ms),aa=(ra,dec)=>altaz({ra:ra+3.075/2.4*T,d
   const stars=[];for(let i=0;i<STARS.length;i+=3){const p=aa(STARS[i]/10,STARS[i+1]/10);if(p.alt>0)stars.push({...p,m:STARS[i+2]/10})}
   const con=CON.map(([n,k,r,d,ls])=>{const L=ls.map(q=>{const o=[];for(let i=0;i<q.length;i+=2)o.push(aa(q[i]/10,q[i+1]/10));return o}),pts=L.flat(),up=pts.filter(p=>p.alt>8).length/pts.length;return {n,k,lines:L,up,...aa(r/10,d/10),mean:pts.reduce((a,p)=>a+p.alt,0)/pts.length}}).filter(c=>c.up>0);
   return {stars,con,named:NAMED.map(([n,r,d])=>({n,...aa(r/10,d/10)})).filter(p=>p.alt>4),planets:['Venus','Mars','Jupiter','Saturn'].map(n=>({n,...altaz(planet(n,T),ms,at)})).filter(p=>p.alt>4),moon:{...moonAlt(ms,at),...(({age,lit})=>({age,lit}))(phase(ms))}}}
+// tonight's times: now if it is dark, first full dark, midnight, and before dawn. From dawn to noon last night is over, so it moves on to the coming one
+function darkTimes(ms,at,tz){const q=zoned(tz)(ms),noon=ms-((q.h+(q.h<12?12:-12))*60+q.m)*6e4,T=nightOf(noon,ms,at);return T.length?T:nightOf(noon+864e5,ms,at)}
+function nightOf(noon,ms,at){const now=sunAlt(ms,at)<-10;let a=0,b=0;for(let t=noon;t<noon+864e5;t+=9e5){const d=sunAlt(t,at)<-12;if(d&&!a)a=t;if(d)b=t}const mid=noon+12*36e5;if(!a)a=b=mid;
+  const h=x=>Math.ceil(x/36e5)*36e5,L=[Math.max(h(a),noon+9*36e5),mid,Math.floor((b-15*6e4)/36e5)*36e5].filter((x,i,r)=>x>ms&&r.indexOf(x)==i&&x<=b+36e5);return (now?[ms]:[]).concat(L.filter(x=>!now||x-ms>40*6e4)).map(x=>({ms:x,now:x==ms}))}
