@@ -4,9 +4,6 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
 const saved=store.get(),OWN=setOwn(saved.own),S={own:OWN,places:Array.isArray(saved.places)&&saved.places.length?saved.places:[],at:saved.at||0,tab:0,sel:null,busy:false,err:false,data:cleanData(saved.data),grid:saved.grid&&typeof saved.grid=='object'?saved.grid:{},full:saved.full!==false,xl:saved.xl,face:[0,45,90,135,180,225,270,315].includes(saved.face)?saved.face:0,cl:saved.cl!==false,al:saved.al||{},frame:0,moon:0,dark:0,
   look:['light','dark'].includes(saved.look)?saved.look:'auto',amt:{rain:!saved.amt||saved.amt.rain!==false,snow:!saved.amt||saved.amt.snow!==false},bands:cleanBands(saved.bands),wb:cleanStarts(saved.wb,99),sb:cleanStarts(saved.sb,100),home:saved.home===true,first:saved.first===true,ed:saved.ed!==false,c:saved.c===true,act:cleanAct(saved.act),shut:Array.isArray(saved.shut)?['best','jobs','uvd','baro','norm','nums','good','orbit','phases','weeks','look',...GRP.map(g=>g[0]),...SKYK].filter(k=>saved.shut.includes(k)||k=='nums'&&!(saved.fk>1)||!(saved.fk>2)&&GSHUT.includes(k)||!(saved.fk>3)&&SKYK.includes(k)):(saved.icons===false?['good']:[]).concat('nums',GSHUT,SKYK),act7:saved.act7!==false,job:cleanJob(saved.job),done:saved.done&&typeof saved.done=='object'?saved.done:{},undo:null,air:saved.air||{},gnd:saved.gnd||{},obs:saved.obs||{},past:saved.past||{},met:saved.met||{},stn:saved.stn||{},norm:saved.norm||{},spc:saved.spc||{},warn:{ice:!saved.warn||saved.warn.ice!==false,air:!saved.warn||saved.warn.air!==false},rv:'radar',wide:false,wday:0,wl:'fronts'};
-// ---- what can be shown: every part, its name and the tab it lives on. Each tab, and My page, can leave parts out; My page has its own order ----
-const PARTS=[['doing','Best times outside',0],['jobs','Around the house',0],['wheel','24-hour wheel',0],['today','Today in four parts',0],['uvd','UV today',0],['baro','Air pressure',0],['norm','How today compares',0],['nums','More numbers',0],['five','Next 5 days',1],['temp','Temperature curve',1],['amt','Rain and snow bars',1],['pop','Rain chance and cloud',1],['wind','Wind, gusts and direction',1],['uv','UV curve',1],['air','Air quality',1],['press','Air pressure curve',1],['radar','Radar',3],['seven','7 days by time of day',2],['heat','Heatmaps',2],['clouds','Clouds now',4],['moon','Moon tonight',4],['orbit','Why the Moon looks that way',4],['cal','Moon phases and calendar',4],['sky','Night sky',4]];
-const ALL=PARTS.map(p=>p[0]),MY=5,known=a=>Array.isArray(a)?ALL.filter(x=>a.includes(x)):[];
 S.off=known(saved.off);
 S.myOff=known(saved.myOff);
 if(Array.isArray(saved.ord)){const mv=(old,now)=>{const L=saved.ord.filter(x=>old.includes(x)),i=saved.ord.indexOf(L[0]);if(L.join()==old.filter(x=>L.includes(x)).join()&&saved.ord.slice(i,i+L.length).join()==L.join())saved.ord=[...saved.ord.slice(0,i),...now.filter(x=>L.includes(x)),...saved.ord.slice(i+L.length)]}; // parts left in their old order move to the new one
@@ -91,16 +88,10 @@ function radar(L,cw){
   if(!RD.F.length||old)return RD.err&&!RD.busy?frame('The radar service didn’t answer.',1):frame('Getting the radar…');
   return radarView(M,p,RD.F,min([S.frame,RD.F.length-1]),w[0],w[1],M.src.tz,{top,low,wide:S.wide,A:S.wide?A:null,late:WM.busy||!WM.at?'Adding the fronts…':'The fronts didn’t come through.'});
 }
-const at='viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-const I={re:`<svg ${at}><path d="M20 11a8 8 0 0 0-14.6-3.6L4 9M4 4v5h5M4 13a8 8 0 0 0 14.6 3.6L20 15M20 20v-5h-5"/></svg>`,sh:`<svg ${at}><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>`,se:`<svg ${at}><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>`,x:`<svg ${at}><path d="M6 6l12 12M18 6L6 18"/></svg>`,
- pin:`<svg ${at} class="pin"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>`,
- tabs:[`<svg ${at}><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v4.5M21 12h-4.5M12 21v-4.5M3 12h4.5"/></svg>`,`<svg ${at}><path d="M5 20v-8M12 20V5M19 20v-11"/></svg>`,`<svg ${at}><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14M15 5v14"/></svg>`,`<svg ${at}><circle cx="12" cy="12" r="9"/><path d="M12 12 18 6M12 7.5A4.5 4.5 0 1 0 16.5 12"/><circle cx="12" cy="12" r=".6"/></svg>`,`<svg ${at}><path d="M15.5 14.5A7 7 0 0 1 9 4.6a7.6 7.6 0 1 0 10 9 7 7 0 0 1-3.5.9ZM18 3v4M16 5h4"/></svg>`,`<svg ${at}><path d="M4 4.5h16v5H4zM4 13h7v6.5H4zM14.5 13H20v6.5h-5.5z"/></svg>`],
- ed:`<svg ${at}><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19ZM13.5 7l3.5 3.5"/></svg>`,up:`<svg ${at}><path d="M12 19V5M6 11l6-6 6 6"/></svg>`,gr:`<svg ${at}><path d="M5 9h14M5 15h14"/></svg>`};
 let M=null;
 const stamp=ms=>{const q=zoned(M?M.src.tz:Intl.DateTimeFormat().resolvedOptions().timeZone)(ms),t=clock(q.h+q.m/60);return q.d==(M?M.nd:q.d)?t:`${day(q.d)}, ${t}`};
 const FORM='<form class="add"><input name="q" placeholder="Zip code or town" aria-label="Zip code or town" autocomplete="off"><button>Add</button></form>';
 const LOC=`<button class="wide" data-do="locate">${I.pin}Use my location</button>`;
-const TABS=['24 hours','5 days','7 days','Radar','Sky','My page'];
 const tabOrder=()=>S.first?[MY,0,1,2,3,4]:[0,1,2,3,4,MY];
  // My page can come first
 const tabs=()=>tabOrder().filter(i=>!S.noTab.includes(i));
@@ -109,9 +100,6 @@ const safe=(f,...a)=>{try{return f(...a)}catch(e){console.error(e);return '<sect
 // the parts one page can hold. On a computer the three forecast tabs are one page
 const partsOf=p=>PARTS.filter(x=>p==MY||x[2]==p||p<3&&x[2]<3&&shape()=='desk');
 const editI=p=>S.ed?`<button class="ed edi" data-edit="${p}" aria-label="Hold to edit this page"><span>${I.ed}</span></button>`:'',edit=p=>S.ed?holdBtn(p):'',holdBtn=p=>`<button class="ed" data-edit="${p}"><span>${I.ed}Hold to edit this page</span></button>`,bare=p=>`<p class="bare">Every part of this page is turned off.</p>${holdBtn(p)}`;
-// My page: the parts in their own order. Curves that follow each other share one heading, moon parts that follow the moon sit in its row, and wide screens fill the shortest column next
-const TALL={uvd:240,uv:130,baro:300,norm:230,nums:80,clouds:150,press:130,doing:260,jobs:230,wheel:480,today:330,five:450,amt:150,pop:130,temp:130,wind:130,air:130,radar:600,seven:500,heat:290,moon:150,orbit:400,cal:430,sky:150};
-const MOONS=['moon','orbit','cal'];
 function myPage(L,o){
   const B=[];for(const k of S.ord.filter(onMy)){const l=B[B.length-1];if(l&&[CHARTS,MOONS].some(G=>G.includes(k)&&G.includes(l[0])))l.push(k);else B.push([k])}
   const n=L=='desk'?3:L=='side'?2:1,cw=L=='phone'?0:Math.floor((L=='desk'?Math.min(G.W,1440)-68-2*36:G.W-66-20-24-22)/n);
@@ -333,7 +321,6 @@ function fullRow(){
   if(canFull())return row(S.full?'On, from your first tap':'Off when the app opens',`<button class="wide" data-do="full">${isFull()?'Leave full screen':'Go full screen'}</button>`);
   return row('From your home screen','<p>In Safari, tap Share, then Add to Home Screen. Opened from that icon, it has no browser bars.</p>');
 }
-const ST=Object.fromEntries('AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,CA California,CO Colorado,CT Connecticut,DE Delaware,DC District of Columbia,FL Florida,GA Georgia,HI Hawaii,ID Idaho,IL Illinois,IN Indiana,IA Iowa,KS Kansas,KY Kentucky,LA Louisiana,ME Maine,MD Maryland,MA Massachusetts,MI Michigan,MN Minnesota,MS Mississippi,MO Missouri,MT Montana,NE Nebraska,NV Nevada,NH New Hampshire,NJ New Jersey,NM New Mexico,NY New York,NC North Carolina,ND North Dakota,OH Ohio,OK Oklahoma,OR Oregon,PA Pennsylvania,RI Rhode Island,SC South Carolina,SD South Dakota,TN Tennessee,TX Texas,UT Utah,VT Vermont,VA Virginia,WA Washington,WV West Virginia,WI Wisconsin,WY Wyoming'.split(',').map(x=>[x.slice(0,2),x.slice(3)]));
 function add(p){const i=S.places.findIndex(x=>id(x)==id(p));if(i>=0)S.at=i;else{S.places=S.places.concat({zip:p.zip,name:p.name,lat:p.lat,lon:p.lon});S.at=S.places.length-1}S.sel=null;save();dlg().close();refresh()}
 // ---- my location: asked for only when tapped. Rounded to about half a mile, kept on this device, and sent only to weather.gov. The radar asks for the pictures around it ----
 const where=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(g=>ok({lat:+g.coords.latitude.toFixed(2),lon:+g.coords.longitude.toFixed(2)}),no,{timeout:15e3,maximumAge:6e5}):no({code:2}));

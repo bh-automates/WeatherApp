@@ -1,5 +1,3 @@
-// ---- the weather map: highs, lows, fronts, lines of equal pressure, satellite clouds and measured wind ----
-const CAN='Toronto 43.65 -79.38|Montreal 45.5 -73.57|Winnipeg 49.9 -97.14|Regina 50.45 -104.62|Calgary 51.05 -114.07|Vancouver 49.28 -123.12|Thunder Bay 48.38 -89.25|Sudbury 46.49 -81.01|Quebec City 46.81 -71.21|Halifax 44.65 -63.58|Monterrey 25.69 -100.32|Hermosillo 29.07 -110.96|Chihuahua 28.63 -106.07'.split('|').map(x=>{const a=x.split(' ');return {lon:+a.pop(),lat:+a.pop(),n:a.join(' ')}});
 const nearCity=([a,o])=>{const c=CITY.concat(CAN).map(c=>[c.n,AWAY(a,o,c.lat,c.lon)]).sort((x,y)=>x[1]-y[1])[0];return c[1]<220?c[0]:''};
 // ---- drawing ----
 const wmProj=(W,H,at,near)=>{const span=near?21:61,zf=Math.log2(W*360/(span*256)),z=Math.max(4,Math.min(near?7:6,Math.ceil(zf+.35))),s=2**(zf-z),c=near?merc(at.lat,at.lon,z):merc(38.6,-96,z);return {W,H,z,s,c,near,k:W>500?1.4:near?1.15:1,xy:([a,o])=>{const q=merc(a,o,z);return [(q[0]-c[0])*s+W/2,(q[1]-c[1])*s+H/2]}}};

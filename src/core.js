@@ -1,41 +1,6 @@
-// ---- meaning of the numbers: the default temperature bands, until someone sets their own ----
-const BASE=[[-99,'Subzero','#44546a'],[10.01,'Freezing','#4472c4'],[20.01,'Cold','#5b9bd5'],[30.01,'Chilly','#00a3dd'],[40.01,'Brisk','#92d050'],[50.01,'Refreshing','#00a14a'],[65.01,'Warmer','#ffc000'],[75.01,'Hot','#ed7d31'],[82.01,'Sweltering','#c00000'],[100,'Scorching','#7a0000']];
-let TEMP=BASE,DARK=false,CELS=false;
-// Celsius is only for showing: the forecast, 'feels like', bands and colors all stay in Fahrenheit. weather.gov's temperatures are whole Fahrenheit degrees, so nothing is lost
-const toC=f=>(f-32)/1.8,dg=f=>CELS?Math.round(toC(f))+0:Math.round(f),dgs=(f,u='°')=>f==null?'–':dg(f)+u,DC=()=>CELS?'°C':'°';
-// the lowest whole Fahrenheit degree that shows as this number, so a band starts just where its number first shows
-const undg=v=>{if(!CELS)return v;let f=Math.floor((v-.5)*1.8+32)-1;while(Math.round(toC(f))<v)f++;return f};
-const band=t=>TEMP.reduce((a,b)=>t>=b[0]?b:a);
-const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),lum=c=>rgb(c).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0),ratio=(a,b)=>{const x=lum(a)+.05,y=lum(b)+.05;return x>y?x/y:y/x};
-const own=c=>BASE.findIndex(b=>b[2]==c);
-const inkOn=c=>own(c)<0?(ratio(c,'#1a1a1a')>=ratio(c,'#ffffff')?'#1a1a1a':'#fff'):['#92d050','#ffc000','#5b9bd5','#ed7d31'].includes(c)?'#1a1a1a':'#fff';
-// a deeper shade of a band's color, for the hill inside its bar: clearly apart from the color, and dark enough for white numbers. With dark numbers a color too dark to deepen gets a lighter hill instead
-const mix=(c,to,k)=>'#'+rgb(c).map(v=>Math.round(v+(to-v)*k).toString(16).padStart(2,'0')).join('');
-function deep(c){const ink=inkOn(c)=='#fff'?'#ffffff':'#1a1a1a',go=to=>{let o=c;for(let k=.01;k<=.6;k+=.01){o=mix(c,to,k);if(ratio(o,c)>=1.27&&(ink=='#1a1a1a'||ratio(o,ink)>=4.5))break}return o},d=go(0);return ink=='#1a1a1a'&&ratio(d,ink)<4.5?go(255):d}
-// quieter ink for what comes second inside a bar: mixed toward the bar's color by k, or by less where it would stop being easy to read (m: the least contrast)
-const quiet=(ink,bg,k,m)=>{const to=rgb(bg),at=k=>'#'+rgb(ink).map((v,i)=>Math.round(v+(to[i]-v)*k).toString(16).padStart(2,'0')).join('');while(k>.005&&ratio(at(k),bg)<m)k-=.01;return at(Math.max(k,0))};
 // the foot of a bar: the low in bold, and the day's highest dew point beside it, softer, each under a quiet label. The degree sign hangs a little, so the labels sit over the digits
 const foot=(x,c)=>{const ink=inkOn(c)=='#fff'?'#ffffff':'#1a1a1a',bg=deep(c),l=`style="color:${quiet(ink,bg,.36,3.7)}"`;return `<div class="lw"><span><em ${l}>low</em><b>${dgs(x.lo)}</b></span><span style="color:${quiet(ink,bg,.24,4.1)}"><em ${l}>dew</em><b>${dgs(x.dew)}</b></span></div>`};
-// a band's color as text on the page: a color someone picked is darkened or lightened until it can be read
-function tint(b){const i=own(b[2]);if(i>=0)return `var(--t${i})`;const to=DARK?255:0;for(let k=0;k<1;k+=.05){const c=mix(b[2],to,k);if(ratio(c,DARK?'#1d2024':'#f3f4f5')>=4.5)return c}return DARK?'#ffffff':'#000000'}
-// bands someone changed: whole degrees, lowest first, plain words. Anything odd in the saved copy is ignored
-function cleanBands(a){if(!Array.isArray(a)||a.length<2||a.length>12)return null;const o=a.map((b,i)=>Array.isArray(b)?[i?Math.round(+b[0]):-99,String(b[1]).replace(/[<>&"]/g,'').trim().slice(0,14),String(b[2]).toLowerCase()]:[]);
-  return o.every((b,i)=>b[1]&&/^#[0-9a-f]{6}$/.test(b[2])&&Number.isFinite(b[0])&&(!i||b[0]>o[i-1][0]))?o:null}
-const wholeBands=()=>TEMP.map((b,i)=>[i?Math.ceil(b[0]):-99,b[1],b[2]]);
-const rainLvl=p=>p>=60?3:p>=35?2:p>=10?1:0;
-// ---- wind and cloud bands: four steps each, and the number where the second, third and fourth start. The defaults, until someone sets their own.
-// Wind in mph: the wind ring of the clock darkens with each step, and two arrows show over the first number. Cloud in percent of the sky: the cloud ring, every sky icon and its word ----
-const WIND0=[8,11,18],SKY0=[25,45,75];
-let WINDB=WIND0,SKYB=SKY0;
-const stepOf=(B,v)=>v>=B[2]?3:v>=B[1]?2:v>=B[0]?1:0,windLvl=w=>stepOf(WINDB,w),skyLvl=s=>stepOf(SKYB,s);
-// a saved set of starts is kept only as three whole numbers that rise, from 1 to hi
-const cleanStarts=(a,hi)=>Array.isArray(a)&&a.length==3&&a.every((v,i)=>Number.isInteger(v)&&v>=1&&v<=hi&&(!i||v>a[i-1]))?a.slice():null;
-const SKY=['Clear','Open','Partly','Cloudy'];
-const DEG={N:0,NNE:22.5,NE:45,ENE:67.5,E:90,ESE:112.5,SE:135,SSE:157.5,S:180,SSW:202.5,SW:225,WSW:247.5,W:270,WNW:292.5,NW:315,NNW:337.5};
-// the four parts of a day. The afternoon ends with the season, by the month: 6 PM from September to February, 7 PM from March to May, 8 PM from June to August. The first two show their high, the last two their low
-const AFTEND=[18,19,20,18];
 const partsFor=d=>{const e=AFTEND[Math.floor(d.slice(5,7)%12/3)],h=e-12;return [['Morning','6am-12pm',6,12,'high'],['Afternoon',`12-${h}pm`,12,e,'high'],['Evening',`${h}pm-12am`,e,24,'low'],['Overnight','12-6am',0,6,'low']]};
-const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 // a value weather.gov left out stays null and shows as a dash, never as zero
 const some=f=>a=>{a=a.filter(x=>x!=null);return a.length?f(a):null},avg=some(a=>a.reduce((x,y)=>x+y,0)/a.length),max=some(a=>Math.max(...a)),min=some(a=>Math.min(...a));
 const val=(v,u='')=>v==null?'–':v+u;
@@ -66,8 +31,6 @@ function heatIndex(t,rh){const e=(t+.5*(t+61+(t-68)*1.2+rh*.094))/2;if(e<80)retu
 const feelsRaw=(x,up)=>{const t=x.t,v=x.wx??x.wind,k=Math.max(0,Math.min(1,(80-t)/30)),d=v==null?0:50-chill(50,v),end=x.wind>7?3:0;
     const wind=t<=50?t-chill(t,v):end+(d-end)*k,sun=up&&t>32&&x.sky!=null?5*(1-x.sky/100)*Math.min(1,(t-32)/18):0,damp=x.hum==null||t<=50?0:t<80?(heatIndex(80,x.hum)-80)*(1-k):heatIndex(t,x.hum)-t;return t-wind+sun+damp};
 const feelsLike=(x,up)=>x.t==null?null:Math.round(feelsRaw(x,up));
-// ---- UV index: its levels, a small tag, and a day's highest. A day counts only when the forecast covers its strong hours ----
-const UVB=[[0,'Low','No protection needed for most','#cfe9c0','#1c2b14'],[3,'Moderate','Sunscreen and some shade','#ffc62e','#2b2000'],[6,'High','Sunscreen, a hat and shade','#ff9640','#2b1500'],[8,'Very high','Skin burns fast. Keep to the shade','#d13a30','#fff'],[11,'Extreme','Skin burns in minutes. Stay in the shade','#8f48bd','#fff']],uvB=v=>UVB.reduce((a,b)=>Math.round(v)>=b[0]?b:a);
 const uvTag=v=>{const b=uvB(v);return `<span class="uvt" style="background:${b[3]};color:${b[4]}">UV ${Math.round(v)}</span>`};
 const uvOf=a=>{const L=a.filter(x=>x.uv!=null);return !L.length||a.some(x=>x.uv==null&&x.h>=9&&x.h<16)?null:max(L.map(x=>x.uv))};
 function model(src,ms,amt={rain:1,snow:1},air,obs){ // src: {hours,tz,lat,lon}; ms: the present moment; amt: which amounts to show; air: the air quality numbers, if they came; obs: the temperature right now from the stations near by, measured or worked out, if there is one
@@ -169,9 +132,6 @@ function seven(M,G){ // G: what is good to do each day, a last column when it is
   // one scale for the whole week: the warmest hour of all the days stands highest and the coldest lowest, so the days can be compared, and no shape reaches the edge of its row
   const S=M.days.filter(Boolean).map(swing).filter(x=>x[1]!=null),wl=min(S.map(x=>x[0]))||0,wd=Math.max(8,(max(S.map(x=>x[0]+x[1]))||0)-wl);
   return `<section id="seven"><h2>7 days by time of day</h2><table class="grid${G?' gA':''}"><thead><tr><th><span class="vh">Day</span></th>${M.parts.map((p,i)=>`<th scope="col" class="${i==M.curP?'cur':''}">${p[0]}<small><b>${Cap1(p[4])}</b> ${p[1]}</small></th>`).join('')}${G?'<th scope="col" class="gh">Good<small>to do</small></th>':''}</tr></thead><tbody>${M.days.map((d,i)=>d?`<tr><th scope="row">${i?day(d.d).replace(' ',' <br>'):'Today'}${d.uv==null?'':`<span class="dUV">${uvTag(d.uv)}</span>`}</th>${d.per.map((p,j)=>cell(p,wl-wd*.14,wd*1.24,`gw${i}${j}`)).join('')}${G?G[i]:''}</tr>`:'').join('')}</tbody></table></section>`}
-// four small heatmaps under the 7 days, side by side: a day in each row, its four parts across, stronger in color the higher it is within the whole week. No numbers in the boxes: a tap tells them
-// key, name, unit, its value in a part of a day, and the least that counts as a full color, so a dry or calm week stays pale
-const HMAP=[['ht','Temperature','degrees',x=>x.tx??null],['hc','Cloud cover','percent',x=>x.sky??null,10],['hp','Rain or snow','percent',x=>x.pop??null,10],['hw','Wind','mph',x=>x.wind??null,5]];
 function heat(M){
   const D=M.days.map((d,i)=>[i?day(d?d.d:M.nd):'Today',d]).filter(x=>x[1]);
   const tell=(i,j)=>{const p=D[i][1].per[j],n=`${D[i][0]}, ${M.parts[j][0].toLowerCase()}`;if(!p||p.empty)return `${n}: ${p?'already over':'no forecast yet'}`;return `${n}: ${[p.tx==null?'':M.parts[j][4]+' '+dgs(p.tx),p.sky==null?'':Math.round(p.sky)+'% cloud',p.pop==null?'':p.pop+'% chance of rain or snow',p.wind==null?'':`wind up to ${p.wind} mph`].filter(Boolean).join(', ')}`};
@@ -185,8 +145,6 @@ function heat(M){
 const blockAmt=(M,x)=>KINDS.filter(k=>M.amt[k]&&x[k]&&x[k].v>=AMT[k].min).map(k=>{const t=AMT[k].say(x[k].v);return `<small>${AMT[k].ic(12)}<span class="vh">${AMT[k].name} </span>${t}${x[k].part?'+':''}${t=='trace'?'':' in'}</small>`}).join('');
 function today(M){const d=M.days[0],[lo,w]=swing(d),sp=Math.max(8,w||0);return `<section id="today"><h2>Today</h2><div class="big4">${M.parts.map((p,i)=>{const x=d.per[i];if(!x)return '';const n=`<span class="nm">${p[0]}<small>${x.past?'Earlier today':i==M.curP?'Now to '+hr(p[3]%24).replace(' ','').toLowerCase():p[1]}</small></span>`;
   return x.empty?`<div class="p past">${n}<span class="gone">Already over</span></div>`:`<div class="p${i==M.curP?' now':''}${x.past?' past':''}">${hump(x,lo-sp*.15,sp*1.3,'gt'+i)}${n}<span class="T">${dgs(x.tx)}${x.at==null?'':`<small>${p[4]}<u>, ${hr(x.at)}</u></small>`}</span><span class="m"><span>${skyI(x.sky,x.dark,24)}${x.sky==null?'–':SKY[skyLvl(x.sky)]}</span><span>${arrowI(x.dir,x.wind,16)}${x.dir||''} ${val(x.wind)}</span>${!x.past&&x.uv>=.5?uvTag(x.uv):''}</span><i class="r${rainLvl(x.pop)}">${val(x.pop,"%")}${x.past?'':blockAmt(M,x)}</i></div>`}).join('')}</div></section>`}
-// how far the curves and the rain and snow bars look ahead, in hours
-const HRS=96;
 function curve(M,t,ks,unit,lab,W=360,Hh=84){const H=M.H.slice(0,HRS),main=ks[0][0],all=ks.flatMap(k=>H.map(x=>x[k[0]]));if(max(H.map(x=>x[main]))==null)return '';let lo=unit=='%'?0:min(all),hi=unit=='%'?100:max(all);if(unit==' mph')lo=0;const X=i=>i/Math.max(H.length-1,1)*W,up=Hh<50?14:22,Y=v=>up+(1-(v-lo)/((hi-lo)||1))*(Hh-up-4);
   const runs=k=>{const r=[];let c=null;H.forEach((x,i)=>{if(x[k]==null)c=null;else{if(!c)r.push(c=[]);c.push([X(i),Y(x[k])])}});return r},ln=r=>'M'+r.map(p=>p.map(n=>n.toFixed(1)).join(' ')).join('L');
   let ax='';H.forEach((x,i)=>{if(x.h%12==0&&i>3&&i<HRS-3)ax+=`<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh+14}">${x.h?'Noon':day(x.d)}</text>`});
@@ -197,10 +155,6 @@ function amtBars(M,k,W=360,Hh=84){
   const tot=B.reduce((s,b)=>s+b.v,0),T=A.say(tot);if(tot<A.min)return '';const more=H.some(x=>x[k]==null)?'+':'';const X=i=>i/Math.max(H.length-1,1)*W,kn=H.reduce((a,x,i)=>x[k]==null?a:i+1,0),xk=kn<H.length?X(kn):W,top=Math.max(...B.map(b=>b.v),k=='snow'?1:.1);
   let ax='';H.forEach((x,i)=>{if(x.h%12==0&&i>3&&i<HRS-3)ax+=`<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh+14}">${x.h?'Noon':day(x.d)}</text>`});
   return `<div class="cv"><h3>${A.name}<span><b class="${A.txt}">${T}${more} ${T=='trace'?'of snow':T=='1'?'inch':'inches'}</b> in all</span></h3><svg viewBox="0 0 ${W} ${Hh+18}" role="img" aria-label="${A.name}, next ${HRS} hours: ${T} inches in all${more?`, not all given yet`:``}">${ax}<path class="gl" d="M0 ${Hh}H${xk.toFixed(1)}"/>${W-xk<12?'':`<rect class="nay" x="${xk.toFixed(1)}" y="6" width="${(W-xk).toFixed(1)}" height="${Hh-6}" rx="4"/>${W-xk<80?'':`<text x="${((xk+W)/2).toFixed(1)}" y="${(Hh/2+8).toFixed(1)}">Not given yet</text>`}`}${B.filter(b=>b.v>=A.min).map(b=>{const x0=X(b.a)+1,x1=Math.min(X(b.b),W)-1,h=Math.max(b.v/top*(Hh-20),2);return `<rect class="${A.box}" x="${x0.toFixed(1)}" y="${(Hh-h).toFixed(1)}" width="${(x1-x0).toFixed(1)}" height="${h.toFixed(1)}" rx="2"/>${x1-x0<(k=='rain'?17:13)?'':`<text class="pk bv" x="${Math.min(Math.max((x0+x1)/2,12),W-12).toFixed(1)}" y="${(Hh-h-4).toFixed(1)}">${x1-x0<26?A.say(b.v).replace(/^0\./,'.'):A.say(b.v)}</text>`}`}).join('')}</svg></div>`}
-const CHARTS=['temp','amt','pop','wind','uv','air','press'];
-// the charts in groups that fold: key, title, its charts. A closed one says what is ahead, in bold when it stands out
-const GRP=[['gtemp','Temperature',['temp']],['gwet','Rain and snow',['amt','pop']],['gwind','Wind',['wind']],['gsun','UV and air',['uv','air']],['gpress','Air pressure',['press']]];
-const SKYK=['kc','km','ks'],GSHUT=['gwind','gsun','gpress'];
 function grpSum(M,g,ids){
   const H=M.H.slice(0,HRS),top=f=>H.reduce((a,x)=>f(x)!=null&&(!a||f(x)>f(a))?x:a,null),dw=x=>x.d==M.nd?'today':day(x.d).slice(0,3),big=(t,on)=>on?`<b>${t}</b>`:t,NA='no answer right now';
   if(g=='gtemp'){const T=H.map(x=>x.t).filter(v=>v!=null);return T.length?`${dgs(Math.min(...T)).replace('°','')} to ${dgs(Math.max(...T))}`:''}

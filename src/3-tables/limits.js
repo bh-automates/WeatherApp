@@ -1,0 +1,15 @@
+// the four parts of a day. The afternoon ends with the season, by the month: 6 PM from September to February, 7 PM from March to May, 8 PM from June to August. The first two show their high, the last two their low
+const AFTEND=[18,19,20,18];
+// how far the curves and the rain and snow bars look ahead, in hours
+const HRS=96;
+// ---- the big number: the temperature right now, near you. Weather stations post anywhere from every 20 minutes to once an hour, so between readings the number is worked out:
+// each reading nearby is moved along by the forecast's change since it was taken, and the closest and newest count most. A reading under 15 minutes old from the closest station is shown as it is ----
+const FRESH=15*6e4,OLDEST=100*6e4,NEAR=12,REACH=25;
+// ---- the rest of today, corrected by the readings. When it is 5 degrees warmer than weather.gov said, the next hours are raised too: by the whole gap now, and by a smaller share each hour until it is gone ----
+// KEEP: how much of the gap is still there that many hours later. From weather.gov's own past forecasts and the airports' readings in Minnesota and Wisconsin, in all four seasons (tools/fade.html)
+// On 40 other days it took the average miss from 2.0 to 1.2 degrees an hour ahead, 2.0 to 1.5 two hours ahead, 2.0 to 1.7 at three and 2.1 to 1.9 at four. Past eight hours it no longer helped
+const KEEP=[1,.8,.65,.55,.45,.35,.25,.2,.1,0];
+// ---- possible ice: rain that freezes, and a thaw that freezes again. A guess from the forecast, since nothing here can see the ground ----
+// Rule: at least 0.02 in of rain, or 3 hours of 35° or warmer with an inch of snow about, and then 32° or colder within 12 hours of the last wet hour.
+// Rain that has had 5 dry, breezy hours above freezing first is taken to have dried up. Freezing rain counts by itself
+const ICEH=48;

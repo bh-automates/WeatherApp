@@ -39,9 +39,6 @@ const newKey=()=>'u'+Date.now().toString(36)+(ownN++).toString(36)+Math.floor(Ma
 function ownPut(o){S.own=setOwn(o);S.act=cleanAct(S.act);S.job=cleanJob(S.job);save();shown='';draw();checkSides()}
 function ownAdd(L){let n=0;const o={act:S.own.act.slice(),job:S.own.job.slice()};for(const [t,x] of L)if(o[t].length<MAXOWN){o[t].push({...x,k:newKey()});n++}ownPut(o);return n}
 const FULL=`That’s ${MAXOWN}, which is as many as it can hold. Remove one first`,addedSay=j=>j?S.job.show?'Added. It shows when the weather calls for it':'Added. House and yard jobs are switched off right now':S.act.show?'Added. It shows on days that suit it':'Added. Activity icons are switched off right now';
-// ---- the form: make one, copy one or change one ----
-const GOOD0={f:[50,85],w:[0,15],p:20,r:2,lit:'day'},RULE0={good:GOOD0,ev:{e:'rain',at:'b',v:.25,vx:null},dry:{v:.25,days:3,hi:75}};
-const LEFT={salt:'The original also says when it’s too cold for plain salt. A copy leaves that out.',shovel:'The original also says when the snow will harden. A copy leaves that out.',mow:'The original picks a weekend day when it can. A copy lists each good day.',wind:'The original changes its words in the warm months. A copy keeps the name you give it.'};
 function openForm(o){FM={note:'',k:'',pick:false,...o};ownGo('form')}
 const isDeg=(f,x)=>f=='f'||f=='dew'||f=='hi'||f=='v'&&FM.job&&x.ty=='ev'&&(x.e=='cold'||x.e=='hot');
 const fVal=(f,i)=>{const x=FM.x,v=i==null?x[f]:Array.isArray(x[f])?x[f][i]:null;if(v==null||WIDE[f]&&v==WIDE[f][i]||f=='p'&&v>=100)return '';return isDeg(f,x)?dg(v):v};

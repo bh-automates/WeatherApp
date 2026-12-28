@@ -1,6 +1,3 @@
-// ---- the big number: the temperature right now, near you. Weather stations post anywhere from every 20 minutes to once an hour, so between readings the number is worked out:
-// each reading nearby is moved along by the forecast's change since it was taken, and the closest and newest count most. A reading under 15 minutes old from the closest station is shown as it is ----
-const FRESH=15*6e4,OLDEST=100*6e4,NEAR=12,REACH=25;
 const usable=(ms,now)=>now-ms<=OLDEST&&now-ms>-6e5;
 // the forecast at any minute, straight from hour to hour. Hours that came with an older forecast are moved to join the new one, so a new forecast is never taken for a change in the weather
 function tempLine(src,key='t'){

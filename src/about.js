@@ -30,10 +30,6 @@ function aboutOf(M,k,o){
    cal:()=>['Moon phases and calendar','Each day shows the Moon at 9 PM. Tap a day to see it up close. A shaded day has a new, quarter or full Moon.'],
    sky:()=>['Stars','Pick a time, and the way you face. The bottom edge is the horizon in front of you. The middle is straight up, and the top is behind you. The clouds are drawn from the forecast for the time you pick: how much of the sky they cover and their type, not each cloud’s real place. Tap the cloud to hide them.']};
   return T[k]&&T[k]()}
-// the parts that show the hours ahead or today, so the readings correct them
-const TEMPS=['wheel','today','five','seven','temp','heat','doing','jobs'];
-// ---- where it all comes from: measured, forecast or worked out by the app. Only what the parts on show really use, so a page with fewer parts has a shorter list ----
-const SITE={moon:['NASA’s Scientific Visualization Studio','https://science.nasa.gov/svs/cgi-moon-kit/'],gov:['weather.gov','https://www.weather.gov/'],iem:['Iowa State University','https://mesonet.agron.iastate.edu/'],rcc:['Regional Climate Centers','https://www.rcc-acis.org/'],cams:['Copernicus (CAMS)','https://atmosphere.copernicus.eu/'],om:['Open-Meteo','https://open-meteo.com/'],by:['CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'],wpc:['Weather Prediction Center','https://www.wpc.ncep.noaa.gov/'],spc:['Storm Prediction Center','https://www.spc.noaa.gov/'],now:['nowCOAST','https://nowcoast.noaa.gov/'],hrrr:['HRRR','https://rapidrefresh.noaa.gov/hrrr/'],d3:['d3-celestial','https://github.com/ofrohn/d3-celestial']};
 const siteA=k=>`<a href="${SITE[k][1]}" target="_blank" rel="noopener">${SITE[k][0]}</a>`,listAnd=L=>L.length<2?L.join(''):L.slice(0,-1).join(', ')+' and '+L[L.length-1];
 // K: the parts on show; o: the activity and warning choices. Gives [heading, [[what, where from], …]], leaving out what is empty
 function sourcesOf(M,K,o){

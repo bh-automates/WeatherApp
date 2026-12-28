@@ -1,7 +1,3 @@
-// ---- the rest of today, corrected by the readings. When it is 5 degrees warmer than weather.gov said, the next hours are raised too: by the whole gap now, and by a smaller share each hour until it is gone ----
-// KEEP: how much of the gap is still there that many hours later. From weather.gov's own past forecasts and the airports' readings in Minnesota and Wisconsin, in all four seasons (tools/fade.html)
-// On 40 other days it took the average miss from 2.0 to 1.2 degrees an hour ahead, 2.0 to 1.5 two hours ahead, 2.0 to 1.7 at three and 2.1 to 1.9 at four. Past eight hours it no longer helped
-const KEEP=[1,.8,.65,.55,.45,.35,.25,.2,.1,0];
 const keepAt=h=>{h=Math.max(0,h);const i=Math.floor(h),a=KEEP[i]??0;return a+((KEEP[i+1]??0)-a)*(h-i)};
 // how far to move an hour that is h hours away. The part of a gap past 8 degrees is mostly a change that came early or late, and is gone in 3 hours
 const moveBy=(g,h)=>Math.sign(g)*(Math.min(Math.abs(g),8)*keepAt(h)+Math.max(0,Math.abs(g)-8)*Math.max(0,1-Math.max(0,h)/3));

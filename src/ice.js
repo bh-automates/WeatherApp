@@ -1,7 +1,3 @@
-// ---- possible ice: rain that freezes, and a thaw that freezes again. A guess from the forecast, since nothing here can see the ground ----
-// Rule: at least 0.02 in of rain, or 3 hours of 35° or warmer with an inch of snow about, and then 32° or colder within 12 hours of the last wet hour.
-// Rain that has had 5 dry, breezy hours above freezing first is taken to have dried up. Freezing rain counts by itself
-const ICEH=48;
 function iceAhead(M){
   if(M.ice!==undefined)return M.ice;const H=M.src.hours,i0=H.length-M.H.length,n=Math.min(H.length,i0+ICEH),old=H.slice(0,i0).reduce((s,x)=>s+(x.snow||0),0),g=M.gnd&&groundAt(M.gnd,M.now.ms,1),sure=i=>i<i0||H[i].pop==null||H[i].pop>=40;
   const cover=i=>{if(g)return g.now>=1||H.slice(i0,i).reduce((s,x)=>s+(x.snow||0),0)>=1;return old+H.slice(i0,i).reduce((s,x)=>s+(x.snow||0),0)>=1},wet=i=>H[i].rain>=.005&&H[i].t>32&&sure(i),z=i=>H[i].kind=='freezing rain'&&sure(i);
