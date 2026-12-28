@@ -28,24 +28,7 @@ async function fetchReadingsNow(p) {
         1
       )
     ).data;
-    for (const s of use) {
-      const x = D.filter(
-        d =>
-          d.station == stationId(s.id) &&
-          /ASOS|AWOS/.test(d.network) &&
-          d.tmpf != null &&
-          readingUsable(Date.parse(d.utc_valid), now)
-      ).sort((a, b) => Date.parse(b.utc_valid) - Date.parse(a.utc_valid))[0];
-      if (x)
-        L.push({
-          id: s.id,
-          mi: s.mi,
-          t: x.tmpf,
-          dw: x.dwpf ?? null,
-          ms: Date.parse(x.utc_valid),
-          net: x.network
-        });
-    }
+    L.push(...cleanMesonetReadings(D, use, now));
   } catch {
     bad = 1;
   }
@@ -55,21 +38,14 @@ async function fetchReadingsNow(p) {
     await Promise.all(
       Q.map(async s => {
         try {
-          const O = (
+          const O = cleanStationReadings(
             await getJson(
               `https://api.weather.gov/stations/${s.id}/observations?start=${new Date(now - OLDEST_READING_MS).toISOString().slice(0, 19)}Z`,
               8e3,
               2
-            )
-          ).features
-            .map(f => f.properties)
-            .map(o => ({
-              t: o.temperature || {},
-              dw: (o.dewpoint || {}).value ?? null,
-              ms: Date.parse(o.timestamp)
-            }))
-            .filter(o => o.t.value != null && !/^[XQ]$/.test(o.t.qualityControl) && readingUsable(o.ms, now))
-            .sort((a, b) => b.ms - a.ms)[0];
+            ),
+            now
+          );
           if (O)
             L.push({
               id: s.id,
@@ -99,20 +75,15 @@ async function fetchReadingsEarlier(p) {
       .sort((a, b) => a.mi - b.mi)[0],
     d = inTimeZone(D.tz)(nowMs()).d;
   if (!s) return { d, L: [] };
-  const O =
-    (
+  return {
+    d,
+    L: cleanEarlierReadings(
       await getJson(
         `${IOWA_MESONET_URL}api/1/obhistory.json?station=${encodeURIComponent(stationId(s.id))}&network=${encodeURIComponent(s.net)}&date=${d}`,
         8e3,
         2
       )
-    ).data || [];
-  return {
-    d,
-    L: O.filter(o => o.tmpf != null)
-      .map(o => [Date.parse(o.utc_valid), o.tmpf])
-      .filter(o => o[0] > 0)
-      .sort((a, b) => a[0] - b[0])
+    )
   };
 }
 async function fetchStationReport(p, ms) {
@@ -126,47 +97,16 @@ async function fetchStationReport(p, ms) {
   let bad = 0;
   for (const s of st) {
     try {
-      const O = (
-          await getJson(
-            `https://api.weather.gov/stations/${s.id}/observations?start=${new Date(ms - 7 * 36e5).toISOString().slice(0, 19)}Z`,
-            12e3,
-            2
-          )
-        ).features
-          .map(f => f.properties)
-          .map(o => ({ ...o, ms: Date.parse(o.timestamp) }))
-          .sort((a, b) => b.ms - a.ms),
-        v = (o, f) => (o[f] && o[f].value != null ? o[f].value : null),
-        first = f => {
-          const o = O.find(o => v(o, f) != null);
-          return o && ms - o.ms < 9e6 ? v(o, f) : null;
-        };
-      // pressure as at sea level where the station gives it, so it matches the map and the forecast.
-      // Otherwise the altimeter setting, which is close
-      const line = f =>
-          O.filter(o => v(o, f) > 85e3)
-            .map(o => [o.ms, +(v(o, f) / 100).toFixed(1)])
-            .reverse(),
-        A = line('seaLevelPressure'),
-        B = line('barometricPressure'),
-        P = A.length > 3 && ms - A[A.length - 1][0] < 8e6 ? A : B;
-      if (P.length < 2 || ms - P[P.length - 1][0] > 9e6) continue;
-      const c = O.find(o => ms - o.ms < 9e6 && cloudLayersOf(o)),
-        raw = O.find(o => o.rawMessage && ms - o.ms < 6e6);
-      return {
-        st,
-        v: {
-          mi: s.mi,
-          ms: O[0].ms,
-          p: P,
-          cl: c ? cloudLayersOf(c) : null,
-          cms: c ? c.ms : 0,
-          raw: raw ? raw.rawMessage.replace(/ RMK.*/, '') : '',
-          vis: first('visibility'),
-          dew: first('dewpoint'),
-          hum: first('relativeHumidity')
-        }
-      };
+      const v = cleanStationReport(
+        await getJson(
+          `https://api.weather.gov/stations/${s.id}/observations?start=${new Date(ms - 7 * 36e5).toISOString().slice(0, 19)}Z`,
+          12e3,
+          2
+        ),
+        ms
+      );
+      if (!v) continue;
+      return { st, v: { mi: s.mi, ...v } };
     } catch (e) {
       if (!e.stop) bad++;
     }

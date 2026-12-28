@@ -23,4 +23,4 @@ radar picture in `5-parts/radar.js`. A new service also goes into `ALLOWED` in `
 | `weather-map.js` | Fronts, the pressure grid, airports and the satellite picture |
 | `places.js` | Open-Meteo: finds a town or zip code |
 
-Each file here asks, and hands the answer to its tidying function in `2-clean`. Three still tidy their own answer: `observations.js`, `weather-map.js` and the zip code lookup in `places.js`.
+Each file here asks, and hands the answer to its tidying function in `2-clean`. One still tidies its own answer: the zip code lookup in `places.js`, which reads a small file that comes with the app.
