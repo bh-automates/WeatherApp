@@ -20,6 +20,7 @@ What is checked:
   8. a forecast that can't be drawn gives a message, not a blank page
   9. odd answers from weather.gov and from the other services cause no errors
  10. wind and cloud bands can be changed in Settings, are kept, and can be put back with two taps on Reset
+ 11. every tab opens whole at every hour of the day
 """
 import datetime as dt, gzip, json, math, os, socket, subprocess, sys, time
 from urllib.parse import urlparse, parse_qs
@@ -134,8 +135,9 @@ class Checks:
     def __init__(self, browser, base):
         self.browser, self.base, self.failed, self.n = browser, base, [], 0
 
-    def page(self, net, saved=None, path='', clock=False):
-        """A fresh browser with `saved` as the app's data on the device (default: one place, nothing else)."""
+    def page(self, net, saved=None, path='', clock=False, fixed=None):
+        """A fresh browser with `saved` as the app's data on the device (default: one place, nothing else).
+        `fixed` holds the page's clock at one moment."""
         ctx = self.browser.new_context(viewport={'width': 390, 'height': 844})
         pg = ctx.new_page()
         pg.errors = []
@@ -143,6 +145,8 @@ class Checks:
         pg.route('**/*', net)
         if clock:
             pg.clock.install()
+        if fixed:
+            pg.clock.set_fixed_time(fixed)
         if saved is None:
             saved = {'places': [PLACE], 'at': 0}
         text = saved if isinstance(saved, str) else json.dumps(saved)
@@ -202,6 +206,33 @@ class Checks:
         saved = pg.evaluate(f"localStorage.getItem('{KEY}')")
         pg.context.close()
         return saved
+
+    # ---- every hour of the day ----
+    def every_hour(self):
+        """The 24 hours of a day, one at a time. The page's clock and the made-up forecast both start at that hour,
+        and every tab has to open whole: no errors, nothing blank, no part replaced by its "can't be drawn" note.
+        This is here because the Sky tab and My page once failed from dawn to noon and worked the rest of the day."""
+        global NOW
+        real, bad = NOW, []
+        try:
+            for hour in range(24):
+                NOW = real.replace(hour=0) + dt.timedelta(hours=hour)
+                pg = self.page(Net(), fixed=NOW + dt.timedelta(minutes=20))
+                self.settle(pg, 1200)
+                when = (NOW - dt.timedelta(hours=6)).strftime('%-I %p') + ' in Minnesota'
+                for tab in ('24', '5', '7', 'radar', 'sky', 'my'):
+                    pg.evaluate(f"location.hash='#{tab}'")
+                    pg.wait_for_timeout(150)
+                    t = self.text(pg)
+                    broken = pg.locator('#app .oops').count()
+                    if len(t) <= 150 or broken or 'be shown right now' in t:
+                        bad.append(f'{when}, tab {tab}: ' + ('blank' if len(t) <= 150 else f'{broken} part(s) not drawn' if broken else 'the forecast was not shown'))
+                if pg.errors:
+                    bad.append(f'{when}: {pg.errors[0]}')
+                pg.context.close()
+        finally:
+            NOW = real
+        self.ok('every tab opens whole at every hour of the day', not bad, f'{len(bad)} problem(s). ' + '; '.join(bad[:5]))
 
     # ---- 5 ----
     def services_down(self, good_saved):
@@ -395,6 +426,7 @@ def main():
             c.cannot_draw()
             c.odd_answers()
             c.bands()
+            c.every_hour()
             print(f'\n  {c.n + 2} checks in {time.time() - began:.0f} seconds')
             browser.close()
             failed += c.failed
