@@ -202,23 +202,31 @@ function draw0(){
 const pick=(k,v,L,n)=>`<div class="sg" role="group" aria-label="${n}">${L.map(([a,t])=>`<button data-set="${k}" data-v="${a}" class="${v==a?'on':''}" aria-pressed="${v==a}">${t}</button>`).join('')}</div>`;
 const sw_=(k,v,t)=>`<button class="tg" role="switch" aria-checked="${!!v}" data-sw="${k}"><span>${t}</span><i></i></button>`;
 const fold=(k,t,sum,body)=>`<details class="fold" data-k="${k}"><summary><h3>${t}<span>${sum}</span></h3></summary>${body}</details>`;
+// ---- the end of each band editor: a small Reset beside a wide Done. Reset is off while the bands are the defaults, and takes two taps:
+// the first turns it red and pops up a warning, the second, within the warning's time, puts the defaults back. A tap anywhere else calls it off ----
+const bandEnd=(k,own)=>`<div class="fin"><button class="rs" data-reset="${k}" aria-label="Reset to the default bands"${own?'':' disabled'}>Reset</button><button class="wide dn" data-do="${k=='t'?'band':k}Ed">Done</button></div>`;
+let armT=0;
+const disarm=()=>{clearTimeout(armT);document.querySelectorAll('.rs.sure').forEach(x=>{x.classList.remove('sure');x.setAttribute('aria-label','Reset to the default bands')})};
+function resetTap(b){
+  if(b.classList.contains('sure')){disarm();document.querySelectorAll('.toast').forEach(x=>x.remove());if(b.dataset.reset=='t')setBands(null);else setSteps(b.dataset.reset,null);return}
+  disarm();b.classList.add('sure');b.setAttribute('aria-label','Tap again to reset the bands');toast('Reset bands? Your own bands will be removed. Tap Reset again.');armT=setTimeout(disarm,TOAST)}
 // ---- temperature bands: the words, colors and starting degrees. The defaults until you change them ----
 let bandEd=false;
 function bandFold(){
   const B=wholeBands(),n=B.length;
   if(!bandEd)return `<p>${S.bands?'Your own bands.':'The default bands.'}</p><div class="bands">${B.map((b,i)=>`<span style="background:${b[2]};color:${inkOn(b[2])}"><b>${b[1]}</b>${i?dgs(b[0],'°+'):dg(B[1][0])-1+'° or less'}</span>`).join('')}</div><button class="wide" data-do="bandEd">Change the bands</button>`;
   return `<p>Tap a color or a word to change it. The number is the degree ${CELS?'Celsius ':''}where that band starts.</p>${B.map((b,i)=>`<div class="be"><input type="color" value="${b[2]}" data-b="${i}" data-f="2" aria-label="Color for ${b[1]}"><input class="bw" value="${b[1]}" maxlength="14" data-b="${i}" data-f="1" aria-label="Word for band ${i+1}" autocomplete="off">${i?`<button data-bs="${i}" data-by="-1" aria-label="Start ${b[1]} one degree lower">−</button><input class="bn" type="number" value="${dg(b[0])}" data-b="${i}" data-f="0" aria-label="${b[1]} starts at"><button data-bs="${i}" data-by="1" aria-label="Start ${b[1]} one degree higher">+</button>`:`<em>${dg(B[1][0])-1}° or less</em>`}<button class="bx" data-bx="${i}" aria-label="Remove ${b[1]}"${n<3?' disabled':''}>${I.x}</button></div>`).join('')}
-  ${n<12?'<button class="wide" data-do="bandAdd">Add a band</button>':''}${S.bands?'<button class="wide" data-do="bandReset">Put back the default bands</button>':''}<button class="wide dn" data-do="bandEd">Done</button>`;
+  ${n<12?'<button class="wide" data-do="bandAdd">Add a band</button>':''}${bandEnd('t',!!S.bands)}`;
 }
 // ---- wind and cloud bands: four steps each. Only the numbers where the steps start can change; the defaults until you change them ----
 let stepEd='';
 const STEP={w:{u:' mph',hi:99,base:WIND0,cur:()=>WINDB,own:()=>!!S.wb,put:v=>{S.wb=v;WINDB=v||WIND0},say:'The wind ring of the 24-hour clock darkens at each step, and two arrows show over the first number.',what:'in miles an hour',bg:['var(--soft)','var(--windbg)','color-mix(in srgb,var(--wind) 32%,var(--bg))','color-mix(in srgb,var(--wind) 55%,var(--bg))'],lab:(i,B)=>arrowI('W',i?B[i-1]+1:0,18)},
   s:{u:'%',hi:100,base:SKY0,cur:()=>SKYB,own:()=>!!S.sb,put:v=>{S.sb=v;SKYB=v||SKY0},say:'The cloud ring of the clock, every sky icon and its word follow these.',what:'in percent of the sky covered',bg:[0,1,2,3].map(i=>`var(--s${i})`),lab:(i,B)=>skyI(i?B[i-1]:0,false,20)+`<b>${SKY[i]}</b>`}};
 function stepFold(k){
-  const T=STEP[k],B=T.cur(),rng=i=>i==0?`under ${B[0]}${T.u}`:i==3?`${B[2]}${T.u} or more`:B[i]-1>B[i-1]?`${B[i-1]} to ${B[i]-1}${T.u}`:`${B[i-1]}${T.u}`;
-  if(stepEd!=k)return `<p>${T.say} ${T.own()?'Your own bands.':'The default bands.'}</p><div class="bands stp">${[0,1,2,3].map(i=>`<span style="background:${T.bg[i]}"><u>${T.lab(i,B)}</u>${rng(i)}</span>`).join('')}</div><button class="wide" data-do="${k}Ed">Change the bands</button>`;
+  const T=STEP[k],B=T.cur(),rng=i=>i==0?`under ${B[0]}${T.u}`:i==3?(k=='s'?`${B[2]}%+`:`${B[2]}+ mph`):B[i]-1>B[i-1]?`${B[i-1]} to ${B[i]-1}${T.u}`:`${B[i-1]}${T.u}`;
+  if(stepEd!=k)return `<p>${T.say} ${T.own()?'Your own bands.':'The default bands.'}</p><div class="bands stp">${[0,1,2,3].map(i=>`<span style="background:${T.bg[i]}"><u>${T.lab(i,B)}</u><i>${rng(i)}</i></span>`).join('')}</div><button class="wide" data-do="${k}Ed">Change the bands</button>`;
   return `<p>The number is where that step starts, ${T.what}.</p>${[0,1,2,3].map(i=>`<div class="be"><span class="sw" style="background:${T.bg[i]}">${T.lab(i,B)}</span>${i?`<button data-st="${k}${i-1}" data-by="-1" aria-label="Start step ${i+1} one lower">−</button><input class="bn" type="number" inputmode="numeric" value="${B[i-1]}" data-sn="${k}${i-1}" aria-label="Step ${i+1} starts at"><button data-st="${k}${i-1}" data-by="1" aria-label="Start step ${i+1} one higher">+</button><em class="un">${T.u.trim()}</em>`:`<em>under ${B[0]}${T.u}</em>`}</div>`).join('')}
-  ${T.own()?`<button class="wide" data-do="${k}Reset">Put back the default bands</button>`:''}<button class="wide dn" data-do="${k}Ed">Done</button>`;
+  ${bandEnd(k,T.own())}`;
 }
 // keeps a new set of starts, or the defaults for null or for a set the same as the defaults
 function setSteps(k,a){const T=STEP[k],c=a&&cleanStarts(a,T.hi);if(a&&!c)return;T.put(c&&String(c)!=String(T.base)?c:null);save();tourHtml='';draw();paint()}
@@ -267,7 +275,7 @@ function jobChange(e){const f=e.dataset.jlim,deg=JLIM[f][1]=='°',raw=e.value.tr
 function about(p){const L=(p==MY?S.ord.filter(onMy):partsOf(p<3&&shape()=='desk'?0:p).map(x=>x[0]).filter(on)).filter(k=>k!='jobs'||S.job.show).flatMap((k,i,A)=>k==TEMPS.find(x=>A.includes(x))?[k,'adj']:[k]),q=dlg();SH='info';q.setAttribute('aria-label','About this page');q.innerHTML=aboutSheet(M,L,{act:S.act,act7:S.act7,icons:actsOn(S.act).length>0,off:alerts().filter(a=>!a.air).length,airW:alerts().some(a=>a.air&&!a.ice),iceW:alerts().some(a=>a.ice)});if(!q.open)q.showModal();q.querySelector('.sheet').scrollTop=0}
 // draws the open sheet again where it stands: same folds open, same place, same button in focus
 function paint(msg){
-  const q=dlg(),b=q.querySelector&&q.querySelector('.sheet'),y=b?b.scrollTop:0,open=b?[...q.querySelectorAll('details[open]')].map(x=>x.dataset.k):[],f=document.activeElement,ks=['do','own','sw','v','up','bs','b','bx','lims','jlim','st','sn'].filter(k=>f&&q.contains(f)&&f.dataset&&f.dataset[k]!=null).map(k=>`[data-${k}="${f.dataset[k]}"]`).join('')+(f&&f.dataset&&f.dataset.by?`[data-by="${f.dataset.by}"]`:'')+(f&&f.dataset&&f.dataset.f?`[data-f="${f.dataset.f}"]`:'');
+  const q=dlg(),b=q.querySelector&&q.querySelector('.sheet'),y=b?b.scrollTop:0,open=b?[...q.querySelectorAll('details[open]')].map(x=>x.dataset.k):[],f=document.activeElement,ks=['do','own','sw','v','up','bs','b','bx','lims','jlim','st','sn','reset'].filter(k=>f&&q.contains(f)&&f.dataset&&f.dataset[k]!=null).map(k=>`[data-${k}="${f.dataset[k]}"]`).join('')+(f&&f.dataset&&f.dataset.by?`[data-by="${f.dataset.by}"]`:'')+(f&&f.dataset&&f.dataset.f?`[data-f="${f.dataset.f}"]`:'');
   q.setAttribute('aria-label',SH=='set'?'Settings':'Edit this page');q.innerHTML=SH=='set'?sheet(msg):editSheet(+SH.slice(5));
   open.forEach(k=>{const d=q.querySelector(`details[data-k="${k}"]`);if(d)d.open=true});q.querySelector('.sheet').scrollTop=y;if(ks){const n=q.querySelector(ks);if(n)n.focus({preventScroll:true})}
 }
@@ -416,6 +424,7 @@ function boot(){
   document.addEventListener('click',e=>{if(armed&&here()&&!dlg().open&&!e.target.closest('input,[data-do=share],[data-do=settings]'))goFull(true)},true);
   dlg().addEventListener('close',()=>{const b=document.querySelector(SH=='info'?'.inf':/^edit/.test(SH)?'button.ed':'.ib[data-do=settings]');if(b)b.focus({preventScroll:true})});
   document.addEventListener('click',e=>{
+    if(document.querySelector('.rs.sure')&&!(e.target.closest&&e.target.closest('.rs'))){disarm();document.querySelectorAll('.toast').forEach(x=>x.remove())} // a tap anywhere else calls a reset off
     if(e.target===dlg()){dlg().close();return}
     const hb=e.target.closest('.hm3');if(hb){heatTap(hb,e);return}
     const b=e.target.closest('button'),g=e.target.closest('.hr');
@@ -435,9 +444,9 @@ function boot(){
     else if(d.up){const L=S.ord.slice(),i=L.indexOf(d.up);if(i>0){[L[i-1],L[i]]=[L[i],L[i-1]];reorder(L)}}
     else if(d.bs)bandStep(+d.bs,+d.by);
     else if(d.bx!=null){if(b.classList.contains('sure'))bandDrop(+d.bx);else{dlg().querySelectorAll('.bx.sure').forEach(x=>x.classList.remove('sure'));b.classList.add('sure');b.setAttribute('aria-label','Tap again to remove')}}
+    else if(d.reset)resetTap(b);
     else if(d.st)stepTo(d.st[0],+d.st[1],STEP[d.st[0]].cur()[+d.st[1]]+ +d.by);
     else if(d.do=='wEd'||d.do=='sEd'){stepEd=stepEd==d.do[0]?'':d.do[0];paint()}
-    else if(d.do=='wReset'||d.do=='sReset')setSteps(d.do[0],null);
     else if(d.do=='bandEd'){bandEd=!bandEd;paint()}
     else if(d.lims){actEd=actEd==d.lims?'':d.lims;paint()}
     else if(d.say)toast(d.say);
@@ -446,7 +455,6 @@ function boot(){
     else if(d.info!=null)about(+d.info);
     else if(d.limr){const l={...S.act.lim};delete l[d.limr];S.act={...S.act,lim:l};save();draw();paint()}
     else if(d.do=='bandAdd')bandAdd();
-    else if(d.do=='bandReset'){setBands(null)}
     else if(d.do=='partReset'){const p=+SH.slice(5);if(p==MY){S.ord=ALL.slice();S.myOff=[]}else{const L=partsOf(p).map(x=>x[0]);S.off=S.off.filter(x=>!L.includes(x))}save();draw();paint();if(wantsRadar())loadRadar()}
     else if(d.do=='radar')loadRadar(true);
     else if(d.do=='alerts'){const q=dlg();q.setAttribute('aria-label','Weather warnings');q.innerHTML=alertSheet(alerts(),nowMs(),M.src.tz);q.showModal()}

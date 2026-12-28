@@ -19,7 +19,7 @@ What is checked:
   7. damaged data saved on the device never leaves a blank page
   8. a forecast that can't be drawn gives a message, not a blank page
   9. odd answers from weather.gov and from the other services cause no errors
- 10. wind and cloud bands can be changed in Settings, are kept, and can be put back
+ 10. wind and cloud bands can be changed in Settings, are kept, and can be put back with two taps on Reset
 """
 import datetime as dt, gzip, json, math, os, socket, subprocess, sys, time
 from urllib.parse import urlparse, parse_qs
@@ -343,12 +343,18 @@ class Checks:
         pg.click('[data-do=settings]')
         pg.evaluate("document.querySelector('details[data-k=wbands]').open=true;document.querySelector('details[data-k=sbands]').open=true")
         pg.click('[data-do=wEd]')
-        pg.click('[data-do=wReset]')
+        pg.click('.rs')                                   # one tap only warns
+        pg.wait_for_timeout(150)
+        warned = pg.evaluate("(document.querySelector('.toast')||{}).textContent||''")
+        self.ok('one tap on Reset warns and changes nothing', saved().get('wb') == [9, 11, 30] and 'will be removed' in warned and not pg.errors,
+                f"wind {saved().get('wb')}, warning {warned!r}, errors {pg.errors}")
+        pg.click('.rs')                                   # the second tap resets
         pg.click('[data-do=sEd]')
-        pg.click('[data-do=sReset]')
+        pg.click('.rs')
+        pg.click('.rs')
         pg.wait_for_timeout(200)
         s = saved()
-        self.ok('"Put back the default bands" puts them back', s.get('wb') is None and s.get('sb') is None and pg.evaluate("[WINDB,SKYB]") == [[8, 11, 18], [25, 45, 75]] and not pg.errors,
+        self.ok('a second tap on Reset puts the default bands back', s.get('wb') is None and s.get('sb') is None and pg.evaluate("[WINDB,SKYB]") == [[8, 11, 18], [25, 45, 75]] and not pg.errors,
                 f"wind {s.get('wb')}, cloud {s.get('sb')}, errors {pg.errors}")
         pg.context.close()
 
