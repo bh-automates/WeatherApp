@@ -155,7 +155,7 @@ function radar(L, cw) {
         ...WM.days
           .filter(d => d.d > M.nd)
           .slice(0, 2)
-          .map(d => ({ n: d.d == nextDate(M.nd) ? 'Tomorrow' : nm(d.d), A: d }))
+          .map(d => ({ n: d.d == nextDate(M.nd) ? 'Tomorrow' : dayNameOf(d.d), A: d }))
       ],
       i = min([S.wday, D.length - 1]);
     if (!D[i].A)

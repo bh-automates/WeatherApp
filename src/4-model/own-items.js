@@ -51,10 +51,10 @@ const inOf = v => (v == 1 ? '1 inch' : v + ' inches'),
     a <= -40 && b >= 120
       ? ''
       : a <= -40
-        ? `up to ${dgs(b)}`
+        ? `up to ${degreesText(b)}`
         : b >= 120
-          ? `${dgs(a)} or warmer`
-          : `${dg(a)} to ${dgs(b)}`,
+          ? `${degreesText(a)} or warmer`
+          : `${shownDegrees(a)} to ${degreesText(b)}`,
   andL = (L, w = 'and') =>
     L.length < 3 ? L.join(` ${w} `) : L.slice(0, -1).join(', ') + ` ${w} ` + L[L.length - 1];
 const moSay = m =>
@@ -72,8 +72,8 @@ const evWhat = x =>
     rain: () => (x.vx ? `${x.v} to ${inOf(x.vx)} of rain` : `${inOf(x.v)} of rain or more`),
     snow: () => (x.vx ? `${x.v} to ${inOf(x.vx)} of snow${icy(x)}` : `${inOf(x.v)} of snow or more${icy(x)}`),
     wind: () => `gusts of ${x.v} mph or more`,
-    cold: () => `${dgs(x.v)} or colder`,
-    hot: () => `${dgs(x.v)} or hotter`,
+    cold: () => `${degreesText(x.v)} or colder`,
+    hot: () => `${degreesText(x.v)} or hotter`,
     storm: () => 'thunderstorms'
   })[x.e]();
 function goodSay(x) {
@@ -91,7 +91,7 @@ function goodSay(x) {
   else if (x.w[1] < 60) L.push(`wind up to ${x.w[1]} mph`);
   if (x.g != null) L.push(`gusts up to ${x.g}`);
   if (x.p < 100) L.push(`rain chance up to ${x.p}%`);
-  if (x.dew != null) L.push(`dew point up to ${dgs(x.dew)}`);
+  if (x.dew != null) L.push(`dew point up to ${degreesText(x.dew)}`);
   if (x.sky)
     L.push(
       x.sky[0] <= 0
@@ -117,24 +117,26 @@ const evSay = x => {
   );
 };
 const drySay = x =>
-  `Under ${inOf(x.v)} of rain in the next ${x.days == 1 ? 'day' : x.days + ' days'}${x.hi != null ? `, and highs of ${dgs(x.hi)} or more` : ''}${x.mo ? ', ' + moSay(x.mo) : ''}`;
-const ruleSay = (x, job) => Cap(!job || x.ty == 'good' ? goodSay(x) : x.ty == 'ev' ? evSay(x) : drySay(x));
+  `Under ${inOf(x.v)} of rain in the next ${x.days == 1 ? 'day' : x.days + ' days'}${x.hi != null ? `, and highs of ${degreesText(x.hi)} or more` : ''}${x.mo ? ', ' + moSay(x.mo) : ''}`;
+const ruleSay = (x, job) =>
+  capitalize(!job || x.ty == 'good' ? goodSay(x) : x.ty == 'ev' ? evSay(x) : drySay(x));
 // the seven that came with the app, said the same way with their limits as they are now
 const jobSay = (k, o) => {
   const L = f => jobLim(o, f);
   return {
     salt: () => `Before ${inOf(L('snow'))} of snow or more, or freezing rain`,
     shovel: () => `After ${inOf(L('snow'))} of snow or more, by the next morning`,
-    tap: () => `When it’s ${dgs(L('cold'))} or colder`,
+    tap: () => `When it’s ${degreesText(L('cold'))} or colder`,
     mow: () => 'Dry grass, before the next rain, in the growing season',
     water: () => `Hold off until 2 days after ${inOf(L('rain'))} of rain or more`,
     wind: () => `Before gusts of ${L('gust')} mph or more`,
-    paint: () => `${dg(50)} to ${dgs(90)}, light wind, dry for 2 days before and 1 day after`,
+    paint: () =>
+      `${shownDegrees(50)} to ${degreesText(90)}, light wind, dry for 2 days before and 1 day after`,
     fresh: () =>
-      `${dg(L('wlo'))} to ${dgs(L('whi'))}, dry, calm and clean air, or 10 minutes at the mildest hour`,
-    shut: () => `Sunny days of ${dgs(L('sunhot'))} or more`,
-    sunin: () => `Sunny days of ${dgs(45)} or colder`,
-    leak: () => `Wind of 15 mph or more at ${dgs(32)} or colder`
+      `${shownDegrees(L('wlo'))} to ${degreesText(L('whi'))}, dry, calm and clean air, or 10 minutes at the mildest hour`,
+    shut: () => `Sunny days of ${degreesText(L('sunhot'))} or more`,
+    sunin: () => `Sunny days of ${degreesText(45)} or colder`,
+    leak: () => `Wind of 15 mph or more at ${degreesText(32)} or colder`
   }[k]();
 };
 // ---- when a job of someone's own shows ----
@@ -206,8 +208,8 @@ function ownJob(M, x) {
         wind: () => `Gusts up to ${r.v} mph.`,
         storm: () =>
           `Thunderstorms, ${r.v}% around ${at(H.slice(r.a, r.e).reduce((a, y) => (y.pop > a.pop ? y : a)))}.`,
-        cold: () => `Down to ${dgs(r.v)}.`,
-        hot: () => `Up to ${dgs(r.v)}.`
+        cold: () => `Down to ${degreesText(r.v)}.`,
+        hot: () => `Up to ${degreesText(r.v)}.`
       })[x.e]();
     const R = evRuns(M, x).filter(r => inMo(M, x.mo, H[r.a].d)),
       far = x.at == 'b' ? 96 : 120,
@@ -222,7 +224,7 @@ function ownJob(M, x) {
       return mk(
         r,
         x.e == 'cold' && y.h < 11 && q >= M.nd && (q > M.nd || M.nh < 20)
-          ? `By ${q == M.nd ? 'this evening' : q == tm ? 'tomorrow evening' : nm(q) + ' evening'}`
+          ? `By ${q == M.nd ? 'this evening' : q == tm ? 'tomorrow evening' : dayNameOf(q) + ' evening'}`
           : 'Before ' + at(y),
         y.ms
       );
@@ -261,10 +263,10 @@ function ownJob(M, x) {
               ? 'This morning'
               : q == tm
                 ? 'Tomorrow night'
-                : nm(q) + ' night'
+                : dayNameOf(q) + ' night'
           : a.d == z.d || z.h == 0
-            ? `${Cap(W(a.d))} ${span2({ a: r.a, e: r.e, h: a.h })}`
-            : `${Cap(W(a.d))} from ${hr(a.h)}`,
+            ? `${capitalize(W(a.d))} ${span2({ a: r.a, e: r.e, h: a.h })}`
+            : `${capitalize(W(a.d))} from ${hr(a.h)}`,
       a.ms
     );
   }
@@ -284,7 +286,7 @@ function ownJob(M, x) {
     const to = N[N.length - 1].d;
     return {
       by: 'Today',
-      y: `${v < 0.01 ? 'No' : 'Only ' + winch(v) + ' inches of'} rain through ${W(to) == 'today' ? 'tonight' : W(to)}, with highs up to ${dgs(hi)}.`,
+      y: `${v < 0.01 ? 'No' : 'Only ' + winch(v) + ' inches of'} rain through ${W(to) == 'today' ? 'tonight' : W(to)}, with highs up to ${degreesText(hi)}.`,
       from: now,
       to: now,
       due: now + 12 * H1,
@@ -295,14 +297,14 @@ function ownJob(M, x) {
   if (!R.length) return null;
   const D = [...new Set(R.map(r => r.d))],
     b = runOn(R, D[0]),
-    one = `${Cap(W(D[0]))} ${spanN(b)}`;
+    one = `${capitalize(W(D[0]))} ${spanN(b)}`;
   return {
     by:
       D.length == 1
         ? one
         : D.length < 4
-          ? Cap(andL(D.map(W), 'or'))
-          : `${Cap(W(D[0]))}, or ${D.length - 1} other days`,
+          ? capitalize(andL(D.map(W), 'or'))
+          : `${capitalize(W(D[0]))}, or ${D.length - 1} other days`,
     y: `${D.length == 1 ? '' : one + ', '}${degs(M, b)}.${x.da >= 12 ? ` Dry for ${hrsOf(x.da)} after.` : x.db >= 12 ? ` Dry for ${hrsOf(x.db)} before.` : ''}${x.soon ? ' Then rain.' : ''}`,
     from: now,
     to: now,

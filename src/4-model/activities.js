@@ -105,7 +105,7 @@ const gap = (M, a, x) =>
 // the stretches of good hours. A night belongs to the day it starts on
 const nightOfDay = x =>
   x.h < 12 ? new Date(+new Date(x.d + 'T12:00Z') - 864e5).toISOString().slice(0, 10) : x.d;
-function wins(M, a, air, n = HRS, sure) {
+function wins(M, a, air, n = HOURS_AHEAD, sure) {
   const R = [];
   M.H.slice(0, n).forEach((x, i) => {
     if (!fits(M, a, x, air) || (sure && gap(M, a, x))) return;

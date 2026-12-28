@@ -30,7 +30,7 @@ function hump(p, lo, sp, id) {
 function cell(p, lo, sp, id) {
   if (!p) return '<td class="none">–</td>';
   if (p.empty) return '<td class="none past">Past</td>';
-  return `<td class="hs${p.night ? ' ov' : ''}${p.past ? ' past' : ''}">${hump(p, lo, sp, id)}<div><b style="color:${tint(band(p.t))}">${dgs(p.tx)}</b>${arrowI(p.dir, p.wind, 16)}</div><div>${skyI(p.sky, p.dark, 20)}<i class="r${rainLvl(p.pop)}">${val(p.pop, '%')}</i></div></td>`;
+  return `<td class="hs${p.night ? ' ov' : ''}${p.past ? ' past' : ''}">${hump(p, lo, sp, id)}<div><b style="color:${bandTextColor(tempBandOf(p.t))}">${degreesText(p.tx)}</b>${arrowI(p.dir, p.wind, 16)}</div><div>${skyI(p.sky, p.dark, 20)}<i class="r${rainChanceLevel(p.pop)}">${val(p.pop, '%')}</i></div></td>`;
 }
 function seven(M, G) {
   // G: what is good to do each day, a last column when it is given

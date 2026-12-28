@@ -27,7 +27,7 @@ function sampleWeek() {
       wind,
       wx: wind,
       gust: null,
-      dir: CARD[(8 + Math.floor(i / 11)) % 16],
+      dir: COMPASS_POINTS[(8 + Math.floor(i / 11)) % 16],
       snow: null,
       sb: null,
       rain: pop > 55 ? 0.05 : 0,
@@ -75,13 +75,13 @@ let tourHtml = '';
 const tourOn = q => [...q.querySelectorAll('.tn i')].findIndex(x => x.classList.contains('on'));
 function tour() {
   // the pictures are looks, not controls, so nothing in them can be tapped or reached
-  if (!tourHtml || tourHtml.c !== CELS) {
+  if (!tourHtml || tourHtml.c !== SHOW_CELSIUS) {
     const w = sampleWeek(),
       h = TOUR.map(
         ([t, s, W, f]) =>
           `<figure class="ts"><div class="shot" aria-hidden="true" inert><div class="si" style="width:${W}px">${(safe(f, w) || '').replace(/<section id="\w+"/g, '<section')}</div></div><i>Sample</i><figcaption><h2>${t}</h2><p>${s}</p></figcaption></figure>`
       ).join('');
-    tourHtml = { c: CELS, h };
+    tourHtml = { c: SHOW_CELSIUS, h };
   }
   const A = (by, l, d) =>
     `<button data-tour="${by}" aria-label="${l}"${by < 0 ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`;

@@ -217,7 +217,7 @@ const fVal = (f, i) => {
   const x = FM.x,
     v = i == null ? x[f] : Array.isArray(x[f]) ? x[f][i] : null;
   if (v == null || (WIDE[f] && v == WIDE[f][i]) || (f == 'p' && v >= 100)) return '';
-  return isDeg(f, x) ? dg(v) : v;
+  return isDeg(f, x) ? shownDegrees(v) : v;
 };
 const inp = (f, i, t, ph = 'any', dec) =>
   `<input type="number" inputmode="${dec ? 'decimal' : 'numeric'}" step="any" value="${fVal(f, i)}" placeholder="${ph}" data-of="${f}${i == null ? '' : '.' + i}" aria-label="${t}${i == null ? '' : i ? ', most' : ', least'}">`;
@@ -258,7 +258,7 @@ function formBody() {
   const x = FM.x,
     j = FM.job,
     good = !j || x.ty == 'good',
-    deg = DC(),
+    deg = degreeSign(),
     E = EV[x.e] || EV.rain;
   const F = good
     ? row2('f', 'Feels like', deg) +
@@ -377,8 +377,8 @@ function formType(e, done) {
   let v = Number.isFinite(raw)
     ? isDeg(f, x)
       ? up
-        ? undg(Math.round(raw) + 1) - 1
-        : undg(Math.round(raw))
+        ? lowestDegreeShownAs(Math.round(raw) + 1) - 1
+        : lowestDegreeShownAs(Math.round(raw))
       : raw
     : null;
   if (i != null) {

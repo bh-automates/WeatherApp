@@ -1,14 +1,14 @@
 // four small heatmaps under the 7 days, side by side: a day in each row, its four parts across, stronger in color the higher it is within the whole week. No numbers in the boxes: a tap tells them
 // key, name, unit, its value in a part of a day, and the least that counts as a full color, so a dry or calm week stays pale
-const HMAP = [
+const HEATMAPS = [
   ['ht', 'Temperature', 'degrees', x => x.tx ?? null],
   ['hc', 'Cloud cover', 'percent', x => x.sky ?? null, 10],
   ['hp', 'Rain or snow', 'percent', x => x.pop ?? null, 10],
   ['hw', 'Wind', 'mph', x => x.wind ?? null, 5]
 ];
-const CHARTS = ['temp', 'amt', 'pop', 'wind', 'uv', 'air', 'press'];
+const CHART_KEYS = ['temp', 'amt', 'pop', 'wind', 'uv', 'air', 'press'];
 // the charts in groups that fold: key, title, its charts. A closed one says what is ahead, in bold when it stands out
-const GRP = [
+const CHART_GROUPS = [
   ['gtemp', 'Temperature', ['temp']],
   ['gwet', 'Rain and snow', ['amt', 'pop']],
   ['gwind', 'Wind', ['wind']],
@@ -16,9 +16,9 @@ const GRP = [
   ['gpress', 'Air pressure', ['press']]
 ];
 const SKYK = ['kc', 'km', 'ks'],
-  GSHUT = ['gwind', 'gsun', 'gpress'];
+  GROUPS_SHUT_AT_FIRST = ['gwind', 'gsun', 'gpress'];
 // the parts that show the hours ahead or today, so the readings correct them
-const TEMPS = ['wheel', 'today', 'five', 'seven', 'temp', 'heat', 'doing', 'jobs'];
+const PARTS_CORRECTED_BY_READINGS = ['wheel', 'today', 'five', 'seven', 'temp', 'heat', 'doing', 'jobs'];
 // ---- what can be shown: every part, its name and the tab it lives on. Each tab, and My page, can leave parts out; My page has its own order ----
 const PARTS = [
   ['doing', 'Best times outside', 0],
@@ -46,12 +46,12 @@ const PARTS = [
   ['cal', 'Moon phases and calendar', 4],
   ['sky', 'Night sky', 4]
 ];
-const ALL = PARTS.map(p => p[0]),
-  MY = 5,
-  known = a => (Array.isArray(a) ? ALL.filter(x => a.includes(x)) : []);
-const TABS = ['24 hours', '5 days', '7 days', 'Radar', 'Sky', 'My page'];
+const ALL_PART_KEYS = PARTS.map(p => p[0]),
+  MY_PAGE_TAB = 5,
+  knownPartKeys = a => (Array.isArray(a) ? ALL_PART_KEYS.filter(x => a.includes(x)) : []);
+const TAB_NAMES = ['24 hours', '5 days', '7 days', 'Radar', 'Sky', 'My page'];
 // My page: the parts in their own order. Curves that follow each other share one heading, moon parts that follow the moon sit in its row, and wide screens fill the shortest column next
-const TALL = {
+const PART_HEIGHTS = {
   uvd: 240,
   uv: 130,
   baro: 300,
@@ -77,4 +77,4 @@ const TALL = {
   cal: 430,
   sky: 150
 };
-const MOONS = ['moon', 'orbit', 'cal'];
+const MOON_PART_KEYS = ['moon', 'orbit', 'cal'];

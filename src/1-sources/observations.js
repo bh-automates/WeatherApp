@@ -8,7 +8,7 @@ async function obsFor(p) {
     near =
       o.near ||
       (await stationsNear(p))
-        .filter(s => s.mi <= REACH)
+        .filter(s => s.mi <= STATION_REACH_MILES)
         .sort((a, b) => a.mi - b.mi)
         .slice(0, 8);
   const use = near.filter(s => el == null || s.el == null || Math.abs(el - s.el) <= 200),
@@ -56,7 +56,7 @@ async function obsFor(p) {
         try {
           const O = (
             await get(
-              `https://api.weather.gov/stations/${s.id}/observations?start=${new Date(now - OLDEST).toISOString().slice(0, 19)}Z`,
+              `https://api.weather.gov/stations/${s.id}/observations?start=${new Date(now - OLDEST_READING_MS).toISOString().slice(0, 19)}Z`,
               8e3,
               2
             )
@@ -93,7 +93,9 @@ async function obsFor(p) {
 async function pastFor(p) {
   const k = id(p),
     D = S.data[k],
-    s = ((S.obs[k] || {}).L || []).filter(x => x.net && x.mi <= NEAR).sort((a, b) => a.mi - b.mi)[0],
+    s = ((S.obs[k] || {}).L || [])
+      .filter(x => x.net && x.mi <= NEAR_STATION_MILES)
+      .sort((a, b) => a.mi - b.mi)[0],
     d = zoned(D.tz)(nowMs()).d;
   if (!s) return { d, L: [] };
   const O =

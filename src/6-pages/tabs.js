@@ -1,4 +1,4 @@
-const tabOrder = () => (S.first ? [MY, 0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, MY]);
+const tabOrder = () => (S.first ? [MY_PAGE_TAB, 0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, MY_PAGE_TAB]);
 // My page can come first
 const tabs = () => tabOrder().filter(i => !S.noTab.includes(i));
 // a part that can't be drawn says so in its own place, and never stops the rest of the app
@@ -11,7 +11,8 @@ const safe = (f, ...a) => {
   }
 };
 // the parts one page can hold. On a computer the three forecast tabs are one page
-const partsOf = p => PARTS.filter(x => p == MY || x[2] == p || (p < 3 && x[2] < 3 && shape() == 'desk'));
+const partsOf = p =>
+  PARTS.filter(x => p == MY_PAGE_TAB || x[2] == p || (p < 3 && x[2] < 3 && shape() == 'desk'));
 const editI = p =>
     S.ed
       ? `<button class="ed edi" data-edit="${p}" aria-label="Hold to edit this page"><span>${I.ed}</span></button>`
@@ -23,7 +24,7 @@ function myPage(L, o) {
   const B = [];
   for (const k of S.ord.filter(onMy)) {
     const l = B[B.length - 1];
-    if (l && [CHARTS, MOONS].some(G => G.includes(k) && G.includes(l[0]))) l.push(k);
+    if (l && [CHART_KEYS, MOON_PART_KEYS].some(G => G.includes(k) && G.includes(l[0]))) l.push(k);
     else B.push([k]);
   }
   const n = L == 'desk' ? 3 : L == 'side' ? 2 : 1,
@@ -66,7 +67,7 @@ function myPage(L, o) {
   const C = Array.from({ length: n }, () => ({ h: 0, b: [] }));
   PT = { parts: {} };
   for (const b of B) {
-    const h = CHARTS.includes(b[0])
+    const h = CHART_KEYS.includes(b[0])
       ? safe(curves, M, 360, 84, 0, b, 1)
       : D[b[0]]
         ? safe(D[b[0]])
@@ -77,7 +78,7 @@ function myPage(L, o) {
     const c = C.reduce((a, c) => (c.h < a.h ? c : a)),
       i = b.join('-');
     c.b.push(i);
-    c.h += b.includes('moon') ? TALL.moon : b.reduce((s, k) => s + TALL[k], 0);
+    c.h += b.includes('moon') ? PART_HEIGHTS.moon : b.reduce((s, k) => s + PART_HEIGHTS[k], 0);
     PT.parts[i] = h;
   }
   PT.key = L + C.map(c => c.b).join('|');
@@ -87,7 +88,7 @@ function myPage(L, o) {
     ? n > 1
       ? `<div class="mc"><div>${cols}</div></div>`
       : cols
-    : bare(MY).split('<button')[0];
+    : bare(MY_PAGE_TAB).split('<button')[0];
 }
 let PT = null;
 function view() {
@@ -116,9 +117,9 @@ function view() {
             ['Forecast', tabs().find(i => i < 3) ?? -1],
             ['Radar', 3],
             ['Sky', 4],
-            ['My page', MY]
+            ['My page', MY_PAGE_TAB]
           ]
-            .sort((a, b) => (S.first ? (b[1] == MY) - (a[1] == MY) : 0))
+            .sort((a, b) => (S.first ? (b[1] == MY_PAGE_TAB) - (a[1] == MY_PAGE_TAB) : 0))
             .filter(([n, i]) => tabs().includes(i))
             .map(
               ([n, i]) =>
@@ -153,7 +154,7 @@ function view() {
   const nav = `<nav aria-label="Views">${tabs()
     .map(
       i =>
-        `<button data-tab="${i}" class="${i == S.tab ? 'on' : ''}"${i == S.tab ? ' aria-current="page"' : ''}>${I.tabs[i]}${TABS[i]}</button>`
+        `<button data-tab="${i}" class="${i == S.tab ? 'on' : ''}"${i == S.tab ? ' aria-current="page"' : ''}>${I.tabs[i]}${TAB_NAMES[i]}</button>`
     )
     .join('')}</nav>`;
   const top = bar + warn,
@@ -163,9 +164,9 @@ function view() {
     SR = (on, all) =>
       skyRows(M, ms, where, src.tz, { t: S.dark, face: S.face, moon: S.moon, cl: S.cl }, on, all),
     row = (k, P) => `<section class="gds">${safe(SR(P ? x => P.includes(x) : () => true)[k])}</section>`;
-  if (S.tab == MY) {
+  if (S.tab == MY_PAGE_TAB) {
     const m = myPage(L, { W, moon, row }),
-      t = head + top + sayI(MY) + (S.ed ? `<div class="edt">${edit(MY)}</div>` : '');
+      t = head + top + sayI(MY_PAGE_TAB) + (S.ed ? `<div class="edt">${edit(MY_PAGE_TAB)}</div>` : '');
     PT.parts.top = t;
     PT.key += nav;
     const T = `<div data-part="top" class="ct0">${PT.parts.top}</div>`;
@@ -196,7 +197,7 @@ function view() {
           .join('')
       ),
     fv = on('five') ? safe(five, M, safe(dayIcons, M, S.act)) : '',
-    cv = (w, h, s) => safe(curves, M, w, h, s, CHARTS.filter(on), 1),
+    cv = (w, h, s) => safe(curves, M, w, h, s, CHART_KEYS.filter(on), 1),
     sv = (x => (x && L != 'desk' ? inf(x) : x))(
       (on('seven') ? safe(seven, M, S.act7 && safe(weekIcons, M, S.act)) : '') +
         (on('heat') ? safe(heat, M) : '')

@@ -147,7 +147,7 @@ function flip(k) {
   const [a, b] = k.split(':'),
     tog = (L, x) => (L.includes(x) ? L.filter(y => y != x) : L.concat(x));
   if (a == 'rain' || a == 'snow') S.amt = { ...S.amt, [a]: !S.amt[a] };
-  else if (a == 'c') CELS = S.c = !S.c;
+  else if (a == 'c') SHOW_CELSIUS = S.c = !S.c;
   else if (a == 'acts') {
     S.act = { ...S.act, show: !S.act.show };
     checkSides();
@@ -173,7 +173,7 @@ function flip(k) {
       return;
     }
     S.noTab = n;
-    if (S.home && n.includes(MY)) S.home = false;
+    if (S.home && n.includes(MY_PAGE_TAB)) S.home = false;
     if (n.includes(S.tab)) go(tabs()[0]);
   }
   save();

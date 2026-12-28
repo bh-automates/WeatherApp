@@ -48,7 +48,7 @@ const RD = { F: [], at: 0, busy: false, err: false };
 let play = 0;
 const on = k => !S.off.includes(k),
   onMy = k => !S.myOff.includes(k),
-  wantsRadar = () => S.tab == 3 || (S.tab == MY && onMy('radar'));
+  wantsRadar = () => S.tab == 3 || (S.tab == MY_PAGE_TAB && onMy('radar'));
 async function loadRadar(force) {
   loadMap(force);
   loadAirports(force);
@@ -145,7 +145,7 @@ function feedSoon(el) {
     io = null;
   }
   if (!m) return;
-  if (S.tab != MY || !window.IntersectionObserver) return feed(el);
+  if (S.tab != MY_PAGE_TAB || !window.IntersectionObserver) return feed(el);
   io = new IntersectionObserver(
     e => {
       if (e.some(x => x.isIntersecting)) {

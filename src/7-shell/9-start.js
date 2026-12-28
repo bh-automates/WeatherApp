@@ -12,7 +12,7 @@ function boot() {
   };
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', th);
   new MutationObserver(th).observe(document.documentElement, { attributeFilter: ['data-theme'] });
-  S.tab = S.home && tabs().includes(MY) ? MY : tabs()[0];
+  S.tab = S.home && tabs().includes(MY_PAGE_TAB) ? MY_PAGE_TAB : tabs()[0];
   const link = () => {
     const i = ['24', '5', '7', 'radar', 'sky', 'my'].indexOf(location.hash.slice(1).toLowerCase());
     if (i >= 0) go(i);
@@ -232,8 +232,8 @@ function boot() {
     } else if (d.do == 'bandAdd') bandAdd();
     else if (d.do == 'partReset') {
       const p = +SH.slice(5);
-      if (p == MY) {
-        S.ord = ALL.slice();
+      if (p == MY_PAGE_TAB) {
+        S.ord = ALL_PART_KEYS.slice();
         S.myOff = [];
       } else {
         const L = partsOf(p).map(x => x[0]);

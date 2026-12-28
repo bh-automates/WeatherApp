@@ -4,10 +4,10 @@ function theme() {
     document.documentElement.dataset.theme ||
     new URLSearchParams(location.search).get('theme') ||
     (S.look == 'auto' ? '' : S.look);
-  DARK = t ? t == 'dark' : matchMedia('(prefers-color-scheme:dark)').matches;
-  document.documentElement.classList.toggle('dark', DARK);
+  IS_DARK = t ? t == 'dark' : matchMedia('(prefers-color-scheme:dark)').matches;
+  document.documentElement.classList.toggle('dark', IS_DARK);
   document.querySelectorAll('meta[name=theme-color]').forEach(m => {
-    m.content = (t ? DARK : /dark/.test(m.media || m.getAttribute('media'))) ? '#121417' : '#ffffff';
+    m.content = (t ? IS_DARK : /dark/.test(m.media || m.getAttribute('media'))) ? '#121417' : '#ffffff';
   });
 }
 // ---- full screen: browsers only allow it from a tap, so the first tap after opening does it. iPhones allow it only from the home screen ----

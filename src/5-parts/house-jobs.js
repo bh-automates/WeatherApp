@@ -24,9 +24,9 @@ function ahead(M, o) {
       row('Tomorrow', tm)
     ];
   // the weekend: which day to pick, and whether an earlier one is better than both
-  const w = wkd(M.nd),
-    sat = D.find(d => d && wkd(d) == 6),
-    sun = D.find(d => d && wkd(d) == 0);
+  const w = weekdayOf(M.nd),
+    sat = D.find(d => d && weekdayOf(d) == 6),
+    sun = D.find(d => d && weekdayOf(d) == 0);
   if (w == 0) {
     if (sat && reaches(M, sat)) rows.push(row('Saturday', sat));
   } else if (sat && !(w == 6 && dark)) {
@@ -40,16 +40,18 @@ function ahead(M, o) {
       const i = M.H.findIndex(x => x.d == d && x.pop >= 50 && x.h < 20),
         x = M.H[i];
       if (x && !(i && M.H[i - 1].pop >= 50))
-        return `${Cap(x.kind == 'storms' ? 'storms' : x.kind || (x.t <= 33 ? 'snow' : 'rain'))} ${x.kind == 'storms' ? 'start' : 'starts'} ${say(d)} around ${hr(x.h)}.`;
+        return `${capitalize(x.kind == 'storms' ? 'storms' : x.kind || (x.t <= 33 ? 'snow' : 'rain'))} ${x.kind == 'storms' ? 'start' : 'starts'} ${say(d)} around ${hr(x.h)}.`;
       const y = runOn(R, d) ? '' : whyNot(M, o, d);
-      return y ? `${nm(d)}: ${y[0].toLowerCase() + y.slice(1)}.` : `${Cap(say(d))} has fewer good hours.`;
+      return y
+        ? `${dayNameOf(d)}: ${y[0].toLowerCase() + y.slice(1)}.`
+        : `${capitalize(say(d))} has fewer good hours.`;
     };
     const early = longest(R.filter(r => r.d < sat && (r.d != M.nd || !dark))),
       list = [sat, sun]
         .filter(d => d && new_.includes(d))
         .map(d => {
           const r = runOn(R, d);
-          return r ? `${nm(d)} ${span2(r)}, ${degs(M, r)}` : '';
+          return r ? `${dayNameOf(d)} ${span2(r)}, ${degs(M, r)}` : '';
         })
         .filter(Boolean)
         .join('. ');
@@ -69,7 +71,7 @@ function ahead(M, o) {
         ? `Do it before the weekend. Best is ${say(early.d)}.`
         : 'Neither day is good for long outside.';
       s = early
-        ? `${Cap(say(early.d))} ${spanN(early)}, ${degs(M, early)}. ${nm(sat)}: ${(whyNot(M, o, sat) || 'no good stretch').replace(/^./, c => c.toLowerCase())}`
+        ? `${capitalize(say(early.d))} ${spanN(early)}, ${degs(M, early)}. ${dayNameOf(sat)}: ${(whyNot(M, o, sat) || 'no good stretch').replace(/^./, c => c.toLowerCase())}`
         : whyNot(M, o, sat);
     } else if (n(a) > n(b) + 2) {
       v = `Do it ${say(sat) == 'tomorrow' ? 'Saturday' : say(sat)}. ${because(sun)}`;

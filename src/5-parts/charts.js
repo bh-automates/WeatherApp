@@ -1,5 +1,5 @@
 function curve(M, t, ks, unit, lab, W = 360, Hh = 84) {
-  const H = M.H.slice(0, HRS),
+  const H = M.H.slice(0, HOURS_AHEAD),
     main = ks[0][0],
     all = ks.flatMap(k => H.map(x => x[k[0]]));
   if (max(H.map(x => x[main])) == null) return '';
@@ -24,7 +24,7 @@ function curve(M, t, ks, unit, lab, W = 360, Hh = 84) {
     ln = r => 'M' + r.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L');
   let ax = '';
   H.forEach((x, i) => {
-    if (x.h % 12 == 0 && i > 3 && i < HRS - 3)
+    if (x.h % 12 == 0 && i > 3 && i < HOURS_AHEAD - 3)
       ax += `<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh + 14}">${x.h ? 'Noon' : day(x.d)}</text>`;
   });
   const pk = H.reduce(
@@ -32,7 +32,7 @@ function curve(M, t, ks, unit, lab, W = 360, Hh = 84) {
       0
     ),
     lx = Math.min(Math.max(X(pk), 30), W - 30);
-  return `<div class="cv"><h3>${t}<span>${lab}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="${t}, next ${HRS} hours">${ax}${runs(
+  return `<div class="cv"><h3>${t}<span>${lab}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="${t}, next ${HOURS_AHEAD} hours">${ax}${runs(
     main
   )
     .map(
@@ -48,12 +48,12 @@ function curve(M, t, ks, unit, lab, W = 360, Hh = 84) {
     .reverse()
     .join(
       ''
-    )}<text class="pk" x="${lx}" y="${Y(H[pk][main]) - 6}">${unit == '°' ? dgs(H[pk][main]) : H[pk][main] + unit}</text></svg></div>`;
+    )}<text class="pk" x="${lx}" y="${Y(H[pk][main]) - 6}">${unit == '°' ? degreesText(H[pk][main]) : H[pk][main] + unit}</text></svg></div>`;
 }
 function amtBars(M, k, W = 360, Hh = 84) {
   const A = AMT[k],
     bk = k[0] + 'b',
-    H = M.H.slice(0, HRS),
+    H = M.H.slice(0, HOURS_AHEAD),
     B = [];
   H.forEach((x, i) => {
     if (x[k] == null) return;
@@ -71,10 +71,10 @@ function amtBars(M, k, W = 360, Hh = 84) {
     top = Math.max(...B.map(b => b.v), k == 'snow' ? 1 : 0.1);
   let ax = '';
   H.forEach((x, i) => {
-    if (x.h % 12 == 0 && i > 3 && i < HRS - 3)
+    if (x.h % 12 == 0 && i > 3 && i < HOURS_AHEAD - 3)
       ax += `<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh + 14}">${x.h ? 'Noon' : day(x.d)}</text>`;
   });
-  return `<div class="cv"><h3>${A.name}<span><b class="${A.txt}">${T}${more} ${T == 'trace' ? 'of snow' : T == '1' ? 'inch' : 'inches'}</b> in all</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="${A.name}, next ${HRS} hours: ${T} inches in all${more ? `, not all given yet` : ``}">${ax}<path class="gl" d="M0 ${Hh}H${xk.toFixed(1)}"/>${W - xk < 12 ? '' : `<rect class="nay" x="${xk.toFixed(1)}" y="6" width="${(W - xk).toFixed(1)}" height="${Hh - 6}" rx="4"/>${W - xk < 80 ? '' : `<text x="${((xk + W) / 2).toFixed(1)}" y="${(Hh / 2 + 8).toFixed(1)}">Not given yet</text>`}`}${B.filter(
+  return `<div class="cv"><h3>${A.name}<span><b class="${A.txt}">${T}${more} ${T == 'trace' ? 'of snow' : T == '1' ? 'inch' : 'inches'}</b> in all</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="${A.name}, next ${HOURS_AHEAD} hours: ${T} inches in all${more ? `, not all given yet` : ``}">${ax}<path class="gl" d="M0 ${Hh}H${xk.toFixed(1)}"/>${W - xk < 12 ? '' : `<rect class="nay" x="${xk.toFixed(1)}" y="6" width="${(W - xk).toFixed(1)}" height="${Hh - 6}" rx="4"/>${W - xk < 80 ? '' : `<text x="${((xk + W) / 2).toFixed(1)}" y="${(Hh / 2 + 8).toFixed(1)}">Not given yet</text>`}`}${B.filter(
     b => b.v >= A.min
   )
     .map(b => {
@@ -86,14 +86,16 @@ function amtBars(M, k, W = 360, Hh = 84) {
     .join('')}</svg></div>`;
 }
 function grpSum(M, g, ids) {
-  const H = M.H.slice(0, HRS),
+  const H = M.H.slice(0, HOURS_AHEAD),
     top = f => H.reduce((a, x) => (f(x) != null && (!a || f(x) > f(a)) ? x : a), null),
     dw = x => (x.d == M.nd ? 'today' : day(x.d).slice(0, 3)),
     big = (t, on) => (on ? `<b>${t}</b>` : t),
     NA = 'no answer right now';
   if (g == 'gtemp') {
     const T = H.map(x => x.t).filter(v => v != null);
-    return T.length ? `${dgs(Math.min(...T)).replace('°', '')} to ${dgs(Math.max(...T))}` : '';
+    return T.length
+      ? `${degreesText(Math.min(...T)).replace('°', '')} to ${degreesText(Math.max(...T))}`
+      : '';
   }
   if (g == 'gwet') {
     const p = top(x => x.pop),
@@ -142,7 +144,7 @@ function grpSum(M, g, ids) {
     up = hi[1] - z.now[1];
   return Math.max(dn, up) < 4 ? 'steady' : dn >= up ? `lowest ${dw(lo[0])}` : `highest ${dw(hi[0])}`;
 }
-function curves(M, W, Hh, Hs, ids = CHARTS, folds = 0) {
+function curves(M, W, Hh, Hs, ids = CHART_KEYS, folds = 0) {
   const am = ids.includes('amt')
       ? KINDS.filter(k => M.amt[k])
           .map(k => amtBars(M, k, W, Hs || Hh))
@@ -184,7 +186,7 @@ function curves(M, W, Hh, Hs, ids = CHARTS, folds = 0) {
   if (!folds) o = ids.map(k => C[k]()).join('');
   else
     for (let i = 0; i < ids.length;) {
-      const g = GRP.find(g => g[2].includes(ids[i])),
+      const g = CHART_GROUPS.find(g => g[2].includes(ids[i])),
         r = [];
       while (i < ids.length && g[2].includes(ids[i])) r.push(ids[i++]);
       let b = r.map(k => C[k]()).join('');
@@ -193,5 +195,5 @@ function curves(M, W, Hh, Hs, ids = CHARTS, folds = 0) {
       if (b.split('<h3>').length == 2) b = b.replace(`<h3>${t}<span>`, '<h3><span>');
       o += foldSec(g[0], t, b, grpSum(M, g[0], r));
     }
-  return o && `<section id="ahead"><h2>Next ${HRS} hours</h2>${o}</section>`;
+  return o && `<section id="ahead"><h2>Next ${HOURS_AHEAD} hours</h2>${o}</section>`;
 }

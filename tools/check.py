@@ -369,7 +369,7 @@ class Checks:
                 f"wind {saved().get('wb')}, cloud {saved().get('sb')}, errors {pg.errors}")
         pg.reload()
         self.settle(pg, 1500)
-        live = pg.evaluate("[WINDB,SKYB,windLvl(9),windLvl(8),skyLvl(12),skyLvl(9)]")
+        live = pg.evaluate("[WIND_STARTS,CLOUD_STARTS,windLevel(9),windLevel(8),cloudLevel(12),cloudLevel(9)]")
         self.ok('the changed bands are used after the app is opened again', live == [[9, 11, 30], [10, 45, 75], 1, 0, 1, 0] and not pg.errors, f'{live} errors {pg.errors}')
         pg.click('[data-do=settings]')
         pg.evaluate("document.querySelector('details[data-k=wbands]').open=true;document.querySelector('details[data-k=sbands]').open=true")
@@ -385,7 +385,7 @@ class Checks:
         pg.click('.rs')
         pg.wait_for_timeout(200)
         s = saved()
-        self.ok('a second tap on Reset puts the default bands back', s.get('wb') is None and s.get('sb') is None and pg.evaluate("[WINDB,SKYB]") == [[8, 11, 18], [25, 45, 75]] and not pg.errors,
+        self.ok('a second tap on Reset puts the default bands back', s.get('wb') is None and s.get('sb') is None and pg.evaluate("[WIND_STARTS,CLOUD_STARTS]") == [[8, 11, 18], [25, 45, 75]] and not pg.errors,
                 f"wind {s.get('wb')}, cloud {s.get('sb')}, errors {pg.errors}")
         pg.context.close()
 

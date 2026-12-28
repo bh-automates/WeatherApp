@@ -121,7 +121,7 @@ const heatTap = (m, e) => {
 // ---- tabs: tap one, or swipe sideways. A swipe has to be quick and mostly level, so scrolling and taps on the wheel stay as they are,
 // and one that starts at the very edge is left to the phone's own back gesture ----
 function go(i, from = 0) {
-  if (!(i >= 0 && i < TABS.length) || i === S.tab) return;
+  if (!(i >= 0 && i < TAB_NAMES.length) || i === S.tab) return;
   halt();
   S.tab = i;
   S.sel = S.undo = null;

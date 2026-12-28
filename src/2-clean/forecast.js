@@ -48,7 +48,7 @@ function hoursFrom(grid, tz) {
   put('windSpeed', 'wind', mph);
   put('windSpeed', 'wx', (v, u) => +mphx(v, u).toFixed(2));
   put('windGust', 'gust', mph);
-  put('windDirection', 'dir', v => CARD[Math.round(v / 22.5) % 16]);
+  put('windDirection', 'dir', v => COMPASS_POINTS[Math.round(v / 22.5) % 16]);
   put('weather', 'kind', a => {
     const w = a.map(x => x.weather || '').join(' ');
     return /thunder/.test(w)

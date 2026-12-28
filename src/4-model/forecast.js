@@ -1,5 +1,5 @@
 const partsFor = d => {
-  const e = AFTEND[Math.floor((d.slice(5, 7) % 12) / 3)],
+  const e = AFTERNOON_END_BY_SEASON[Math.floor((d.slice(5, 7) % 12) / 3)],
     h = e - 12;
   return [
     ['Morning', '6am-12pm', 6, 12, 'high'],
@@ -25,7 +25,7 @@ const mode = some(a => {
 });
 const day = d => {
   const x = new Date(d + 'T12:00Z');
-  return DOW[x.getUTCDay()] + ' ' + x.getUTCDate();
+  return SHORT_DAY_NAMES[x.getUTCDay()] + ' ' + x.getUTCDate();
 };
 const Cap1 = w => w[0].toUpperCase() + w.slice(1);
 const nextDate = d => new Date(+new Date(d + 'T12:00Z') + 864e5).toISOString().slice(0, 10);
@@ -217,7 +217,10 @@ function model(src, ms, amt = { rain: 1, snow: 1 }, air, obs) {
     cur.feels = feelsLike(cur, u);
     cur.fx = feelsRaw(cur, u);
   }
-  const fl = cur.feels != null && Math.abs(cur.feels - cur.t) >= 3 ? `, feels like ${dgs(cur.fx, DC())}` : '';
+  const fl =
+    cur.feels != null && Math.abs(cur.feels - cur.t) >= 3
+      ? `, feels like ${degreesText(cur.fx, degreeSign())}`
+      : '';
   return {
     src,
     amt,
@@ -235,7 +238,7 @@ function model(src, ms, amt = { rain: 1, snow: 1 }, air, obs) {
     up,
     hiH,
     loH,
-    line: `${band(cur.t)[1]} now${fl}. ${say}`
+    line: `${tempBandOf(cur.t)[1]} now${fl}. ${say}`
   };
 }
 // inches of rain or snow over some hours: a sum of what is given; null when weather.gov gives none of them, and 'part' when it stops partway
@@ -254,13 +257,15 @@ const swing = d => {
 };
 // a temperature's color for that shape: its band's own, blending into the next band from 2.5 degrees before the line between the two to 2.5 after it
 function blend(t) {
-  const i = TEMP.indexOf(band(t)),
-    up = TEMP[i + 1],
+  const i = TEMP_BANDS.indexOf(tempBandOf(t)),
+    up = TEMP_BANDS[i + 1],
     a = up ? up[0] - t : 9,
-    b = i ? t - TEMP[i][0] : 9,
+    b = i ? t - TEMP_BANDS[i][0] : 9,
     j = a <= b ? i + 1 : i - 1,
     k = Math.min(a, b);
-  return k < 2.45 ? [tint(TEMP[i]), tint(TEMP[j]), Math.round(50 - k * 20)] : [tint(TEMP[i])];
+  return k < 2.45
+    ? [bandTextColor(TEMP_BANDS[i]), bandTextColor(TEMP_BANDS[j]), Math.round(50 - k * 20)]
+    : [bandTextColor(TEMP_BANDS[i])];
 }
 const stamp = ms => {
   const q = zoned(M ? M.src.tz : Intl.DateTimeFormat().resolvedOptions().timeZone)(ms),

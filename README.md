@@ -24,7 +24,7 @@ Forecasts come from the National Weather Service (weather.gov). Places in the Un
 
 **Clouds.** No station reports the type. The app works it out from how high the cloud is (the nearest airport measures up to 12,000 feet) and how much of the sky it covers at each height (forecast), and says so when it can't tell two types apart.
 
-**Bands.** Settings has three sets of bands: temperature (words, colors and starting degrees), wind (the three speeds where the clock's wind ring darkens; two arrows show over the first) and cloud cover (the three percentages where Clear turns to Open, Partly and Cloudy, for the cloud ring, every sky icon and its word). Each is saved on your device as your own, or left at the defaults (`BASE`, `WIND0` and `SKY0` in `src/3-tables/bands.js`).
+**Bands.** Settings has three sets of bands: temperature (words, colors and starting degrees), wind (the three speeds where the clock's wind ring darkens; two arrows show over the first) and cloud cover (the three percentages where Clear turns to Open, Partly and Cloudy, for the cloud ring, every sky icon and its word). Each is saved on your device as your own, or left at the defaults (`DEFAULT_TEMP_BANDS`, `DEFAULT_WIND_STARTS` and `DEFAULT_CLOUD_STARTS` in `src/3-tables/bands.js`).
 
 **The shared picture.** The share button makes one picture of the sentence, the wheel and the 5 days (`card` in `src/7-shell/8-share-and-install.js`). It is built from the app's own parts and styles at a phone's width, light or dark as the app is, so a change to the wheel or the bars shows in the picture too.
 

@@ -1,4 +1,4 @@
-const usable = (ms, now) => now - ms <= OLDEST && now - ms > -6e5;
+const usable = (ms, now) => now - ms <= OLDEST_READING_MS && now - ms > -6e5;
 // the forecast at any minute, straight from hour to hour. Hours that came with an older forecast are moved to join the new one, so a new forecast is never taken for a change in the weather
 function tempLine(src, key = 't') {
   const H =
@@ -48,7 +48,7 @@ function bigNow(src, L, ms) {
     dgap = D.length ? D.reduce((s, x) => s + x[0] * x[1], 0) / (0.02 + D.reduce((s, x) => s + x[1], 0)) : 0;
   const a = X[0],
     last = { t: Math.round(a.t), ms: a.ms, mi: a.mi };
-  if (a.mi <= NEAR && ms - a.ms <= FRESH) return { ...last, last, gap: a.r, dgap };
+  if (a.mi <= NEAR_STATION_MILES && ms - a.ms <= FRESH_READING_MS) return { ...last, last, gap: a.r, dgap };
   let w = 0.02,
     s = 0;
   const C = [];
@@ -81,8 +81,8 @@ const away = mi =>
 const keepAt = h => {
   h = Math.max(0, h);
   const i = Math.floor(h),
-    a = KEEP[i] ?? 0;
-  return a + ((KEEP[i + 1] ?? 0) - a) * (h - i);
+    a = GAP_KEPT_BY_HOUR[i] ?? 0;
+  return a + ((GAP_KEPT_BY_HOUR[i + 1] ?? 0) - a) * (h - i);
 };
 // how far to move an hour that is h hours away. The part of a gap past 8 degrees is mostly a change that came early or late, and is gone in 3 hours
 const moveBy = (g, h) =>
@@ -158,7 +158,7 @@ function adjusted(src, obs, past, ms) {
 }
 // a gap in the degrees on show, and which way it goes
 const gapSay = g => {
-  const n = Math.abs(Math.round(CELS ? g / 1.8 : g));
+  const n = Math.abs(Math.round(SHOW_CELSIUS ? g / 1.8 : g));
   return `${n}° ${g > 0 ? 'warmer' : 'colder'}`;
 };
 const hourSay = (M, ms) => {

@@ -8,11 +8,11 @@ function numsCard(M) {
     H24 = M.n24,
     dew = s.dew != null ? s.dew * 1.8 + 32 : n.dew,
     hum = s.hum ?? n.hum;
-  if (z) tile('Air pressure', prS(z.now[1]), `Average is ${CELS ? '1013' : '29.92'}`);
+  if (z) tile('Air pressure', prS(z.now[1]), `Average is ${SHOW_CELSIUS ? '1013' : '29.92'}`);
   if (dew != null)
     tile(
       'Dew point',
-      dgs(dew),
+      degreesText(dew),
       dew < 50
         ? 'Dry air'
         : dew < 60
@@ -66,6 +66,6 @@ function numsCard(M) {
         'nums',
         'More numbers',
         `<div class="tls">${L.join('')}</div>`,
-        dew != null ? 'dew point ' + dgs(dew) : ''
+        dew != null ? 'dew point ' + degreesText(dew) : ''
       );
 }

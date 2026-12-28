@@ -12,7 +12,7 @@ const seg = (r0, r1, a0, a1) => {
 const arrow = (x, y, dir, w, s = 1) => {
   if (!dir || w == null) return '';
   const k = `M0 5V-5M-3-1.8 0-5 3-1.8`;
-  return `<g class="wi" transform="translate(${x} ${y}) rotate(${DEG[dir] + 180}) scale(${s})">${w > WINDB[0] ? `<path d="${k}" transform="translate(-2.6 0)"/><path d="${k}" transform="translate(2.6 0)"/>` : `<path d="${k}"/>`}</g>`;
+  return `<g class="wi" transform="translate(${x} ${y}) rotate(${COMPASS_DEGREES[dir] + 180}) scale(${s})">${w > WIND_STARTS[0] ? `<path d="${k}" transform="translate(-2.6 0)"/><path d="${k}" transform="translate(2.6 0)"/>` : `<path d="${k}"/>`}</g>`;
 };
 function wheel(M, sel) {
   const OUT = 203.5; // just outside the rings: the dot at the end of the hand, and the line that runs from it to midnight
@@ -29,7 +29,7 @@ function wheel(M, sel) {
       m = a + 7.5,
       g = 0.55,
       lit = x.h + 0.5 >= M.sun[0] && x.h + 0.5 < M.sun[1],
-      b = band(x.t);
+      b = tempBandOf(x.t);
     const box = (r, k, fill) =>
         `<path ${fill ? `fill="${fill}"` : `class="${k}"`} d="${seg(...r, a + g, a + 15 - g)}"/>`,
       halo = c => (i ? '' : `;paint-order:stroke;stroke:${c};stroke-width:5px;stroke-linejoin:round`);
@@ -37,26 +37,26 @@ function wheel(M, sel) {
       const [X, Y] = P(r, m);
       return `<text x="${X.toFixed(1)}" y="${(Y + f * 0.35).toFixed(1)}" class="${c}" font-size="${f}" style="${st}${halo(bg)}">${txt}</text>`;
     };
-    const rk = 'r' + rainLvl(x.pop),
-      wk = 'wd' + windLvl(x.wind),
+    const rk = 'r' + rainChanceLevel(x.pop),
+      wk = 'wd' + windLevel(x.wind),
       [X, Y] = P(187, m),
       [U, V] = P(96.5, m);
     o +=
       `<g class="hr${sel === i ? ' sel' : ''}" data-i="${i}">` +
-      (x.sky == null ? box(R.sky, 'r0') : box(R.sky, 's' + skyLvl(x.sky))) +
-      (lit && x.uv >= 2.5 ? box(R.hour, '', uvB(x.uv)[3]) : box(R.hour, lit ? 'day' : 'nite')) +
+      (x.sky == null ? box(R.sky, 'r0') : box(R.sky, 's' + cloudLevel(x.sky))) +
+      (lit && x.uv >= 2.5 ? box(R.hour, '', uvBandOf(x.uv)[3]) : box(R.hour, lit ? 'day' : 'nite')) +
       box(R.rain, x.pop >= 10 ? rk : 'r0') +
       box(R.temp, '', b[2]) +
       box(R.wind, wk) +
       (i ? '' : hand) +
       `<g transform="translate(${(X - 8).toFixed(1)} ${(Y - 8).toFixed(1)})">${skyI(x.sky, !lit, 16)}</g>` +
       (lit && x.uv >= 2.5
-        ? t(165.5, hr(x.h, 1), 'hu', 12, uvB(x.uv)[3], 'fill:' + uvB(x.uv)[4])
+        ? t(165.5, hr(x.h, 1), 'hu', 12, uvBandOf(x.uv)[3], 'fill:' + uvBandOf(x.uv)[4])
         : t(165.5, hr(x.h, 1), lit ? 'hd' : 'hn', 12, lit ? 'var(--day)' : 'var(--nite)')) +
       (x.pop >= 10 || x.pop == null
-        ? t(142.5, val(x.pop, '%'), 'rt' + rainLvl(x.pop), 11.5, `var(--${rk})`)
+        ? t(142.5, val(x.pop, '%'), 'rt' + rainChanceLevel(x.pop), 11.5, `var(--${rk})`)
         : '') +
-      t(117, dgs(x.t), 'tt', 14, b[2], 'font-weight:700;fill:' + inkOn(b[2])) +
+      t(117, degreesText(x.t), 'tt', 14, b[2], 'font-weight:700;fill:' + inkOnColor(b[2])) +
       arrow(U.toFixed(1), V.toFixed(1), x.dir, x.wind, 0.72) +
       t(
         85.8,
@@ -73,7 +73,7 @@ function wheel(M, sel) {
       `<path class="hit" d="${seg(80, 198, a, a + 15)}"/></g>`;
   }
   const c = sel != null ? M.n24[sel] : M.cur,
-    b = band(c.t);
+    b = tempBandOf(c.t);
   const [ux, uy] = P(OUT, Math.max(na, -179.7)); // at midnight itself a full circle would start where it ends, and not draw
   o += `<path class="until" d="M${ux.toFixed(1)} ${uy.toFixed(1)}A${OUT} ${OUT} 0 ${na < 0 ? 1 : 0} 1 200 ${200 + OUT}v-6"/>`;
   o += `<circle class="handb" cx="${x1}" cy="${y1}" r="4.5"/>`;
@@ -84,12 +84,18 @@ function wheel(M, sel) {
     o += C(
       134,
       11.5,
-      on ? `Adjusted from ${dgs(c.was)}` : M.obs ? (M.obs.est ? 'Estimated' : 'Measured') : 'Forecast',
+      on
+        ? `Adjusted from ${degreesText(c.was)}`
+        : M.obs
+          ? M.obs.est
+            ? 'Estimated'
+            : 'Measured'
+          : 'Forecast',
       'mid'
     );
   o +=
     C(149, 14, on ? `${day(c.d)}, ${hr(c.h)}` : `${day(M.nd)}, ${clock(M.nh)}`, 'mid') +
-    `<text x="${CELS ? 200 : 204}" y="201" font-size="58" font-weight="700" style="fill:${tint(b)}">${dgs(c.t)}${CELS ? '<tspan font-size="26">C</tspan>' : ''}</text>` +
+    `<text x="${SHOW_CELSIUS ? 200 : 204}" y="201" font-size="58" font-weight="700" style="fill:${bandTextColor(b)}">${degreesText(c.t)}${SHOW_CELSIUS ? '<tspan font-size="26">C</tspan>' : ''}</text>` +
     C(222, 18, b[1], '', 700) +
     C(
       241,
@@ -97,12 +103,12 @@ function wheel(M, sel) {
       on
         ? c.feels != null
           ? c.uv >= 0.5
-            ? `Feels ${dgs(c.fx)}, UV ${Math.round(c.uv)}`
-            : `Feels like ${dgs(c.fx)}`
+            ? `Feels ${degreesText(c.fx)}, UV ${Math.round(c.uv)}`
+            : `Feels like ${degreesText(c.fx)}`
           : c.sky == null
             ? ''
-            : `${SKY[skyLvl(c.sky)]} sky`
-        : `High ${dgs(Math.max(M.hiH.t, M.cur.t))}, low ${dgs(Math.min(M.loH.t, M.cur.t))}`,
+            : `${CLOUD_WORDS[cloudLevel(c.sky)]} sky`
+        : `High ${degreesText(Math.max(M.hiH.t, M.cur.t))}, low ${degreesText(Math.min(M.loH.t, M.cur.t))}`,
       'mid'
     ) +
     C(258, 14, c.wind == null ? 'Wind –' : `${c.dir || ''} ${c.wind} mph`, 'wtx', 700);

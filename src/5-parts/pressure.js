@@ -37,7 +37,7 @@ function baroCard(M) {
   return foldSec(
     'baro',
     'Air pressure',
-    `<div class="bar0"><b>${prN(z.now[1])}</b><small>${CELS ? 'millibars' : `inches<br>${Math.round(z.now[1])} mb`}</small>${z.word ? `<span>${baroWay(z.d3)}${z.word}</span>` : ''}</div><p class="bsay">${baroSay(z)}</p>${svg}<p class="cap">${z.has ? `Measured at ${clock(q.h + q.m / 60)}, ${away(M.stn.mi)} away.${z.F.length ? ' The dots are a computer forecast.' : ' The forecast line didn’t come through.'}` : 'A computer forecast. No station nearby has a fresh reading.'}</p>`,
+    `<div class="bar0"><b>${prN(z.now[1])}</b><small>${SHOW_CELSIUS ? 'millibars' : `inches<br>${Math.round(z.now[1])} mb`}</small>${z.word ? `<span>${baroWay(z.d3)}${z.word}</span>` : ''}</div><p class="bsay">${baroSay(z)}</p>${svg}<p class="cap">${z.has ? `Measured at ${clock(q.h + q.m / 60)}, ${away(M.stn.mi)} away.${z.F.length ? ' The dots are a computer forecast.' : ' The forecast line didn’t come through.'}` : 'A computer forecast. No station nearby has a fresh reading.'}</p>`,
     prS(z.now[1]) + (z.word ? ', ' + z.word.toLowerCase() : '')
   );
 }
@@ -46,7 +46,7 @@ function pressCurve(M, W = 360, Hh = 84) {
   const z = pressOf(M);
   if (!z || z.F.length < 6)
     return M.metErr ? '<div class="cv"><h3>Air pressure<span>no answer right now</span></h3></div>' : '';
-  const H = M.H.slice(0, HRS),
+  const H = M.H.slice(0, HOURS_AHEAD),
     n = H.length,
     P = H.map((x, i) => (i ? z.at(x.ms) : z.now[1])),
     K = P.map((v, i) => [i, v]).filter(p => p[1] != null),
@@ -61,5 +61,5 @@ function pressCurve(M, W = 360, Hh = 84) {
     t = (p, d) =>
       `<text class="pk" x="${Math.min(Math.max(X(p[0]), 18), W - 18).toFixed(1)}" y="${(Y(p[1]) + d).toFixed(1)}">${prN(p[1])}</text>`,
     end = X(K[K.length - 1][0]);
-  return `<div class="cv"><h3>Air pressure<span>${prS(z.now[1])} now${z.word ? ', ' + z.word.toLowerCase() : ''}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="Air pressure, next ${HRS} hours, from ${prS(lo[1])} to ${prS(hi[1])}">${W - end < 12 ? '' : `<rect class="nay" x="${end.toFixed(1)}" y="6" width="${(W - end).toFixed(1)}" height="${Hh - 6}" rx="4"/>`}${axisOf(H, W, Hh)}<path class="kp li" d="M${K.map(p => X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('L')}"/>${t(hi, -6)}${hi[1] - lo[1] >= 1.5 ? t(lo, Hh < 50 ? 12 : 15) : ''}</svg></div>`;
+  return `<div class="cv"><h3>Air pressure<span>${prS(z.now[1])} now${z.word ? ', ' + z.word.toLowerCase() : ''}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="Air pressure, next ${HOURS_AHEAD} hours, from ${prS(lo[1])} to ${prS(hi[1])}">${W - end < 12 ? '' : `<rect class="nay" x="${end.toFixed(1)}" y="6" width="${(W - end).toFixed(1)}" height="${Hh - 6}" rx="4"/>`}${axisOf(H, W, Hh)}<path class="kp li" d="M${K.map(p => X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('L')}"/>${t(hi, -6)}${hi[1] - lo[1] >= 1.5 ? t(lo, Hh < 50 ? 12 : 15) : ''}</svg></div>`;
 }

@@ -109,7 +109,7 @@ function moonView(ms, at, tz, sel, on = ['moon', 'orbit', 'cal'], bare) {
       `<div class="morb">${foldSec('orbit', 'Why the Moon looks that way', `${orbit(p)}<p class="cap why">${WHY.find(w => p.age < w[0])[1]}</p>`)}</div>`,
     cal: () => {
       const N = nextPhases(ms);
-      return `<div class="mcal">${foldSec('phases', 'Next Moon phases', `<div class="nx">${N.map(x => `<div>${moonI(x.k * 90, 38)}<b>${x.n}</b><span>${dd(x.ms).slice(0, 3)}, ${md(x.ms)}</span></div>`).join('')}</div>`, `${N[0].n} ${md(N[0].ms)}`)}${foldSec('weeks', 'Five weeks', `<div class="cal">${DOW.map(d => `<i>${d}</i>`).join('')}${cal}</div>`)}</div>`;
+      return `<div class="mcal">${foldSec('phases', 'Next Moon phases', `<div class="nx">${N.map(x => `<div>${moonI(x.k * 90, 38)}<b>${x.n}</b><span>${dd(x.ms).slice(0, 3)}, ${md(x.ms)}</span></div>`).join('')}</div>`, `${N[0].n} ${md(N[0].ms)}`)}${foldSec('weeks', 'Five weeks', `<div class="cal">${SHORT_DAY_NAMES.map(d => `<i>${d}</i>`).join('')}${cal}</div>`)}</div>`;
     }
   };
   const h = on.map(k => O[k]()).join('');

@@ -39,6 +39,8 @@ The code is in `src/`, in the order the data moves. Each folder has one job and 
 - `build.py` joins the stage folders in number order, and the files inside each in name order, into one script.
 - Order only matters while the page loads: a table built from another sorts after it, and `7-shell/9-start.js` stays last.
 - Never edit `index.html`, `sw.js` or `manifest.webmanifest` at the top of the repo. Change `src/` and build.
+- Write code to be read: short lines, full names, a comment that says why. Format with `npx prettier --write "src/[1-7]-*/*.js"`.
+- The page carries the script as written. Nothing shrinks it.
 
 ## Commands
 
@@ -54,6 +56,6 @@ says what changed for the reader, push to `main`, and wait for GitHub's run of t
 
 ## Known leftovers
 
-- The code is still written compactly. Moving it into stages changed no code; a readable rewrite is a later pass.
-- Some functions in `1-sources` still tidy their own answer. Splitting them belongs to that rewrite.
+- Full names are done for the core tables (bands, limits, words, parts). Other stages still have short names.
+- Some functions in `1-sources` still tidy their own answer, and some long functions do more than one job.
 - `styles` is five files in a fixed order, not one per part: the order decides which rule wins.

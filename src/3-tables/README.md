@@ -4,7 +4,7 @@
 - **Writes:** named tables, and the small functions that look a value up in them or check a table a reader saved.
 - **Checked by:** "bands change, save and reset" and "damaged saved data" in `tools/check.py`.
 
-A number or word that decides a colour, a step, a label or a limit belongs here, once. Files are joined in
+Names here are written in full (`DEFAULT_TEMP_BANDS`, `WIND_STARTS`, `HOURS_AHEAD`). A number or word that decides a colour, a step, a label or a limit belongs here, once. Files are joined in
 name order, so a table built from another table must sort after it (`icons.js` after `activities.js` and `house-jobs.js`).
 
 | File | What it holds |

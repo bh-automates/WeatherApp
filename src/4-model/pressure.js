@@ -1,7 +1,7 @@
 // ---- the wider view: air pressure, the weather map, gusts and direction, how today compares, more numbers, and clouds ----
 // Everything here comes from other places than the forecast itself, each asked for on its own, so none of them can hold it up.
-const prN = mb => (CELS ? String(Math.round(mb)) : (mb * 0.02953).toFixed(2)),
-  prU = () => (CELS ? ' mb' : ' in'),
+const prN = mb => (SHOW_CELSIUS ? String(Math.round(mb)) : (mb * 0.02953).toFixed(2)),
+  prU = () => (SHOW_CELSIUS ? ' mb' : ' in'),
   prS = mb => prN(mb) + prU();
 function metAt(m, ms, f = 'p') {
   if (!m) return null;
@@ -32,7 +32,7 @@ function pressOf(M) {
     },
     F = [];
   if (M.met)
-    for (let t = Math.ceil((now[0] + 6e5) / 36e5) * 36e5; t <= now[0] + HRS * 36e5; t += 36e5) {
+    for (let t = Math.ceil((now[0] + 6e5) / 36e5) * 36e5; t <= now[0] + HOURS_AHEAD * 36e5; t += 36e5) {
       const v = at(t);
       if (v == null) break;
       F.push([t, v]);

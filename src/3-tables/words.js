@@ -1,4 +1,4 @@
-const CARD = [
+const COMPASS_POINTS = [
   'N',
   'NNE',
   'NE',
@@ -16,7 +16,7 @@ const CARD = [
   'NW',
   'NNW'
 ];
-const DEG = {
+const COMPASS_DEGREES = {
   N: 0,
   NNE: 22.5,
   NE: 45,
@@ -34,9 +34,9 @@ const DEG = {
   NW: 315,
   NNW: 337.5
 };
-const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const SHORT_DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // ---- looking ahead: the best time outside today, tomorrow and this weekend ----
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
-  wkd = d => new Date(d + 'T12:00Z').getUTCDay(),
-  nm = d => DAYS[wkd(d)],
-  Cap = s => s[0].toUpperCase() + s.slice(1);
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  weekdayOf = d => new Date(d + 'T12:00Z').getUTCDay(),
+  dayNameOf = d => DAY_NAMES[weekdayOf(d)],
+  capitalize = s => s[0].toUpperCase() + s.slice(1);

@@ -21,7 +21,7 @@ function uvCard(M) {
     pk = top0(L),
     nx = now ? top0(left) : pk,
     gone = now && nx !== pk && pk.uv - nx.uv >= 0.5,
-    b = uvB(nx.uv),
+    b = uvBandOf(nx.uv),
     R = Math.round,
     hot = (now ? left : L).filter(x => x.uv >= 2.5),
     w = now ? 'today' : 'tomorrow',
@@ -61,8 +61,8 @@ function uvCard(M) {
 }
 const uvAt = (M, x) => (M.uv ? (M.uv.v[Math.round((x.ms - M.uv.t) / 36e5)] ?? null) : null);
 const uvBands = (W, Hh, top, Y) =>
-  UVB.filter(b => b[0] - 0.5 < top).map((b, i) => {
-    const y0 = Math.max(Y(UVB[i + 1] ? UVB[i + 1][0] - 0.5 : 99), 6),
+  UV_BANDS.filter(b => b[0] - 0.5 < top).map((b, i) => {
+    const y0 = Math.max(Y(UV_BANDS[i + 1] ? UV_BANDS[i + 1][0] - 0.5 : 99), 6),
       y1 = Y(b[0] ? b[0] - 0.5 : 0);
     return {
       n: b[1],
@@ -73,7 +73,7 @@ const uvBands = (W, Hh, top, Y) =>
   });
 // the same over the next 96 hours, on 5 days, with each day's highest
 function uvCurve(M, W = 360, Hh = 84) {
-  const H = M.H.slice(0, HRS),
+  const H = M.H.slice(0, HOURS_AHEAD),
     n = H.length,
     V = H.map(x => x.uv);
   if (!V.some(v => v != null))
@@ -94,9 +94,9 @@ function uvCurve(M, W = 360, Hh = 84) {
     d0 = M.days[0] && M.days[0].uv,
     today =
       d0 >= 0.5
-        ? `up to ${Math.round(d0)} today, ${uvB(d0)[1].toLowerCase()}`
+        ? `up to ${Math.round(d0)} today, ${uvBandOf(d0)[1].toLowerCase()}`
         : M.days[1] && M.days[1].uv != null
-          ? `up to ${Math.round(M.days[1].uv)} tomorrow, ${uvB(M.days[1].uv)[1].toLowerCase()}`
+          ? `up to ${Math.round(M.days[1].uv)} tomorrow, ${uvBandOf(M.days[1].uv)[1].toLowerCase()}`
           : '';
   const free = (x0, x1, y) =>
       !P.some(q => q[0] > x0 - 3 && q[0] < x1 + 3 && q[1] > y - 13 && q[1] < y + 5) &&
@@ -110,5 +110,5 @@ function uvCurve(M, W = 360, Hh = 84) {
       return q ? `<text class="bn" x="${f(q[0])}" y="${f(q[1])}">${b.n}</text>` : '';
     },
     B = uvBands(end, Hh, top, Y);
-  return `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="UV index, next ${HRS} hours, highest ${Math.round(hi)}, ${uvB(hi)[1].toLowerCase()}">${B.map(b => b.box).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>`}${axisOf(H, W, Hh)}${B.map(name).join('')}<path class="ka li" d="M${P.map(p => p.map(f).join(' ')).join('L')}"/>${D.map(q => `<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</svg></div>`;
+  return `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="UV index, next ${HOURS_AHEAD} hours, highest ${Math.round(hi)}, ${uvBandOf(hi)[1].toLowerCase()}">${B.map(b => b.box).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>`}${axisOf(H, W, Hh)}${B.map(name).join('')}<path class="ka li" d="M${P.map(p => p.map(f).join(' ')).join('L')}"/>${D.map(q => `<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</svg></div>`;
 }

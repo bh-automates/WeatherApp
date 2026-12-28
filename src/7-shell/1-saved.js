@@ -37,9 +37,9 @@ const saved = store.get(),
     dark: 0,
     look: ['light', 'dark'].includes(saved.look) ? saved.look : 'auto',
     amt: { rain: !saved.amt || saved.amt.rain !== false, snow: !saved.amt || saved.amt.snow !== false },
-    bands: cleanBands(saved.bands),
-    wb: cleanStarts(saved.wb, 99),
-    sb: cleanStarts(saved.sb, 100),
+    bands: cleanTempBands(saved.bands),
+    wb: cleanBandStarts(saved.wb, 99),
+    sb: cleanBandStarts(saved.sb, 100),
     home: saved.home === true,
     first: saved.first === true,
     ed: saved.ed !== false,
@@ -58,16 +58,16 @@ const saved = store.get(),
           'phases',
           'weeks',
           'look',
-          ...GRP.map(g => g[0]),
+          ...CHART_GROUPS.map(g => g[0]),
           ...SKYK
         ].filter(
           k =>
             saved.shut.includes(k) ||
             (k == 'nums' && !(saved.fk > 1)) ||
-            (!(saved.fk > 2) && GSHUT.includes(k)) ||
+            (!(saved.fk > 2) && GROUPS_SHUT_AT_FIRST.includes(k)) ||
             (!(saved.fk > 3) && SKYK.includes(k))
         )
-      : (saved.icons === false ? ['good'] : []).concat('nums', GSHUT, SKYK),
+      : (saved.icons === false ? ['good'] : []).concat('nums', GROUPS_SHUT_AT_FIRST, SKYK),
     act7: saved.act7 !== false,
     job: cleanJob(saved.job),
     done: saved.done && typeof saved.done == 'object' ? saved.done : {},
@@ -86,8 +86,8 @@ const saved = store.get(),
     wday: 0,
     wl: 'fronts'
   };
-S.off = known(saved.off);
-S.myOff = known(saved.myOff);
+S.off = knownPartKeys(saved.off);
+S.myOff = knownPartKeys(saved.myOff);
 if (Array.isArray(saved.ord)) {
   const mv = (old, now) => {
     const L = saved.ord.filter(x => old.includes(x)),
@@ -102,21 +102,21 @@ if (Array.isArray(saved.ord)) {
         ...saved.ord.slice(i + L.length)
       ];
   }; // parts left in their old order move to the new one
-  if (!(saved.fk > 2)) mv(['air', 'uv', 'amt', 'pop', 'temp', 'wind', 'press'], CHARTS);
+  if (!(saved.fk > 2)) mv(['air', 'uv', 'amt', 'pop', 'temp', 'wind', 'press'], CHART_KEYS);
   if (!(saved.fk > 3))
     mv(['moon', 'orbit', 'clouds', 'cal', 'sky'], ['clouds', 'moon', 'orbit', 'cal', 'sky']);
 }
-S.ord = Array.isArray(saved.ord) ? [...new Set(saved.ord.filter(x => ALL.includes(x)))] : [];
-ALL.forEach((x, i) => {
-  if (!S.ord.includes(x)) S.ord.splice(i ? S.ord.indexOf(ALL[i - 1]) + 1 : 0, 0, x);
+S.ord = Array.isArray(saved.ord) ? [...new Set(saved.ord.filter(x => ALL_PART_KEYS.includes(x)))] : [];
+ALL_PART_KEYS.forEach((x, i) => {
+  if (!S.ord.includes(x)) S.ord.splice(i ? S.ord.indexOf(ALL_PART_KEYS[i - 1]) + 1 : 0, 0, x);
 });
 // a part that is new since you last looked goes after the one it follows here
 S.noTab = Array.isArray(saved.noTab) ? [0, 1, 2, 3, 4, 5].filter(i => saved.noTab.includes(i)) : [];
 if (S.noTab.length > 5) S.noTab = [];
-if (S.bands) TEMP = S.bands;
-if (S.wb) WINDB = S.wb;
-if (S.sb) SKYB = S.sb;
-CELS = S.c;
+if (S.bands) TEMP_BANDS = S.bands;
+if (S.wb) WIND_STARTS = S.wb;
+if (S.sb) CLOUD_STARTS = S.sb;
+SHOW_CELSIUS = S.c;
 SHUT = S.shut;
 if (S.at >= S.places.length) S.at = 0;
 const here = () => S.places[S.at],

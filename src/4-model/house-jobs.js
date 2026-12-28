@@ -1,5 +1,5 @@
-const dayWord = (M, d) => (d == M.nd ? 'today' : d == nextDate(M.nd) ? 'tomorrow' : nm(d)),
-  onDay = (M, d) => (d == M.nd || d == nextDate(M.nd) ? dayWord(M, d) : 'on ' + nm(d));
+const dayWord = (M, d) => (d == M.nd ? 'today' : d == nextDate(M.nd) ? 'tomorrow' : dayNameOf(d)),
+  onDay = (M, d) => (d == M.nd || d == nextDate(M.nd) ? dayWord(M, d) : 'on ' + dayNameOf(d));
 const outRuns = (M, o) => wins(M, rules({ ...o, lim: o.lim || {} }, 'walk'), o.air, M.H.length),
   longest = q => q.slice().sort((x, y) => y.e - y.a - (x.e - x.a))[0],
   runOn = (R, d) => longest(R.filter(r => r.d == d));
@@ -7,7 +7,7 @@ const degs = (M, r) => {
     const T = M.H.slice(r.a, r.e).map(x => x.t),
       l = min(T),
       h = max(T);
-    return h - l < 4 ? dgs(h) : dg(l) + '–' + dgs(h);
+    return h - l < 4 ? degreesText(h) : shownDegrees(l) + '–' + degreesText(h);
   },
   spanN = r => (r.a == 0 ? 'now ' : '') + span2(r);
 // the forecast for a day counts as known once it reaches late afternoon
@@ -26,13 +26,13 @@ function whyNot(M, o, d) {
     [x => M.stop && M.stop.some(s => !s.wet && x.ms + 36e5 > s.from && x.ms < s.to), () => 'Storm warning'],
     [
       x => x.pop > r.p || x.kind == 'storms',
-      () => `${Cap(k)} ${P.pop >= 60 ? 'likely' : 'possible'}, ${P.pop}% around ${hr(P.h)}`
+      () => `${capitalize(k)} ${P.pop >= 60 ? 'likely' : 'possible'}, ${P.pop}% around ${hr(P.h)}`
     ],
     [
       x => f(x) < r.f[0],
-      () => (fm < r.f[0] ? `Too cold, feels like ${dgs(fm)} at best` : 'Too cold for long')
+      () => (fm < r.f[0] ? `Too cold, feels like ${degreesText(fm)} at best` : 'Too cold for long')
     ],
-    [x => f(x) > r.f[1], () => `Too hot, feels like up to ${dgs(fm)}`],
+    [x => f(x) > r.f[1], () => `Too hot, feels like up to ${degreesText(fm)}`],
     [x => x.wind > r.w[1], () => `Too windy, up to ${max(H.map(x => x.wind))} mph`],
     [x => x.air > o.air, () => 'Unhealthy air']
   ]
@@ -88,7 +88,7 @@ function jobsFor(M, o) {
       deep ? 'Put down ice melt for deep cold' : 'Put salt down',
       'Before ' + at(x),
       deep
-        ? `It falls to ${dgs(lowOver(sa, sa + 12))}, and plain rock salt stops working near ${dgs(15)}.`
+        ? `It falls to ${degreesText(lowOver(sa, sa + 12))}, and plain rock salt stops working near ${degreesText(15)}.`
         : x.kind == 'freezing rain'
           ? 'Freezing rain is likely, and salt keeps steps and walks from icing over.'
           : 'A thin layer under the snow keeps it from sticking.',
@@ -128,8 +128,8 @@ function jobsFor(M, o) {
     add(
       'shovel',
       'Clear the drive',
-      d == M.nd ? 'This morning' : `By ${d == tm ? 'tomorrow' : nm(d)} morning`,
-      `${inches(s2, inch)}, ${done ? 'which has ended' : `ending around ${at(x)}`}.${c <= 20 && s2.e < H.length ? ` It hardens as it falls to ${dgs(c)}.` : ''}`,
+      d == M.nd ? 'This morning' : `By ${d == tm ? 'tomorrow' : dayNameOf(d)} morning`,
+      `${inches(s2, inch)}, ${done ? 'which has ended' : `ending around ${at(x)}`}.${c <= 20 && s2.e < H.length ? ` It hardens as it falls to ${degreesText(c)}.` : ''}`,
       H[s2.a].ms,
       end(s2.e),
       Date.parse(d + 'T14:00Z'),
@@ -155,9 +155,9 @@ function jobsFor(M, o) {
             ? 'Tonight'
             : q < M.nd
               ? 'This morning'
-              : nm(q) + ' night'
-          : Cap(W(x.d)),
-      `Down to ${dgs(lo)}. Pipes on outside walls can freeze.`,
+              : dayNameOf(q) + ' night'
+          : capitalize(W(x.d)),
+      `Down to ${degreesText(lo)}. Pipes on outside walls can freeze.`,
       x.ms,
       end(e),
       x.ms,
@@ -190,12 +190,13 @@ function jobsFor(M, o) {
       else R.push({ a: i, e: i + 1, d: x.d, h: x.h });
     });
     const b =
-      longest(R.filter(r => r.e - r.a >= 3 && wkd(r.d) % 6 == 0)) || longest(R.filter(r => r.e - r.a >= 2)); // a weekend day first, since that is when most people are free
+      longest(R.filter(r => r.e - r.a >= 3 && weekdayOf(r.d) % 6 == 0)) ||
+      longest(R.filter(r => r.e - r.a >= 2)); // a weekend day first, since that is when most people are free
     if (b)
       add(
         'mow',
         'Mow the lawn',
-        `${Cap(W(b.d))} ${spanN({ ...b, a: b.a - i0, e: b.e - i0 })}`,
+        `${capitalize(W(b.d))} ${spanN({ ...b, a: b.a - i0, e: b.e - i0 })}`,
         `${b.a == i0 ? 'The grass is dry now' : 'The dew is gone by then'}, and rain ${onDay(M, H[r1.a].d)} leaves it wet.`,
         H[i0].ms,
         H[r1.a].ms,
@@ -253,7 +254,7 @@ function jobsFor(M, o) {
       add(
         'paint',
         'Paint or stain outside',
-        Cap(W(p.d)),
+        capitalize(W(p.d)),
         'Two dry days before it, one after, and mild air.',
         H[a].ms,
         H[a].ms + 24 * H1,
@@ -324,14 +325,14 @@ function saverJobs(M, L, off) {
         r.a == 0
           ? `Now${r.e < H.length ? `, until ${hr(z.h)}${z.d == M.nd ? '' : ' ' + W(z.d)}` : ''}`
           : nite && r.e - r.a < 16
-            ? `${r.d == M.nd ? 'Tonight' : Cap(W(r.d)) + ' night'} ${span2(r)}`
-            : `${Cap(W(r.d))} ${r.e - r.a >= 16 ? 'from ' + hr(r.h) : span2(r)}`,
-      range = min(T) == max(T) ? dgs(T[0]) : `${dg(min(T))} to ${dgs(max(T))}`;
+            ? `${r.d == M.nd ? 'Tonight' : capitalize(W(r.d)) + ' night'} ${span2(r)}`
+            : `${capitalize(W(r.d))} ${r.e - r.a >= 16 ? 'from ' + hr(r.h) : span2(r)}`,
+      range = min(T) == max(T) ? degreesText(T[0]) : `${shownDegrees(min(T))} to ${degreesText(max(T))}`;
     add(
       'fresh',
       'Open the windows',
       by,
-      `${Cap(range)} and dry${clean(r) ? '' : ', with clean air'}.${cool ? ` Close them by ${hr(z.h)}, before it heats up to ${dgs(hot)}, and the AC can rest.` : ' Fresh air, and no heat or AC needed.'}${clean(r)}`,
+      `${capitalize(range)} and dry${clean(r) ? '' : ', with clean air'}.${cool ? ` Close them by ${hr(z.h)}, before it heats up to ${degreesText(hot)}, and the AC can rest.` : ' Fresh air, and no heat or AC needed.'}${clean(r)}`,
       H[r.a].ms,
       end(r.e),
       H[r.a].ms,
@@ -348,8 +349,8 @@ function saverJobs(M, L, off) {
       add(
         'fresh',
         'Air the house out for 10 minutes',
-        b.i == 0 ? 'Now' : `${Cap(W(d))} around ${hr(b.x.h)}`,
-        `The mildest dry hour, ${dgs(b.x.t)}${b.x.air == null ? '' : ' with clean air'}. A short, wide-open airing freshens the rooms and loses little heat.${b.x.air == null ? ' Air quality isn’t known right now.' : ''}`,
+        b.i == 0 ? 'Now' : `${capitalize(W(d))} around ${hr(b.x.h)}`,
+        `The mildest dry hour, ${degreesText(b.x.t)}${b.x.air == null ? '' : ' with clean air'}. A short, wide-open airing freshens the rooms and loses little heat.${b.x.air == null ? ' Air quality isn’t known right now.' : ''}`,
         b.x.ms,
         b.x.ms + 3 * H1,
         b.x.ms,
@@ -373,8 +374,8 @@ function saverJobs(M, L, off) {
       add(
         'shut',
         'Close the blinds on the sunny side',
-        d == M.nd && M.nh >= 9 ? 'Now, until evening' : `${Cap(W(d))} by ${hr(a.h)}`,
-        `Sun through the glass adds heat on a ${dgs(h)} day. Save the oven and dryer for the evening.`,
+        d == M.nd && M.nh >= 9 ? 'Now, until evening' : `${capitalize(W(d))} by ${hr(a.h)}`,
+        `Sun through the glass adds heat on a ${degreesText(h)} day. Save the oven and dryer for the evening.`,
         a.ms,
         D[D.length - 1].ms + H1,
         a.ms,
@@ -386,8 +387,8 @@ function saverJobs(M, L, off) {
       add(
         'sunin',
         'Open the curtains on the sunny side',
-        `${Cap(W(d))} ${span2({ a: d == M.nd && S[0] === M.H[0] ? 0 : 1, e: (d == M.nd && S[0] === M.H[0] ? 0 : 1) + S[S.length - 1].h - S[0].h + 1, h: S[0].h })}`,
-        `Free heat from the sun on a ${dgs(h)} day. Close them by ${clock(M.sun[1])} to keep it in.`,
+        `${capitalize(W(d))} ${span2({ a: d == M.nd && S[0] === M.H[0] ? 0 : 1, e: (d == M.nd && S[0] === M.H[0] ? 0 : 1) + S[S.length - 1].h - S[0].h + 1, h: S[0].h })}`,
+        `Free heat from the sun on a ${degreesText(h)} day. Close them by ${clock(M.sun[1])} to keep it in.`,
         S[0].ms,
         S[S.length - 1].ms + H1,
         S[0].ms,
@@ -399,7 +400,7 @@ function saverJobs(M, L, off) {
     add(
       'leak',
       'Look for drafts',
-      V.a == 0 ? `Now, until ${hr((V.h + V.e - V.a) % 24)}` : `${Cap(W(V.d))} ${span2(V)}`,
+      V.a == 0 ? `Now, until ${hr((V.h + V.e - V.a) % 24)}` : `${capitalize(W(V.d))} ${span2(V)}`,
       `Cold wind up to ${max(H.slice(V.a, V.e).map(x => x.wind))} mph shows the leaks. Feel around windows, doors and outlets, and seal what you find.`,
       H[V.a].ms,
       end(V.e),

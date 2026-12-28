@@ -54,10 +54,10 @@ function aboutOf(M, k, o) {
     uvd: () => [
       'UV today',
       'How strong the sun’s burning rays are, with the clouds in the forecast counted in. ' +
-        UVB.slice(1)
+        UV_BANDS.slice(1)
           .map(
             (b, i) =>
-              `${b[0]} ${UVB[i + 2] ? 'to ' + (UVB[i + 2][0] - 1) : 'and up'} is ${b[1].toLowerCase()}`
+              `${b[0]} ${UV_BANDS[i + 2] ? 'to ' + (UV_BANDS[i + 2][0] - 1) : 'and up'} is ${b[1].toLowerCase()}`
           )
           .join(', ') +
         '. Snow, sand and water bounce more of it at you. After sunset it shows tomorrow.'
@@ -84,7 +84,7 @@ function aboutOf(M, k, o) {
     ],
     press: () => [
       'Air pressure on 5 days',
-      `A computer forecast, moved to meet what the nearest station measures now. The average is ${CELS ? '1013 millibars' : '29.92 inches'}. A dip often means a front or a storm is passing, and a climb means it’s clearing out.`
+      `A computer forecast, moved to meet what the nearest station measures now. The average is ${SHOW_CELSIUS ? '1013 millibars' : '29.92 inches'}. A dip often means a front or a storm is passing, and a climb means it’s clearing out.`
     ],
     baro: () => [
       'Air pressure',
@@ -98,7 +98,7 @@ function aboutOf(M, k, o) {
     ],
     nums: () => [
       'More numbers',
-      `Measured at the nearest airport station${M.stn ? `, ${away(M.stn.mi)} away` : ''}, apart from gusts and severe storms, which are forecasts. Dew point says how humid it feels better than humidity does: under ${dgs(50)} is dry, and over ${dgs(65)} is sticky.`
+      `Measured at the nearest airport station${M.stn ? `, ${away(M.stn.mi)} away` : ''}, apart from gusts and severe storms, which are forecasts. Dew point says how humid it feels better than humidity does: under ${degreesText(50)} is dry, and over ${degreesText(65)} is sticky.`
     ],
     clouds: () => [
       'Clouds',
@@ -106,7 +106,7 @@ function aboutOf(M, k, o) {
     ],
     seven: () => [
       '7 days by time of day',
-      `${partsText(M)} Wind is the strongest, and rain or snow the highest chance, in each part.${M.uv ? ' UV by the day’s name is that day’s highest. The forecast for it reaches about five days, so the last days have none.' : ''} Two arrows mean wind over ${WINDB[0]} mph.${dash ? ' A dash fills in at weather.gov’s next update.' : ''}${o.icons && o.act7 ? '</p><p><b>Good to do:</b> everything that fits at some point that day. ' + icon.replace('an icon for its name', 'a day’s icons for their names') : ''}`
+      `${partsText(M)} Wind is the strongest, and rain or snow the highest chance, in each part.${M.uv ? ' UV by the day’s name is that day’s highest. The forecast for it reaches about five days, so the last days have none.' : ''} Two arrows mean wind over ${WIND_STARTS[0]} mph.${dash ? ' A dash fills in at weather.gov’s next update.' : ''}${o.icons && o.act7 ? '</p><p><b>Good to do:</b> everything that fits at some point that day. ' + icon.replace('an icon for its name', 'a day’s icons for their names') : ''}`
     ],
     heat: () => [
       'Heatmaps',

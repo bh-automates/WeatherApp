@@ -65,7 +65,7 @@ function cloudsOf(c) {
       S: S0,
       m,
       alt: m && m.alt,
-      name: !m ? 'Mostly clear' : Cap(CLD[m.k][0]) + (m.alt ? ` or ${CLD[m.alt][0]}` : '')
+      name: !m ? 'Mostly clear' : capitalize(CLD[m.k][0]) + (m.alt ? ` or ${CLD[m.alt][0]}` : '')
     };
   }
 }

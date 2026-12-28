@@ -1,19 +1,19 @@
 const axisOf = (H, W, Hh, y0 = 6) =>
   H.map((x, i) =>
-    x.h % 12 == 0 && i > 3 && i < HRS - 3
+    x.h % 12 == 0 && i > 3 && i < HOURS_AHEAD - 3
       ? `<path class="gl" d="M${(i / (H.length - 1)) * W} ${y0}V${Hh}"/><text x="${(i / (H.length - 1)) * W}" y="${Hh + 14}">${x.h ? 'Noon' : day(x.d)}</text>`
       : ''
   ).join('');
 const airHead = H => {
   const n = H[0];
   return n && n.air != null
-    ? `<span><b class="ki">${n.air}</b> now, ${airB(n.air)[1].toLowerCase()}</span>`
+    ? `<span><b class="ki">${n.air}</b> now, ${airBandOf(n.air)[1].toLowerCase()}</span>`
     : '';
 };
 const peakOf = H => H.reduce((a, x, i) => (x.air != null && (a < 0 || x.air > H[a].air) ? i : a), -1);
 // a line over the index's own bands; hours without a number are marked as not given, and no answer at all is said out loud
 function airCurve(M, W = 360, Hh = 84) {
-  const H = M.H.slice(0, HRS),
+  const H = M.H.slice(0, HOURS_AHEAD),
     p = peakOf(H);
   if (p < 0)
     return M.airErr ? '<div class="cv"><h3>Air quality<span>no answer right now</span></h3></div>' : '';
@@ -37,11 +37,11 @@ function airCurve(M, W = 360, Hh = 84) {
     up = Y(H[p].air) - 6,
     py = up < 15 ? Y(H[p].air) + 16 : up,
     P = runs.flat();
-  const B = AIRB.map((b, i) => ({
+  const B = AIR_BANDS.map((b, i) => ({
     n: b[1],
     c: b[2],
     a: i ? b[0] - 1 : 0,
-    z: AIRB[i + 1] ? AIRB[i + 1][0] - 1 : 500
+    z: AIR_BANDS[i + 1] ? AIR_BANDS[i + 1][0] - 1 : 500
   }))
     .filter(b => b.a < top)
     .map(b => ({ ...b, y0: Math.max(Y(b.z), 6), y1: Y(b.a) }));
@@ -62,5 +62,5 @@ function airCurve(M, W = 360, Hh = 84) {
     const s = at.find(q => free(q[0], q[0] + w, q[1]));
     return s ? `<text class="bn" x="${f(s[0])}" y="${f(s[1])}">${b.n}</text>` : '';
   };
-  return `<div class="cv"><h3>Air quality${airHead(H)}</h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="Air quality, next ${HRS} hours, highest ${H[p].air}, ${airB(H[p].air)[1].toLowerCase()}">${B.map(b => `<rect class="ab0" x="0" y="${f(b.y0)}" width="${f(end)}" height="${f(b.y1 - b.y0)}" fill="${b.c}"/>`).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>${W - end < 80 ? '' : `<text x="${f((end + W) / 2)}" y="${f(Hh / 2 + 8)}">Not given yet</text>`}`}${axisOf(H, W, Hh)}${B.map(name).join('')}${runs.map(q => `<path class="ka li" d="M${q.map(z => z.map(f).join(' ')).join('L')}"/>`).join('')}<text class="pk" x="${f(px)}" y="${f(py)}">${H[p].air}</text></svg></div>`;
+  return `<div class="cv"><h3>Air quality${airHead(H)}</h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="Air quality, next ${HOURS_AHEAD} hours, highest ${H[p].air}, ${airBandOf(H[p].air)[1].toLowerCase()}">${B.map(b => `<rect class="ab0" x="0" y="${f(b.y0)}" width="${f(end)}" height="${f(b.y1 - b.y0)}" fill="${b.c}"/>`).join('')}${W - end < 12 ? '' : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>${W - end < 80 ? '' : `<text x="${f((end + W) / 2)}" y="${f(Hh / 2 + 8)}">Not given yet</text>`}`}${axisOf(H, W, Hh)}${B.map(name).join('')}${runs.map(q => `<path class="ka li" d="M${q.map(z => z.map(f).join(' ')).join('L')}"/>`).join('')}<text class="pk" x="${f(px)}" y="${f(py)}">${H[p].air}</text></svg></div>`;
 }

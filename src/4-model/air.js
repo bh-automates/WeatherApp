@@ -1,12 +1,12 @@
 // the app's own heads-up, for the first stretch over 100 as far as the charts reach. A state's own air alert takes its place
 function airAlert(M) {
-  const H = M.H.slice(0, HRS),
+  const H = M.H.slice(0, HOURS_AHEAD),
     i = H.findIndex(x => x.air > 100);
   if (i < 0) return null;
   let e = i;
   while (e < H.length && H[e].air > 100) e++;
   const p = H.slice(i, e).reduce((a, x) => (x.air > a.air ? x : a)),
-    b = airB(p.air),
+    b = airBandOf(p.air),
     at = `${hr(p.h)}${p.d == M.nd ? ' today' : ' ' + day(p.d).slice(0, 3)}`,
     z = e < H.length ? `${hr(H[e].h)} ${day(H[e].d)}` : '',
     sm = i
@@ -22,7 +22,7 @@ function airAlert(M) {
     parts: [
       [
         'When',
-        `${i ? `From ${hr(H[i].h)} ${day(H[i].d)}` : 'Now'}${z ? ` until about ${z}` : `, through the next ${HRS} hours`}. Highest around ${at}, at ${p.air} (${b[1].toLowerCase()}).`
+        `${i ? `From ${hr(H[i].h)} ${day(H[i].d)}` : 'Now'}${z ? ` until about ${z}` : `, through the next ${HOURS_AHEAD} hours`}. Highest around ${at}, at ${p.air} (${b[1].toLowerCase()}).`
       ],
       [
         'What it means',

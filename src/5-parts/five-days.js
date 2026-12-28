@@ -54,11 +54,11 @@ function five(M, under = '') {
     sp = Math.max(hi - lo, 1),
     sun = D.some(x => x.uv != null);
   return `<section id="five"><h2>5 days</h2><div class="cols">${D.map((x, i) => {
-    const b = band(x.hi),
+    const b = tempBandOf(x.hi),
       up = t => 69 + ((t - lo) / sp) * 62,
       h = Math.round(up(x.hi));
-    return `<div class="c"><b>${i ? day(x.d) : 'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOn(b[2])}">${hill(M, x, up, h, deep(b[2]))}<strong>${dgs(x.hi)}</strong>${foot(x, b[2])}</div></div>${sun ? (x.uv == null ? '<span class="uvt no">–</span>' : uvTag(x.uv)) : ''}
-   <div class="rn"><i class="r${rainLvl(x.popD || 0)}"><em>Day</em>${x.popD == null ? '–' : x.popD + '%'}</i><i class="r${rainLvl(x.popN || 0)}"><em>Night</em>${x.popN == null ? '–' : x.popN + '%'}</i></div>${K.map(k => amtRow(k, x[k])).join('')}${skyPair(x)}
+    return `<div class="c"><b>${i ? day(x.d) : 'Today'}</b><div class="barw"><div class="bar" style="height:${h}px;background:${b[2]};color:${inkOnColor(b[2])}">${hill(M, x, up, h, deeperShade(b[2]))}<strong>${degreesText(x.hi)}</strong>${foot(x, b[2])}</div></div>${sun ? (x.uv == null ? '<span class="uvt no">–</span>' : uvTag(x.uv)) : ''}
+   <div class="rn"><i class="r${rainChanceLevel(x.popD || 0)}"><em>Day</em>${x.popD == null ? '–' : x.popD + '%'}</i><i class="r${rainChanceLevel(x.popN || 0)}"><em>Night</em>${x.popN == null ? '–' : x.popN + '%'}</i></div>${K.map(k => amtRow(k, x[k])).join('')}${skyPair(x)}
    <small>${arrowI(x.dir, x.wind, 14)}${val(x.wind)}${x.gust >= x.wind + 10 && x.gust >= 20 ? `<u> to ${x.gust}</u>` : ''}</small></div>`;
   }).join('')}</div>${under}${ns}</section>`;
 }

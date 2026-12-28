@@ -33,11 +33,11 @@ function resetTap(b) {
 // ---- temperature bands: the words, colors and starting degrees. The defaults until you change them ----
 let bandEd = false;
 function bandFold() {
-  const B = wholeBands(),
+  const B = tempBandsInWholeDegrees(),
     n = B.length;
   if (!bandEd)
-    return `<p>${S.bands ? 'Your own bands.' : 'The default bands.'}</p><div class="bands">${B.map((b, i) => `<span style="background:${b[2]};color:${inkOn(b[2])}"><b>${b[1]}</b>${i ? dgs(b[0], '°+') : dg(B[1][0]) - 1 + '° or less'}</span>`).join('')}</div><button class="wide" data-do="bandEd">Change the bands</button>`;
-  return `<p>Tap a color or a word to change it. The number is the degree ${CELS ? 'Celsius ' : ''}where that band starts.</p>${B.map((b, i) => `<div class="be"><input type="color" value="${b[2]}" data-b="${i}" data-f="2" aria-label="Color for ${b[1]}"><input class="bw" value="${b[1]}" maxlength="14" data-b="${i}" data-f="1" aria-label="Word for band ${i + 1}" autocomplete="off">${i ? `<button data-bs="${i}" data-by="-1" aria-label="Start ${b[1]} one degree lower">−</button><input class="bn" type="number" value="${dg(b[0])}" data-b="${i}" data-f="0" aria-label="${b[1]} starts at"><button data-bs="${i}" data-by="1" aria-label="Start ${b[1]} one degree higher">+</button>` : `<em>${dg(B[1][0]) - 1}° or less</em>`}<button class="bx" data-bx="${i}" aria-label="Remove ${b[1]}"${n < 3 ? ' disabled' : ''}>${I.x}</button></div>`).join('')}
+    return `<p>${S.bands ? 'Your own bands.' : 'The default bands.'}</p><div class="bands">${B.map((b, i) => `<span style="background:${b[2]};color:${inkOnColor(b[2])}"><b>${b[1]}</b>${i ? degreesText(b[0], '°+') : shownDegrees(B[1][0]) - 1 + '° or less'}</span>`).join('')}</div><button class="wide" data-do="bandEd">Change the bands</button>`;
+  return `<p>Tap a color or a word to change it. The number is the degree ${SHOW_CELSIUS ? 'Celsius ' : ''}where that band starts.</p>${B.map((b, i) => `<div class="be"><input type="color" value="${b[2]}" data-b="${i}" data-f="2" aria-label="Color for ${b[1]}"><input class="bw" value="${b[1]}" maxlength="14" data-b="${i}" data-f="1" aria-label="Word for band ${i + 1}" autocomplete="off">${i ? `<button data-bs="${i}" data-by="-1" aria-label="Start ${b[1]} one degree lower">−</button><input class="bn" type="number" value="${shownDegrees(b[0])}" data-b="${i}" data-f="0" aria-label="${b[1]} starts at"><button data-bs="${i}" data-by="1" aria-label="Start ${b[1]} one degree higher">+</button>` : `<em>${shownDegrees(B[1][0]) - 1}° or less</em>`}<button class="bx" data-bx="${i}" aria-label="Remove ${b[1]}"${n < 3 ? ' disabled' : ''}>${I.x}</button></div>`).join('')}
   ${n < 12 ? '<button class="wide" data-do="bandAdd">Add a band</button>' : ''}${bandEnd('t', !!S.bands)}`;
 }
 // ---- wind and cloud bands: four steps each. Only the numbers where the steps start can change; the defaults until you change them ----
@@ -46,12 +46,12 @@ const STEP = {
   w: {
     u: ' mph',
     hi: 99,
-    base: WIND0,
-    cur: () => WINDB,
+    base: DEFAULT_WIND_STARTS,
+    cur: () => WIND_STARTS,
     own: () => !!S.wb,
     put: v => {
       S.wb = v;
-      WINDB = v || WIND0;
+      WIND_STARTS = v || DEFAULT_WIND_STARTS;
     },
     say: 'The wind ring of the 24-hour clock darkens at each step, and two arrows show over the first number.',
     what: 'in miles an hour',
@@ -66,17 +66,17 @@ const STEP = {
   s: {
     u: '%',
     hi: 100,
-    base: SKY0,
-    cur: () => SKYB,
+    base: DEFAULT_CLOUD_STARTS,
+    cur: () => CLOUD_STARTS,
     own: () => !!S.sb,
     put: v => {
       S.sb = v;
-      SKYB = v || SKY0;
+      CLOUD_STARTS = v || DEFAULT_CLOUD_STARTS;
     },
     say: 'The cloud ring of the clock, every sky icon and its word follow these.',
     what: 'in percent of the sky covered',
     bg: [0, 1, 2, 3].map(i => `var(--s${i})`),
-    lab: (i, B) => skyI(i ? B[i - 1] : 0, false, 20) + `<b>${SKY[i]}</b>`
+    lab: (i, B) => skyI(i ? B[i - 1] : 0, false, 20) + `<b>${CLOUD_WORDS[i]}</b>`
   }
 };
 function stepFold(k) {
@@ -100,7 +100,7 @@ function stepFold(k) {
 // keeps a new set of starts, or the defaults for null or for a set the same as the defaults
 function setSteps(k, a) {
   const T = STEP[k],
-    c = a && cleanStarts(a, T.hi);
+    c = a && cleanBandStarts(a, T.hi);
   if (a && !c) return;
   T.put(c && String(c) != String(T.base) ? c : null);
   save();
@@ -119,10 +119,10 @@ function stepTo(k, i, v) {
   setSteps(k, B);
 }
 function setBands(B) {
-  const c = B && cleanBands(B);
+  const c = B && cleanTempBands(B);
   if (B && !c) return;
   S.bands = c;
-  TEMP = c || BASE;
+  TEMP_BANDS = c || DEFAULT_TEMP_BANDS;
   save();
   draw();
   paint();
@@ -130,20 +130,24 @@ function setBands(B) {
 function bandChange(e) {
   const i = +e.dataset.b,
     f = +e.dataset.f,
-    B = wholeBands();
+    B = tempBandsInWholeDegrees();
   if (f == 0) {
-    const lo = i > 1 ? dg(B[i - 1][0]) + 1 : dg(-60),
-      hi = i < B.length - 1 ? dg(B[i + 1][0]) - 1 : dg(130),
+    const lo = i > 1 ? shownDegrees(B[i - 1][0]) + 1 : shownDegrees(-60),
+      hi = i < B.length - 1 ? shownDegrees(B[i + 1][0]) - 1 : shownDegrees(130),
       v = Math.min(hi, Math.max(lo, Math.round(+e.value)));
-    if (e.value.trim() !== '' && Number.isFinite(v) && lo <= hi && v != dg(B[i][0])) B[i][0] = undg(v);
+    if (e.value.trim() !== '' && Number.isFinite(v) && lo <= hi && v != shownDegrees(B[i][0]))
+      B[i][0] = lowestDegreeShownAs(v);
   } else if (String(e.value).trim()) B[i][f] = e.value;
   setBands(B);
 }
 const bandStep = (i, by) => {
-  const B = wholeBands(),
-    v = dg(B[i][0]) + by;
-  if (v > (i > 1 ? dg(B[i - 1][0]) : dg(-60) - 1) && v < (i < B.length - 1 ? dg(B[i + 1][0]) : dg(130) + 1)) {
-    B[i][0] = undg(v);
+  const B = tempBandsInWholeDegrees(),
+    v = shownDegrees(B[i][0]) + by;
+  if (
+    v > (i > 1 ? shownDegrees(B[i - 1][0]) : shownDegrees(-60) - 1) &&
+    v < (i < B.length - 1 ? shownDegrees(B[i + 1][0]) : shownDegrees(130) + 1)
+  ) {
+    B[i][0] = lowestDegreeShownAs(v);
     setBands(B);
   } else
     toast(
@@ -153,7 +157,7 @@ const bandStep = (i, by) => {
     );
 };
 function bandAdd() {
-  const B = wholeBands(),
+  const B = tempBandsInWholeDegrees(),
     l = B[B.length - 1];
   if (l[0] > 125) {
     toast('There’s no room above the last band');
@@ -165,7 +169,7 @@ function bandAdd() {
   w[w.length - 1].select();
 }
 function bandDrop(i) {
-  const B = wholeBands();
+  const B = tempBandsInWholeDegrees();
   B.splice(i, 1);
   B[0][0] = -99;
   setBands(B);
@@ -174,8 +178,8 @@ function bandDrop(i) {
 let actEd = '';
 const ownRow = (j, x) =>
   `<div class="ar1">${sw_((j ? 'job:' : 'act:') + x.k, !(j ? S.job : S.act).off.includes(x.k), icoI(x.ic, 24) + x.n)}<button class="lm" data-own="edit:${j}${x.k}" aria-label="Change ${x.n}">Change</button></div>`;
-const limShow = (f, v) => (LIM[f][1] == '°' ? dg(v) : v),
-  limUnit = f => (LIM[f][1] == '°' ? DC() : LIM[f][1]);
+const limShow = (f, v) => (LIM[f][1] == '°' ? shownDegrees(v) : v),
+  limUnit = f => (LIM[f][1] == '°' ? degreeSign() : LIM[f][1]);
 function limRow(k, f, v) {
   const two = Array.isArray(v),
     [t] = LIM[f],
@@ -224,7 +228,12 @@ function limChange(e) {
       was = two ? r[f][i] : r[f];
     let v = was;
     if (Number.isFinite(raw) && raw != limShow(f, was)) {
-      v = LIM[f][1] == '°' ? (i == 1 || f == 'dew' ? undg(raw + 1) - 1 : undg(raw)) : raw;
+      v =
+        LIM[f][1] == '°'
+          ? i == 1 || f == 'dew'
+            ? lowestDegreeShownAs(raw + 1) - 1
+            : lowestDegreeShownAs(raw)
+          : raw;
       v = Math.min(LIM[f][3], Math.max(LIM[f][2], v));
       if (two) v = i == 0 ? Math.min(v, r[f][1]) : Math.max(v, r[f][0]);
     }
@@ -242,10 +251,10 @@ function limChange(e) {
 // ---- editing a page: switches for its parts and, on My page, their order ----
 let SH = 'set';
 function editSheet(p) {
-  const my = p == MY,
+  const my = p == MY_PAGE_TAB,
     L = my ? S.ord.map(k => PARTS.find(x => x[0] == k)) : partsOf(p),
     has = my ? onMy : on,
-    n = shape() == 'desk' && p < 3 ? 'Forecast' : TABS[p];
+    n = shape() == 'desk' && p < 3 ? 'Forecast' : TAB_NAMES[p];
   return `<div class="sheet"><h2>Edit ${n}<button class="ib" data-do="close" aria-label="Close">${I.x}</button></h2><p class="cap up">${my ? 'Turn parts on or off. To move one, drag its two lines or tap the arrow.' : 'Turn parts of this page on or off. My page keeps its own list.'}</p>
   <div class="el">${L.map(([k, t], i) => `<div class="er" data-id="${k}">${my ? `<button class="gr" data-grip="${k}" aria-label="Drag ${t}">${I.gr}</button><button class="mv" data-up="${k}" aria-label="Move ${t} up"${i ? '' : ' disabled'}>${I.up}</button>` : ''}${sw_((my ? 'my:' : 'at:') + k, has(k), t)}</div>`).join('')}</div>
   ${my && !S.first ? `<div class="fold">${sw_('home', S.home, 'Open the app on My page')}</div>` : ''}<button class="wide" data-do="partReset">${my ? 'Put back the usual order' : 'Show everything'}</button><button class="wide dn" data-do="close">Done</button></div>`;
@@ -293,7 +302,7 @@ const jobFold = () => {
     .map(f => {
       const [t, u] = JLIM[f],
         v = jobLim(S.job, f);
-      return `<div class="lmr"><span>${t}</span><input type="number" inputmode="decimal" step="any" value="${u == '°' ? dg(v) : v}" data-jlim="${f}" aria-label="${t}"><u>${u == '°' ? DC() : u}</u></div>`;
+      return `<div class="lmr"><span>${t}</span><input type="number" inputmode="decimal" step="any" value="${u == '°' ? shownDegrees(v) : v}" data-jlim="${f}" aria-label="${t}"><u>${u == '°' ? degreeSign() : u}</u></div>`;
     })
     .join('')}`;
 };
@@ -302,23 +311,26 @@ function jobChange(e) {
     deg = JLIM[f][1] == '°',
     raw = e.value.trim() === '' ? NaN : +e.value,
     was = jobLim(S.job, f);
-  if (Number.isFinite(raw) && raw != (deg ? dg(was) : was))
-    S.job = cleanJob({ ...S.job, lim: { ...S.job.lim, [f]: deg ? undg(Math.round(raw) + 1) - 1 : raw } });
+  if (Number.isFinite(raw) && raw != (deg ? shownDegrees(was) : was))
+    S.job = cleanJob({
+      ...S.job,
+      lim: { ...S.job.lim, [f]: deg ? lowestDegreeShownAs(Math.round(raw) + 1) - 1 : raw }
+    });
   const v = jobLim(S.job, f);
-  e.value = deg ? dg(v) : v;
+  e.value = deg ? shownDegrees(v) : v;
   save();
   draw();
 }
 function about(p) {
   const L = (
-      p == MY
+      p == MY_PAGE_TAB
         ? S.ord.filter(onMy)
         : partsOf(p < 3 && shape() == 'desk' ? 0 : p)
             .map(x => x[0])
             .filter(on)
     )
       .filter(k => k != 'jobs' || S.job.show)
-      .flatMap((k, i, A) => (k == TEMPS.find(x => A.includes(x)) ? [k, 'adj'] : [k])),
+      .flatMap((k, i, A) => (k == PARTS_CORRECTED_BY_READINGS.find(x => A.includes(x)) ? [k, 'adj'] : [k])),
     q = dlg();
   SH = 'info';
   q.setAttribute('aria-label', 'About this page');
@@ -348,11 +360,11 @@ function sheet(msg = '') {
     ],
     'Light or dark'
   )}<p>${S.look == 'auto' ? 'Automatic follows your device.' : 'Stays this way, whatever your device does.'}</p></div>
-  ${fold('amt', 'Rain and snow amounts', S.amt.rain && S.amt.snow ? 'Both' : S.amt.rain ? 'Rain' : S.amt.snow ? 'Snow' : 'Off', `<p>Inches for each day, and bars for the next ${HRS} hours. Each one shows only when some is coming, so summer has rain and winter has mostly snow.</p>${sw_('rain', S.amt.rain, 'Inches of rain')}${sw_('snow', S.amt.snow, 'Inches of snow')}`)}
+  ${fold('amt', 'Rain and snow amounts', S.amt.rain && S.amt.snow ? 'Both' : S.amt.rain ? 'Rain' : S.amt.snow ? 'Snow' : 'Off', `<p>Inches for each day, and bars for the next ${HOURS_AHEAD} hours. Each one shows only when some is coming, so summer has rain and winter has mostly snow.</p>${sw_('rain', S.amt.rain, 'Inches of rain')}${sw_('snow', S.amt.snow, 'Inches of snow')}`)}
   ${fold('act', 'Activities', S.act.show ? `${ACT.length - S.act.off.length} of ${ACT.length} on` : 'All off', actFold())}
   ${fold('jobs', 'House and yard jobs', S.job.show ? `${JOBS.length - S.job.off.length} of ${JOBS.length} on` : 'All off', jobFold())}
-  ${fold('warn', 'The app’s own warnings', S.warn.ice && S.warn.air ? 'Both' : S.warn.ice ? 'Ice' : S.warn.air ? 'Air' : 'Off', `<p>Official warnings always show, and always come first. These two are the app’s own, worked out from the forecast.</p>${sw_('w:ice', S.warn.ice, 'Possible ice')}<p>For the next 2 days: rain, or a thaw with snow around, and then ${dgs(32)} or colder within 12 hours. It can’t see the ground, so no ice warning doesn’t mean the ground is clear.</p>${sw_('w:air', S.warn.air, 'Unhealthy air')}<p>When the air quality index is over 100 in the next ${HRS} hours.</p>`)}
-  ${fold('feels', 'How “feels like” works', 'Wind, sun, humidity', `<p>The big temperatures are weather.gov’s own. “Feels like” is worked out here.</p><p><b>Wind:</b> the wind chill chart up to ${dgs(50)}, easing to ${CELS ? 'about 2' : 3}° off by ${dgs(80)} in wind over 7 mph.</p><p><b>Sun:</b> over freezing, daytime sun adds up to ${CELS ? 'about 3' : 5}°, less with more cloud.</p><p><b>Humidity:</b> counts a little more with each degree over ${dgs(50)}. From ${dgs(80)} it is the official heat index.</p>`)}
+  ${fold('warn', 'The app’s own warnings', S.warn.ice && S.warn.air ? 'Both' : S.warn.ice ? 'Ice' : S.warn.air ? 'Air' : 'Off', `<p>Official warnings always show, and always come first. These two are the app’s own, worked out from the forecast.</p>${sw_('w:ice', S.warn.ice, 'Possible ice')}<p>For the next 2 days: rain, or a thaw with snow around, and then ${degreesText(32)} or colder within 12 hours. It can’t see the ground, so no ice warning doesn’t mean the ground is clear.</p>${sw_('w:air', S.warn.air, 'Unhealthy air')}<p>When the air quality index is over 100 in the next ${HOURS_AHEAD} hours.</p>`)}
+  ${fold('feels', 'How “feels like” works', 'Wind, sun, humidity', `<p>The big temperatures are weather.gov’s own. “Feels like” is worked out here.</p><p><b>Wind:</b> the wind chill chart up to ${degreesText(50)}, easing to ${SHOW_CELSIUS ? 'about 2' : 3}° off by ${degreesText(80)} in wind over 7 mph.</p><p><b>Sun:</b> over freezing, daytime sun adds up to ${SHOW_CELSIUS ? 'about 3' : 5}°, less with more cloud.</p><p><b>Humidity:</b> counts a little more with each degree over ${degreesText(50)}. From ${degreesText(80)} it is the official heat index.</p>`)}
   ${fold('bands', 'Temperature words and colors', S.bands ? 'Changed' : 'Default', bandFold())}
   ${fold('wbands', 'Wind bands', S.wb ? 'Changed' : 'Default', stepFold('w'))}
   ${fold('sbands', 'Cloud cover bands', S.sb ? 'Changed' : 'Default', stepFold('s'))}
@@ -363,7 +375,7 @@ function sheet(msg = '') {
     `${sw_('first', S.first, 'My page as the first tab')}${sw_('ed', S.ed, 'Edit buttons on the pages')}<p>${S.first ? 'The app opens on My page. ' : ''}${S.ed ? 'Hold an edit button for 2 seconds to use it.' : 'With the buttons hidden, tap Edit here instead.'}</p><p>Turn off a tab you don’t use, or tap Edit to choose what it holds.</p>${tabOrder()
       .map(
         i =>
-          `<div class="ar1">${sw_('tab:' + i, !S.noTab.includes(i), TABS[i])}${partsOf(i).length > 1 ? `<button class="lm" data-edit="${i}" aria-label="Edit ${TABS[i]}">Edit</button>` : ''}</div>`
+          `<div class="ar1">${sw_('tab:' + i, !S.noTab.includes(i), TAB_NAMES[i])}${partsOf(i).length > 1 ? `<button class="lm" data-edit="${i}" aria-label="Edit ${TAB_NAMES[i]}">Edit</button>` : ''}</div>`
       )
       .join('')}`
   )}

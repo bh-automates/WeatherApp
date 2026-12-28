@@ -85,7 +85,11 @@ const skiable = p => {
 // a thaw and a freeze close together: worth knowing whether there is snow on the ground
 const thaws = p => {
   const d = M && M.src.lat == p.lat && M.src.lon == p.lon ? M.src : S.data[id(p)],
-    t = d ? d.hours.filter(x => x.ms > nowMs() - 9 * 36e5 && x.ms < nowMs() + ICEH * 36e5).map(x => x.t) : [];
+    t = d
+      ? d.hours
+          .filter(x => x.ms > nowMs() - 9 * 36e5 && x.ms < nowMs() + ICE_HOURS_AHEAD * 36e5)
+          .map(x => x.t)
+      : [];
   return S.warn.ice && min(t) <= 32 && max(t) >= 35;
 };
 const uses = (...K) => K.some(k => on(k) || onMy(k));
