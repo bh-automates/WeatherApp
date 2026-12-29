@@ -717,7 +717,7 @@ class Checks:
         inside its own cell. This is here because on a phone on its side the boxes once ran into each other.
         The band over days 8 to 14 is left out: its words are meant to run across the empty cells beside it."""
         bad = []
-        for w, h in ((390, 844), (844, 390), (740, 360), (1440, 900)):
+        for w, h in ((390, 844), (844, 390), (740, 360), (667, 375), (1440, 900)):
             pg = self.page(Net(), touch=True)
             pg.set_viewport_size({'width': w, 'height': h})
             pg.reload()
