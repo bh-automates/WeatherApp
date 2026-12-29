@@ -16,13 +16,14 @@ function secondWeekDays(kept, today) {
 }
 // one row for each of the 14 days: its name, its high, its low and its highest chance of rain or snow.
 // The first week is the forecast the other tabs show: the same high and low as the 5 days, and the highest of
-// the four chances in the 7 days. far marks days 8 to 14, which are less certain
+// the four chances in the 7 days. Today counts only the parts of the day still to come, so a wet morning
+// that is over does not make the evening look wet. far marks days 8 to 14, which are less certain
 function fourteenDayRows(model) {
   const week = model.days.filter(Boolean).map(day => ({
     name: day.d == model.nd ? 'Today' : shortDay(day.d),
     hi: day.hi,
     lo: day.lo,
-    pop: highest(day.per.filter(part => part && !part.empty).map(part => part.pop)),
+    pop: highest(day.per.filter(part => part && !part.empty && !part.past).map(part => part.pop)),
     far: false
   }));
   return week.concat(

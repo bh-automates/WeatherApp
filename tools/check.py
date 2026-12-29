@@ -23,7 +23,7 @@ What is checked:
  11. taps: tabs, the wheel, folds, Settings, places, holding to edit, dragging to reorder, swiping, sharing, the tour,
      a storm warning, house jobs, your own activities, installing, the radar's frames and views
  12. every tab opens whole at every hour of the day, the 14 days included
- 13. the 7-day / 14-day switch: 14 plain rows, a whole phone screen with no scrolling at four phone sizes, the two
+ 13. the 7-day / 14-day switch: 14 plain rows, today counting only what is left of it, a whole phone screen with no scrolling at four phone sizes, the two
      weeks side by side on a phone on its side, and no switch at all when days 8 to 14 did not come
 """
 import contextlib
@@ -639,6 +639,27 @@ class Checks:
             gap = [pg.locator(switch).count(), pg.locator('#seven .g14').count(), js(parts)]
             self.ok(name, gap == [0, 0, before] and not pg.errors, f'switch, 14 days, cells: {gap} errors {pg.errors}')
             pg.context.close()
+
+        # in the evening, after a wet morning: today's chance is what is still to come, not what is over
+        name = "in the 14 days, today's chance of rain or snow counts only the parts of the day still to come"
+        with group(name):
+            global NOW
+            real = NOW
+            try:
+                NOW = real.replace(hour=1)                              # 7 PM in Minnesota in winter, 8 PM in summer
+                wet_then_dry = {**forecast(start=-13, hours=193), 'probabilityOfPrecipitation': series(lambda i: 90 if i < 12 else 5, start=-13, hours=193)}
+                pg = self.page(Net(grid=wet_then_dry), fixed=NOW + dt.timedelta(minutes=20), touch=True)
+                pg.set_default_timeout(5000)
+                self.settle(pg, 2000)
+                pg.evaluate("location.hash='#7'")
+                pg.wait_for_timeout(400)
+                over = pg.evaluate("shownModel.days[0].per.filter(p=>p&&p.past&&!p.empty).map(p=>p.pop)")
+                flip(pg)
+                today = pg.evaluate(rows)[0]
+                self.ok(name, 90 in over and today.startswith('Today') and today.endswith(' 5%') and not pg.errors, f'parts that are over {over}, the row {today!r}, errors {pg.errors}')
+                pg.context.close()
+            finally:
+                NOW = real
 
         # the 14 days on a phone: the whole screen, no more. Four phones, the last one with the browser's own bars showing
         name = 'the 14 days fill a phone screen and need no scrolling, at four phone sizes, and the switch does not move'
