@@ -6,7 +6,7 @@
     python3 tools/screens.py record after.json
     python3 tools/screens.py compare before.json after.json
 
-    python3 tools/screens.py pictures before/       138 pictures: every tab and sheet, three sizes, light and dark
+    python3 tools/screens.py pictures before/       144 pictures: every tab and sheet, three sizes, light and dark
     python3 tools/screens.py compare-pictures before/ after/
 
 It opens the published page with made-up weather services and a fixed clock, and writes down what every tab and the
@@ -18,6 +18,7 @@ for a change to how something looks, to see exactly which screens it touched.
 import datetime as dt
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -28,6 +29,15 @@ import check  # noqa: E402  the made-up services and the place
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 SIZES = ((390, 844), (844, 390), (1440, 900))
+
+
+def steady_version(pg):
+    """The version changes with every publish. Here the page is served with one made-up version, so that two records or two sets of
+    pictures differ only where the app itself does."""
+    def serve(route):
+        answer = route.fetch()
+        route.fulfill(response=answer, body=re.sub(r"const APP_VERSION = '[^']*';", "const APP_VERSION = '0000-00-00 a';", answer.text()))
+    pg.route('**/index.html', serve)
 TABS = ('24', '5', '7', 'radar', 'sky', 'my')
 
 
@@ -51,6 +61,7 @@ def record(path):
                     errors = []
                     pg.on('pageerror', lambda e: errors.append(str(e)[:200]))
                     pg.route('**/*', check.Net())
+                    steady_version(pg)
                     pg.clock.set_fixed_time(check.NOW + dt.timedelta(minutes=20))
                     saved = json.dumps(json.dumps({'places': [check.PLACE], 'at': 0}))
                     pg.add_init_script(f"if(!sessionStorage.seeded){{sessionStorage.seeded=1;localStorage.setItem({json.dumps(check.KEY)},{saved})}}")
@@ -102,6 +113,7 @@ def pictures(folder):
                     ctx = browser.new_context(viewport={'width': w, 'height': h}, color_scheme=look)
                     pg = ctx.new_page()
                     pg.route('**/*', check.Net(alerts=warning, radar=True))
+                    steady_version(pg)
                     pg.clock.set_fixed_time(check.NOW + dt.timedelta(minutes=20))
                     saved = json.dumps(json.dumps({'places': [check.PLACE], 'at': 0}))
                     pg.add_init_script(f"if(!sessionStorage.seeded){{sessionStorage.seeded=1;localStorage.setItem({json.dumps(check.KEY)},{saved})}}")
@@ -132,6 +144,7 @@ def pictures(folder):
                     for name, steps in (
                             ('settings', "document.querySelector('.ib[data-do=settings]').click()"),
                             ('settings-open', "document.querySelectorAll('#set details').forEach(d=>d.open=true);settingsDialog().querySelector('.sheet').scrollTop=600"),
+                            ('about-row', "document.querySelector('#set [data-do=update]').scrollIntoView({block:'center'})"),
                             ('bands', "tempBandsOpen=true;stepEditorOpen='w';paintSheet();document.querySelectorAll('#set details').forEach(d=>d.open=true);"
                                       "document.querySelector('#set details[data-k=wbands]').scrollIntoView()"),
                             ('reset-armed', "setSteps('w',[9,12,19]);paintSheet();document.querySelectorAll('#set details').forEach(d=>d.open=true);"
@@ -154,6 +167,7 @@ def pictures(folder):
                     ctx = browser.new_context(viewport={'width': w, 'height': h}, color_scheme=look)
                     pg = ctx.new_page()
                     pg.route('**/*', check.Net(mode='down'))
+                    steady_version(pg)
                     pg.add_init_script(f"if(!sessionStorage.seeded){{sessionStorage.seeded=1;localStorage.setItem({json.dumps(check.KEY)},{saved})}}")
                     pg.goto(f'http://127.0.0.1:{port}/index.html')
                     pg.wait_for_timeout(2500)

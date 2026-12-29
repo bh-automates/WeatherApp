@@ -37,7 +37,8 @@ The code is in `src/`, in the order the data moves. Each folder has one job and 
 
 - `build.py` joins the stage folders in number order, and the files inside each in name order, into one script.
 - Order only matters while the page loads: a table built from another sorts after it, and `7-shell/9-start.js` stays last.
-- Never edit `index.html`, `sw.js` or `manifest.webmanifest` at the top of the repo. Change `src/` and build.
+- Never edit `index.html`, `sw.js`, `manifest.webmanifest` or `version.json` at the top of the repo. Change `src/` and build.
+- The version (a date and a letter, shown in Settings) is one line in `src/3-tables/version.js`. `build.py --publish` writes it by itself when the page has changed. Never edit it by hand.
 - Write code to be read: short lines, full names, a comment that says why. Format with `npx prettier --write "src/[1-7]-*/*.js"`. Nothing shrinks it for the page.
 
 ## Commands
@@ -45,10 +46,10 @@ The code is in `src/`, in the order the data moves. Each folder has one job and 
 | Command | What it does |
 | --- | --- |
 | `python3 build.py` | Builds a draft into `dist/site`. Changes nothing live |
-| `python3 build.py --publish` | Builds, then copies the page to the top of the repo |
+| `python3 build.py --publish` | Builds, gives the page a new version if it has changed, then copies it to the top of the repo |
 | `python3 build.py --check` | Says whether the published files match `src/` |
 | `python3 tools/check.py` | Runs every check in a real browser with made-up services (about 4 minutes) |
-| `python3 tools/screens.py` | Records all 48 screens, or takes 138 pictures, and compares two sets: proof of what a change did and did not touch |
+| `python3 tools/screens.py` | Records all 48 screens, or takes 144 pictures, and compares two sets: proof of what a change did and did not touch |
 
 For any change: pull, change `src/`, build a draft and look at it, publish, run the checks, commit with one plain sentence that
 says what changed for the reader, push to `main`, and wait for GitHub's run of the same checks.

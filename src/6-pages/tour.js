@@ -166,6 +166,8 @@ const welcome = () =>
 const aboutRow = () =>
   PREVIEW_SNAPSHOT
     ? ''
-    : `<div class="fold"><h3>About this app</h3><button class="wide" data-do="tour">Take the ` +
-      `tour</button>${installed() ? '' : '<button class="wide" data-do="install">Install as an app</button>'}<div ` +
-      `class="msg" role="status"></div></div>`;
+    : `<div class="fold"><h3>About this app<span>Version ${APP_VERSION}</span></h3><button class="wide" ` +
+      `data-do="tour">Take the tour</button>` +
+      (installed() ? '' : '<button class="wide" data-do="install">Install as an app</button>') +
+      `<button class="wide" data-do="update">Check for update</button>` +
+      `<div class="msg" role="status"></div></div>`;

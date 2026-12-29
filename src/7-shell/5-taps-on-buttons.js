@@ -350,6 +350,12 @@ const BUTTON_TAPS = [
     }
   ],
   [
+    d => d.do == 'update',
+    (d, b, e) => {
+      checkForUpdate(b.parentElement.querySelector('.msg'));
+    }
+  ],
+  [
     d => d.do == 'locate',
     (d, b, e) => {
       useMyLocation(b.parentElement.querySelector('.msg'));

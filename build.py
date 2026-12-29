@@ -7,7 +7,7 @@
 #                               (needs fonttools and brotli). Only for a change of font or of the letters it holds
 #
 # A plain build needs Python alone: the two font files and the Moon's face come with the repo (src/assets), so it gives the same page everywhere.
-import subprocess,base64,json,sys,os,shutil
+import subprocess,base64,json,sys,os,shutil,re,datetime
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 ARGS=set(sys.argv[1:])
 unknown=ARGS-{'--publish','--check','--fonts'}
@@ -24,7 +24,28 @@ css=face+':root{--face:url(data:image/webp;base64,'+b64('src/assets/moon.webp')+
 # the script: every stage folder in number order, and the files inside each in name order. Where the order inside a folder matters, the names say so
 # (a table built from another table sorts after it; the files of 7-shell start with a number)
 STAGES=sorted(d for d in os.listdir('src') if d[:1] in '1234567' and os.path.isdir('src/'+d))
-js='\n'.join(text(p) for p in [p for d in STAGES for p in under('src/'+d,'.js')])
+def script():return '\n'.join(text(p) for p in [p for d in STAGES for p in under('src/'+d,'.js')])
+js=script()
+# ---- the version: the day the page was published, in Minnesota, and a letter for each publish that day (a, b ... z, then aa). It is one line of
+# src/3-tables/version.js. --publish writes that line by itself when the page has changed since the last publish, so nobody has to remember to.
+# A plain build and --check only read it, so they still give the same page everywhere
+VERSION_FILE='src/3-tables/version.js'
+VERSION=re.compile(r"const APP_VERSION = '([^']*)';")
+def without_version(s):return VERSION.sub("const APP_VERSION = '';",s)
+def next_version(old):
+    try:
+        import zoneinfo
+        today=datetime.datetime.now(zoneinfo.ZoneInfo('America/Chicago')).date().isoformat()
+    except Exception:today=datetime.date.today().isoformat()
+    day,_,letters=old.partition(' ')
+    if day!=today or not letters.isalpha():return today+' a'
+    n=0
+    for ch in letters:n=n*26+ord(ch)-96
+    n,out=n+1,''
+    while n:
+        n,r=divmod(n-1,26)
+        out=chr(97+r)+out
+    return today+' '+out
 # src/ is written to be read, and the page carries it as written: over the wire the spaces and comments cost about 15 KB, and nothing is risked by a tool that rewrites the script; assert '</script' not in js
 def page(snap,head):
     return f'''<!DOCTYPE html>
@@ -38,7 +59,14 @@ os.makedirs('dist/site',exist_ok=True)
 site='''<meta name="description" content="A 24-hour weather wheel, 5 days and 7 days by time of day, from weather.gov."><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#121417" media="(prefers-color-scheme:dark)">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-title" content="Weather"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 '''
+if '--publish' in ARGS and without_version(page('',site))!=without_version(text('index.html') if os.path.exists('index.html') else ''):
+    new=next_version(VERSION.search(js).group(1))
+    write(VERSION_FILE,VERSION.sub(lambda m:f"const APP_VERSION = '{new}';",text(VERSION_FILE)))
+    js=script()
+    print('the page has changed: it is now version '+new)
 write('dist/site/index.html',page('',site))
+# the version by itself, in a small file the offline helper does not keep: Check for update reads it to learn what the site serves now
+write('dist/site/version.json',json.dumps({'version':VERSION.search(js).group(1)}))
 write('dist/site/manifest.webmanifest',json.dumps({"name":"Weather","short_name":"Weather","description":"A 24-hour weather wheel, 5 days and 7 days by time of day","start_url":"./","scope":"./","display":"fullscreen","background_color":"#ffffff","theme_color":"#ffffff","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}))
 shutil.copy('src/assets/sw.js','dist/site/sw.js')
 shutil.copy('src/assets/tour-radar.webp','dist/site/tour-radar.webp')
@@ -52,7 +80,7 @@ if os.path.exists('test/snap.json'):
     sizes['preview']=os.path.getsize('dist/preview/index.html')
 print(sizes)
 # what GitHub Pages serves from the top of the repo. The icons and zips/ are kept there by hand and are not built
-LIVE=('index.html','manifest.webmanifest','sw.js','tour-radar.webp')
+LIVE=('index.html','manifest.webmanifest','sw.js','tour-radar.webp','version.json')
 same=lambda f:os.path.exists(f) and open(f,'rb').read()==open('dist/site/'+f,'rb').read()
 if '--publish' in ARGS:
     changed=[f for f in LIVE if not same(f)]

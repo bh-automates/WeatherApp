@@ -16,7 +16,7 @@ files keep their numbers and rules are not moved between them.
 1. Find the class in the part's script file (`class="..."` in `src/5-parts` or `src/6-pages`).
 2. Search the style files for that class. Change the rule that wins, or add one after it.
 3. Prove what changed: `python3 tools/screens.py pictures before/` first, then again into `after/`, then
-   `compare-pictures`. It lists exactly which of the 138 pictures differ.
+   `compare-pictures`. It lists exactly which of the 144 pictures differ.
 
 ## Where each part's rules are
 

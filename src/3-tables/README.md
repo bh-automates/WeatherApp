@@ -21,3 +21,4 @@ name order, so a table built from another table must sort after it (`icons.js` a
 | `clouds.js` | Cloud kinds and their words |
 | `cities.js` | Cities shown on the maps, and state names |
 | `services.js` | The services credited in About |
+| `version.js` | The app's version, one line. `build.py --publish` writes it; never edit it by hand |

@@ -614,7 +614,8 @@ function settingsSheet(msg = '') {
     `can miss smoke from something close by. Snow on the ground comes from the Regional Climate Centers’ ` +
     `weather stations and Open-Meteo. Air pressure ahead and cloud heights come from NOAA’s computer ` +
     `models, through Open-Meteo (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" ` +
-    `rel="noopener">CC BY 4.0</a>). UV is from the Copernicus (CAMS) forecast too. Normals and records ` +
+    `rel="noopener">CC BY 4.0</a>). Days 8 to 14 of the 14-day table come from computer weather models, ` +
+    `through Open-Meteo as well. UV is from the Copernicus (CAMS) forecast too. Normals and records ` +
     `come from the Regional Climate Centers. Fronts, severe storm risk and the satellite picture are ` +
     `NOAA’s. Radar pictures and airport readings, the ones behind the big number too, come from Iowa ` +
     `State University and weather.gov, and the star map from d3-celestial. The i on each page lists the ` +

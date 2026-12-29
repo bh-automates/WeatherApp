@@ -26,9 +26,11 @@ What is checked:
  13. the 7-day / 14-day switch: 14 plain rows, today counting only what is left of it, a whole phone screen with no scrolling at four phone sizes, the two
      weeks side by side on a phone on its side, and no switch at all when days 8 to 14 did not come
  14. on My page the 7 days keep every box inside its cell, on every screen shape
+ 15. the version: publishing gives a new one when the page has changed and only then, Settings shows it, and Check for update
+     says when it is the latest, says when it can't check, and opens the app again when the site has a newer one
 """
 import contextlib
-import datetime as dt, gzip, json, math, os, socket, subprocess, sys, time, zoneinfo
+import datetime as dt, gzip, json, math, os, re, shutil, socket, subprocess, sys, tempfile, time, zoneinfo
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
 
@@ -514,6 +516,37 @@ class Checks:
             wp.click('#set [data-do=install]')
             wp.wait_for_timeout(300)
             self.ok('Install as an app asks the phone to install it', wp.evaluate("window._asked") == 1 and not wp.errors, f'asked {wp.evaluate("window._asked||0")}, errors {wp.errors}')
+
+        # Check for update: Settings shows the version, the site is asked which one it serves, and a newer one opens the app again
+        name = 'Check for update says when the app is the latest, says when it can’t check, and opens the app again when the site has a newer version'
+        with part(name):
+            said = "document.querySelector('#set [data-do=update]').parentElement.querySelector('.msg').textContent"
+
+            def check_for_update():
+                if not wp.evaluate("settingsDialog().open"):
+                    wp.click('.ib[data-do=settings]')
+                    wp.wait_for_timeout(250)
+                wp.click('#set [data-do=update]')
+                wp.wait_for_timeout(700)
+
+            version = wp.evaluate("APP_VERSION")
+            served = json.load(open(os.path.join(ROOT, 'version.json'), encoding='utf-8'))['version']
+            check_for_update()
+            shown = wp.evaluate("document.querySelector('#set [data-do=update]').closest('.fold').innerText")
+            latest = wp.evaluate(said)
+            wp.route('**/version.json*', lambda route: route.abort())                 # the site can't be reached
+            check_for_update()
+            offline = wp.evaluate(said)
+            wp.unroute('**/version.json*')
+            wp.route('**/version.json*', lambda route: route.fulfill(json={'version': '2099-01-01 a'}))    # the site has a newer one
+            wp.evaluate("window._same_page=1")
+            check_for_update()
+            wp.wait_for_timeout(1500)
+            opened_again = wp.evaluate("window._same_page") is None and '°' in self.text(wp)
+            wp.unroute('**/version.json*')
+            self.ok(name, bool(re.fullmatch(r'\d{4}-\d\d-\d\d [a-z]+', version)) and version == served and f'Version {version}' in shown and
+                    latest == 'You have the latest version.' and 'online' in offline and opened_again and not wp.errors,
+                    f'version in the page {version!r}, in version.json {served!r}; latest: {latest!r}; offline: {offline!r}; opened again: {opened_again}; errors {wp.errors}')
         wp.context.close()
 
         # radar: step to a frame, play and stop, and switch between the radar and the weather map
@@ -895,6 +928,30 @@ class Checks:
         pg.context.close()
 
 
+def publishing_gives_a_new_version():
+    """In a copy of the repo: publishing again changes nothing, and after a change to the source, publishing gives the page a new version,
+    the same one in the page and in version.json. This is what Check for update relies on."""
+    with tempfile.TemporaryDirectory() as copy:
+        for name in ('build.py', 'src', 'index.html', 'manifest.webmanifest', 'sw.js', 'tour-radar.webp', 'version.json'):
+            there = os.path.join(ROOT, name)
+            (shutil.copytree if os.path.isdir(there) else shutil.copy)(there, os.path.join(copy, name))
+        publish = lambda: subprocess.run([sys.executable, 'build.py', '--publish'], cwd=copy, capture_output=True, text=True)
+        page = lambda: re.search(r"const APP_VERSION = '([^']*)';", open(os.path.join(copy, 'index.html'), encoding='utf-8').read()).group(1)
+        versions = lambda: (page(), json.load(open(os.path.join(copy, 'version.json'), encoding='utf-8'))['version'])
+        before = versions()
+        publish()
+        unchanged = versions()
+        with open(os.path.join(copy, 'src', '3-tables', 'words.js'), 'a', encoding='utf-8') as f:
+            f.write('\n// a change to the page\n')
+        publish()
+        after = versions()
+        publish()
+        again = versions()
+    good = (before[0] == before[1] and unchanged == before and bool(re.fullmatch(r'\d{4}-\d\d-\d\d [a-z]+', after[0])) and
+            after[0] == after[1] and after != before and again == after)
+    return good, f'published {before}, published again {unchanged}, after a change {after}, published once more {again}'
+
+
 def main():
     began = time.time()
     print('Checking the published app\n')
@@ -912,6 +969,15 @@ def main():
           ('' if good else '\n         if the growth is wanted, raise MAX_GZIP_KB in tools/check.py'))
     if not good:
         failed.append('page size')
+    # the version
+    try:
+        good, detail = publishing_gives_a_new_version()
+    except Exception as e:
+        good, detail = False, str(e).splitlines()[0][:200]
+    name = 'publishing gives the page a new version when it has changed, and only then'
+    print(('  ok   ' if good else '  FAIL ') + name + ('' if good else '\n         ' + detail))
+    if not good:
+        failed.append(name)
     # the rest, in a browser
     s = socket.socket()
     s.bind(('127.0.0.1', 0))
@@ -935,7 +1001,7 @@ def main():
             c.fourteen_days()
             c.seven_days_on_my_page()
             c.every_hour()
-            print(f'\n  {c.n + 2} checks in {time.time() - began:.0f} seconds')
+            print(f'\n  {c.n + 3} checks in {time.time() - began:.0f} seconds')
             browser.close()
             failed += c.failed
     finally:

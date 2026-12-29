@@ -72,6 +72,45 @@ async function install(m) {
         ? 'Open your browser’s menu, then tap Add to Home screen.'
         : 'In Chrome or Edge, open the menu and look for Install. In Chrome it is under Cast, save, and share.';
 }
+// ---- checking for an update. The offline helper opens the app from the copy on this device and fetches the
+// newest page for next time, so a new version normally shows on the second open. This asks the site which
+// version it serves now. When that is another one, it has the helper fetch the new page, waits until the
+// helper has kept it, and opens the app again. Places and settings stay on the device and are not touched ----
+async function checkForUpdate(message) {
+  const say = text => {
+    message.textContent = text;
+  };
+  say('Checking…');
+  let newest;
+  try {
+    const answer = await fetch(`version.json?now=${Date.now()}`, { cache: 'no-store' });
+    newest = (await answer.json()).version;
+    if (!answer.ok || typeof newest != 'string' || !newest) throw new Error('no version');
+  } catch {
+    say('Couldn’t check. Try again when you are online.');
+    return;
+  }
+  if (newest === APP_VERSION) {
+    say('You have the latest version.');
+    return;
+  }
+  say(`Found version ${newest}. Updating…`);
+  await keepNewPage(newest);
+  location.reload();
+}
+// asking for the page makes the helper fetch the new one behind its kept copy. This waits until the kept copy
+// is the new version, ten seconds at most, so that opening the app again shows it
+async function keepNewPage(newest) {
+  try {
+    await fetch('index.html', { cache: 'reload' });
+    if (!window.caches || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
+    for (let tries = 0; tries < 25; tries++) {
+      const kept = await caches.match('index.html');
+      if (kept && (await kept.text()).includes(`const APP_VERSION = '${newest}';`)) return;
+      await new Promise(done => setTimeout(done, 400));
+    }
+  } catch {}
+}
 // ---- share: one picture with the sentence, the wheel and the 5 days. It is made of the app's own parts on a
 // phone's width, in the app's own styles, so whatever changes on the pages changes here too ----
 function shareCard() {

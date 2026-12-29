@@ -16,5 +16,5 @@ The files run in number order while the page loads. `9-start.js` starts the app 
 | `5-taps-on-buttons.js` | The table of what each button does, one row per kind of button, tried in order |
 | `6-look.js` | Light or dark, full screen, and the small pop-up notes |
 | `7-places.js` | Adding a place and using your location |
-| `8-share-and-install.js` | The share picture, share codes and the install prompt |
+| `8-share-and-install.js` | The share picture, share codes, the install prompt and Check for update |
 | `9-start.js` | One named function for each thing wired at start-up (keys, forms, taps, timers), then `startApp`, which runs them in order |
