@@ -7942,7 +7942,7 @@ const CONSTELLATION_NICKNAMES = {
 // ---- the app's version: the day it was published and a letter for each publish that day. Settings shows it,
 // and Check for update compares it with the one the site serves now.
 // This line is never edited by hand: `python3 build.py --publish` writes it whenever the page has changed ----
-const APP_VERSION = '2026-12-28 a';
+const APP_VERSION = '2026-12-28 b';
 
 const COMPASS_POINTS = [
   'N',
@@ -12924,8 +12924,24 @@ function uvCard(model) {
     n = L.length,
     X = i => (i / (n - 1)) * W,
     Y = v => Hh - (v / top) * (Hh - 6),
-    px = Math.min(Math.max(X(L.indexOf(pk)), 12), W - 12),
-    at = (model.now.ms - L[0].ms) / 36e5 + model.nh - model.now.h;
+    at = (model.now.ms - L[0].ms) / 36e5 + model.nh - model.now.h,
+    nowX = now && at > 0.3 && at < n - 1.3 ? X(at) : null,
+    overPeak = Math.min(Math.max(X(L.indexOf(pk)), 12), W - 12),
+    // the highest number stands beside the "now" line, never on it
+    px =
+      nowX == null || Math.abs(overPeak - nowX) > 11
+        ? overPeak
+        : nowX + (nowX + 13 > W - 12 || (overPeak < nowX && nowX - 13 >= 12) ? -13 : 13),
+    // the line as points close enough together that a name cannot slip between two of them
+    line = L.slice(1).flatMap((x, i) =>
+      [0, 0.2, 0.4, 0.6, 0.8, 1].map(part => [X(i + part), Y(L[i].uv + (x.uv - L[i].uv) * part)])
+    ),
+    // a band's name is clear of the line, of the highest number and of the "now" line
+    free = (x0, x1, y) =>
+      !line.some(q => q[0] > x0 - 3 && q[0] < x1 + 3 && q[1] > y - 13 && q[1] < y + 5) &&
+      !(px + 12 > x0 && px - 12 < x1 && Math.abs(Y(pk.uv) - 6 - y) < 14) &&
+      !(nowX != null && nowX > x0 - 5 && nowX < x1 + 5),
+    bands = uvBands(W, Hh, top, Y);
   const say = gone
       ? `<b>${b[1]} for the rest of today, up to ${R(nx.uv)}.</b> The highest was ${R(pk.uv)}, around ${hourLabel(pk.h)}.`
       : `<b>${b[1]} ${w}, up to ${R(nx.uv)} around ${hourLabel(nx.h)}.</b>`,
@@ -12937,15 +12953,8 @@ function uvCard(model) {
     now ? 'UV today' : 'UV tomorrow',
     `<p class="bsay">${say}${do_}</p><svg class="bch uvs" viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
       `aria-label="UV index ${w} by the hour, highest ${R(pk.uv)} ` +
-      `around ${hourLabel(pk.h)}">${uvBands(W, Hh, top, Y)
-        .map(
-          b =>
-            b.box +
-            (b.y1 - b.y0 < 13 ? '' : `<text class="bn" x="4" y="${(b.y1 - 3.5).toFixed(1)}">${b.n}</text>`)
-        )
-        .join(
-          ''
-        )}${now && at > 0.3 && at < n - 1.3 ? `<path class="nw" d="M${X(at).toFixed(1)} 6V${Hh}"/>` : ''}<path ` +
+      `around ${hourLabel(pk.h)}">${bands.map(b => b.box).join('')}${uvBandNamesInOneColumn(bands, W, free)}` +
+      `${nowX == null ? '' : `<path class="nw" d="M${nowX.toFixed(1)} 6V${Hh}"/>`}<path ` +
       `class="ka li" d="M${L.map((x, i) => X(i).toFixed(1) + ' ' + Y(x.uv).toFixed(1)).join('L')}"/><text ` +
       `class="pk" x="${px.toFixed(1)}" ` +
       (`y="${(Y(pk.uv) - 6).toFixed(1)}">${R(pk.uv)}</text>` +
@@ -12971,6 +12980,32 @@ const uvBands = (W, Hh, top, Y) =>
       box: `<rect class="ab0" x="0" y="${y0.toFixed(1)}" width="${W.toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="${b[0] ? b[3] : '#8fd07f'}"/>`
     };
   });
+// ---- where a band's name goes: the first place along its band where nothing else is drawn ----
+const uvBandNameWidth = band => band.n.length * 6 + 4;
+const uvBandNameHasRoom = band => band.y1 - band.y0 >= 13;
+const uvBandNamePlaces = width => {
+  const places = [];
+  for (let x = 4; x < width; x += Math.max(width / 12, 1)) places.push(x);
+  return places;
+};
+const uvBandNameAt = (band, x) =>
+  `<text class="bn" x="${x.toFixed(1)}" y="${(band.y1 - 3.5).toFixed(1)}">${band.n}</text>`;
+// one name: the first free place from the left, or no name when its band is full
+function uvBandName(band, width, free) {
+  if (!uvBandNameHasRoom(band)) return '';
+  const wide = uvBandNameWidth(band),
+    x = uvBandNamePlaces(width - wide).find(x => free(x, x + wide, band.y1 - 3.5));
+  return x == null ? '' : uvBandNameAt(band, x);
+}
+// all the names under each other when one place is free for every one of them, otherwise each where it fits
+function uvBandNamesInOneColumn(bands, width, free) {
+  const named = bands.filter(uvBandNameHasRoom),
+    widest = Math.max(0, ...named.map(uvBandNameWidth)),
+    x = uvBandNamePlaces(width - widest).find(x =>
+      named.every(band => free(x, x + uvBandNameWidth(band), band.y1 - 3.5))
+    );
+  return named.map(band => (x == null ? uvBandName(band, width, free) : uvBandNameAt(band, x))).join('');
+}
 // the same over the next 96 hours, on 5 days, with each day's highest
 function uvCurve(model, W = 360, Hh = 84) {
   const hours = model.H.slice(0, HOURS_AHEAD),
@@ -13001,14 +13036,7 @@ function uvCurve(model, W = 360, Hh = 84) {
   const free = (x0, x1, y) =>
       !P.some(q => q[0] > x0 - 3 && q[0] < x1 + 3 && q[1] > y - 13 && q[1] < y + 5) &&
       !D.some(q => q[0] + 12 > x0 && q[0] - 12 < x1 && Math.abs(q[1] - y) < 14),
-    name = b => {
-      const w = b.n.length * 6 + 4;
-      if (b.y1 - b.y0 < 13) return '';
-      const s = [];
-      for (let x = 4; x < end - w; x += Math.max(end / 12, 1)) s.push([x, b.y1 - 3.5]);
-      const q = s.find(q => free(q[0], q[0] + w, q[1]));
-      return q ? `<text class="bn" x="${f(q[0])}" y="${f(q[1])}">${b.n}</text>` : '';
-    },
+    name = b => uvBandName(b, end, free),
     B = uvBands(end, Hh, top, Y);
   return (
     `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +

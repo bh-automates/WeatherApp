@@ -28,6 +28,7 @@ What is checked:
  14. on My page the 7 days keep every box inside its cell, on every screen shape
  15. the version: publishing gives a new one when the page has changed and only then, Settings shows it, and Check for update
      says when it is the latest, says when it can't check, and opens the app again when the site has a newer one
+ 16. in the UV chart the band names stand clear of the line, the highest number and the "now" line, on four kinds of day
 """
 import contextlib
 import datetime as dt, gzip, json, math, os, re, shutil, socket, subprocess, sys, tempfile, time, zoneinfo
@@ -90,6 +91,9 @@ def open_meteo_days(url):
                       **{a: lists.get(a, [None] * 16) for a in query['daily'][0].split(',')}}}
 
 
+UV_BY_HOUR = None                          # None: the UV index is 2 all day. Or a function of the hour in Minnesota, 0 to 23
+
+
 def open_meteo(url):
     """Open-Meteo answers with one list for each thing asked for in hourly=..., or in daily=..."""
     if 'daily=' in url:
@@ -97,7 +101,8 @@ def open_meteo(url):
     asked = parse_qs(urlparse(url).query).get('hourly', [''])[0].split(',')
     day0 = NOW.replace(hour=0)
     times = [(day0 + dt.timedelta(hours=i)).strftime('%Y-%m-%dT%H:%M') for i in range(8 * 24)]
-    value = {'pressure_msl': lambda i: 1016 + 6 * math.sin(i / 20), 'us_aqi': lambda i: 40, 'uv_index': lambda i: 2,
+    value = {'pressure_msl': lambda i: 1016 + 6 * math.sin(i / 20), 'us_aqi': lambda i: 40,
+             'uv_index': (lambda i: UV_BY_HOUR((i - 6) % 24)) if UV_BY_HOUR else (lambda i: 2),
              'snow_depth': lambda i: 0.1, 'precipitation': lambda i: 0}
     return {'hourly': {'time': times, **{a: [round(value.get(a, lambda i: 40)(i), 1) for i in range(len(times))] for a in asked if a}}}
 
@@ -888,6 +893,59 @@ class Checks:
         self.ok(f'odd answers from the other services cause no errors ({len(others)} kinds)', not bad, '; '.join(bad[:4]))
 
 
+    # ---- 16 ----
+    def uv_chart(self):
+        """The UV chart on My page: the name of each band (Low, Moderate, High...) stands clear of the line, of the
+        highest number and of the dashed "now" line, and the number is not on the "now" line either. Tried with four
+        kinds of day (the same all day, a winter day, a spring day, a summer day) at five times of day. This is here
+        because the names were always at the left edge, where "now" is in the morning and where the line starts."""
+        global NOW, UV_BY_HOUR
+        days = {'the same all day': lambda h: 2,
+                'a winter day': lambda h: 1.6 * math.sin((h - 7.5) / 9.5 * math.pi) if 7.5 < h < 17 else 0,
+                'a spring day': lambda h: 4.4 * math.sin((h - 6.5) / 12.5 * math.pi) if 6.5 < h < 19 else 0,
+                'a summer day': lambda h: 9 * math.sin((h - 5.5) / 15.5 * math.pi) if 5.5 < h < 21 else 0}
+        measure = """(() => { const s = document.querySelector('svg.uvs'); if (!s) return null;
+            const box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] };
+            const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+            const names = [...s.querySelectorAll('text.bn')], number = s.querySelector('text.pk'), now = s.querySelector('path.nw');
+            const line = s.querySelector('path.li'), m = s.getScreenCTM(), long = line.getTotalLength(), dots = [], on = [];
+            for (let i = 0; i <= 200; i++) { const p = line.getPointAtLength(long * i / 200).matrixTransform(m); dots.push([p.x, p.y]) }
+            for (const name of names) {
+                const b = box(name), letters = [b[0], b[1] + 3, b[2], b[3] - 2];      // the box of a line of text is taller than its letters
+                if (number && hit(letters, box(number))) on.push(name.textContent + ' under the highest number');
+                if (now && hit(letters, box(now))) on.push(name.textContent + ' under the now line');
+                if (dots.some(p => p[0] > letters[0] && p[0] < letters[2] && p[1] > letters[1] && p[1] < letters[3])) on.push(name.textContent + ' under the line');
+            }
+            if (number && now && hit(box(number), box(now))) on.push('the highest number on the now line');
+            return { names: names.length, on } })()"""
+        real, bad, charts, names = NOW, [], 0, 0
+        try:
+            for day, uv in days.items():
+                UV_BY_HOUR = uv
+                for hour in (7, 8, 10, 11, 20):                        # the hour in Minnesota
+                    NOW = real.replace(hour=0) + dt.timedelta(hours=hour + 6)
+                    pg = self.page(Net(), path='#my', fixed=NOW + dt.timedelta(minutes=20))
+                    self.settle(pg, 1200)
+                    got = pg.evaluate(measure)
+                    when = f'{day}, {hour}:20'
+                    if got is None:
+                        bad.append(f'{when}: no UV chart')
+                    else:
+                        charts += 1
+                        names += got['names']
+                        if got['names'] < 2:
+                            bad.append(f"{when}: only {got['names']} band name(s)")
+                        bad += [f'{when}: {x}' for x in got['on']]
+                    if pg.errors:
+                        bad.append(f'{when}: {pg.errors[0]}')
+                    pg.context.close()
+        except Exception as e:
+            bad.append('the chart could not be measured: ' + str(e).splitlines()[0][:170])
+        finally:
+            NOW, UV_BY_HOUR = real, None
+        self.ok('in the UV chart the band names stand clear of the line, the highest number and the "now" line',
+                not bad and charts == 20, f'{charts} charts, {names} names, {len(bad)} problem(s). ' + '; '.join(bad[:6]))
+
     # ---- 10 ----
     def bands(self):
         pg = self.page(Net())
@@ -1000,6 +1058,7 @@ def main():
             c.taps()
             c.fourteen_days()
             c.seven_days_on_my_page()
+            c.uv_chart()
             c.every_hour()
             print(f'\n  {c.n + 3} checks in {time.time() - began:.0f} seconds')
             browser.close()
