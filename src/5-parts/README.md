@@ -2,7 +2,7 @@
 
 - **Reads:** the dataset (stage 4), passed in as `model`, and tables (stage 3).
 - **Writes:** the drawing of one part, as text the page shows. A part asks no service and saves nothing.
-- **Checked by:** "every tab has something on it", "every tab opens whole at every hour of the day" and the six 7-day / 14-day checks in `tools/check.py`.
+- **Checked by:** "every tab has something on it", "every tab opens whole at every hour of the day" the six 7-day / 14-day checks and "on My page the 7 days keep every box inside its cell" in `tools/check.py`.
   How a part looks at three screen sizes, light and dark, is checked by eye from pictures.
 
 The share picture and the tour are built from these same parts. Each part's look is in `src/styles/`.

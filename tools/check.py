@@ -25,6 +25,7 @@ What is checked:
  12. every tab opens whole at every hour of the day, the 14 days included
  13. the 7-day / 14-day switch: 14 plain rows, today counting only what is left of it, a whole phone screen with no scrolling at four phone sizes, the two
      weeks side by side on a phone on its side, and no switch at all when days 8 to 14 did not come
+ 14. on My page the 7 days keep every box inside its cell, on every screen shape
 """
 import contextlib
 import datetime as dt, gzip, json, math, os, socket, subprocess, sys, time, zoneinfo
@@ -710,6 +711,33 @@ class Checks:
                     f'days 8 to 14 asked for: {asked}. Switch, 14 days, heat maps, cells: {none}, errors {pg.errors}')
             pg.context.close()
 
+    # ---- 14 ----
+    def seven_days_on_my_page(self):
+        """On My page the 7 days stand in one column among others. Whatever the screen shape, every box has to keep
+        inside its own cell. This is here because on a phone on its side the boxes once ran into each other.
+        The band over days 8 to 14 is left out: its words are meant to run across the empty cells beside it."""
+        bad = []
+        for w, h in ((390, 844), (844, 390), (740, 360), (1440, 900)):
+            pg = self.page(Net(), touch=True)
+            pg.set_viewport_size({'width': w, 'height': h})
+            pg.reload()
+            self.settle(pg, 2000)
+            pg.evaluate("location.hash='#my'")
+            pg.wait_for_timeout(400)
+            for span in (7, 14):
+                pg.evaluate(f"state.span={span};draw()")
+                pg.wait_for_timeout(200)
+                m = pg.evaluate("""(()=>{const C=[...document.querySelectorAll('#seven .grid tbody th, #seven .grid td, #seven .grid:not(.far) thead th')],
+                    out=C.filter(c=>{const r=c.getBoundingClientRect();return c.scrollWidth>c.clientWidth+1||[...c.querySelectorAll('div,b,i,small,button')].some(e=>{
+                    const q=e.getBoundingClientRect();return q.width&&(q.left<r.left-1.5||q.right>r.right+1.5)})}).map(c=>c.innerText.replace(/\\s+/g,' ').trim().slice(0,24));
+                    return {cells:C.length,out:out.slice(0,3),count:out.length,wide:document.documentElement.scrollWidth-innerWidth}})()""")
+                if m['cells'] < 30 or m['count'] or m['wide'] > 0:
+                    bad.append(f"{w}x{h}, {span} days: {m['count']} of {m['cells']} boxes spill out of their cell, such as {m['out']}; page wider than the screen by {m['wide']}")
+            if pg.errors:
+                bad.append(f'{w}x{h}: {pg.errors[0]}')
+            pg.context.close()
+        self.ok('on My page the 7 days and the 14 days keep every box inside its cell, upright, on its side and on a wide screen', not bad, '; '.join(bad[:3]))
+
     # ---- 5 ----
     def services_down(self, good_saved):
         for mode in ('down', '503', 'junk'):
@@ -905,6 +933,7 @@ def main():
             c.bands()
             c.taps()
             c.fourteen_days()
+            c.seven_days_on_my_page()
             c.every_hour()
             print(f'\n  {c.n + 2} checks in {time.time() - began:.0f} seconds')
             browser.close()

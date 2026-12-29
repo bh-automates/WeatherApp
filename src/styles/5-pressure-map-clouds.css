@@ -1246,3 +1246,82 @@ main:not(.v2) .grid.g14.far thead th[scope] span {
 .desk .d3 .grid.g14 tbody tr:last-child td {
   padding: 9px 0;
 }
+/* ---- My page on a phone on its side: the 7 days stand in a column as narrow as a phone, not across the whole
+   screen, so they are laid out as on a phone held upright: two lines in each box, and the day over its UV.
+   Without this the wide layout's one-line boxes run into each other ---- */
+.side .my .grid:not(.g14) td {
+  padding: 2px 0 3px;
+}
+.side .my .grid:not(.g14) td > div {
+  display: flex;
+}
+.side .my .grid:not(.g14) td > div + div {
+  margin: 1px 0 0;
+}
+.side .my .grid:not(.g14) thead th {
+  padding: 1px 0 4px;
+  line-height: 1.1;
+}
+.side .my .grid:not(.g14) thead small b {
+  display: block;
+}
+.side .my .grid:not(.g14) tbody th {
+  white-space: nowrap;
+  font-size: 14.5px;
+}
+.side .my .grid:not(.g14) th:first-child {
+  width: 50px;
+  padding-left: 2px;
+}
+.side .my .dUV {
+  display: block;
+  margin: 2px 0 0;
+  line-height: 1;
+}
+.side .my .dUV .uvt {
+  line-height: 15px;
+  padding: 0 4px;
+}
+.side .my .grid:not(.g14) td i {
+  line-height: 17px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.side .my .grid:not(.g14) .sk {
+  width: 18px;
+  height: 18px;
+}
+.side .my .grid.gA thead .gh,
+.side .my .gA .ga {
+  width: 68px;
+}
+.side .my .gA .gh small {
+  display: block;
+  margin-left: 0;
+}
+.side .my .gA .ga button {
+  grid-template-columns: repeat(3, 20px);
+  min-height: 56px;
+  padding: 4px 0;
+}
+.side .my .gA td:not(.ga) {
+  padding-left: 0;
+  padding-right: 0;
+}
+.side .my .gA td b {
+  font-size: 19px;
+}
+.side .my .gA td i {
+  min-width: 31px;
+  padding: 1px 3px;
+}
+/* the switch stands as on a phone too: its two words stacked in the narrow corner */
+.side .my .grid:not(.g14) .dsw {
+  flex-direction: column;
+}
+.side .my .grid:not(.g14) .dsw span {
+  height: 19px;
+  padding: 0 3px;
+  font-size: 12px;
+  line-height: 19px;
+}
