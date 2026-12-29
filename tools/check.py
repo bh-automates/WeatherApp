@@ -22,10 +22,12 @@ What is checked:
  10. wind and cloud bands can be changed in Settings, are kept, and can be put back with two taps on Reset
  11. taps: tabs, the wheel, folds, Settings, places, holding to edit, dragging to reorder, swiping, sharing, the tour,
      a storm warning, house jobs, your own activities, installing, the radar's frames and views
- 12. every tab opens whole at every hour of the day
+ 12. every tab opens whole at every hour of the day, the 14 days included
+ 13. the 7-day / 14-day switch: 14 plain rows, a whole phone screen with no scrolling at four phone sizes, the two
+     weeks side by side on a phone on its side, and no switch at all when days 8 to 14 did not come
 """
 import contextlib
-import datetime as dt, gzip, json, math, os, socket, subprocess, sys, time
+import datetime as dt, gzip, json, math, os, socket, subprocess, sys, time, zoneinfo
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
 
@@ -68,8 +70,27 @@ def points(cell):
 STATIONS = {'features': [{'properties': {'stationIdentifier': 'KANE', 'distance': {'value': 13000}, 'elevation': {'value': 275}}}]}
 
 
+SECOND_WEEK = [(41, 28, 20), (38, 25, 45), (33, 19, 60), (29, 14, 30), (31, 17, 10), (36, 22, 15), (40, 27, 35)]   # days 8 to 14: high, low, rain chance
+
+
+def open_meteo_days(url):
+    """Open-Meteo's answer to daily=...: one value a day for 16 days, counted in the place's own days. Days 8 to 14 are SECOND_WEEK."""
+    query = parse_qs(urlparse(url).query)
+    try:
+        today = NOW.astimezone(zoneinfo.ZoneInfo(query.get('timezone', ['America/Chicago'])[0])).date()
+    except Exception:
+        today = (NOW - dt.timedelta(hours=6)).date()
+    day = lambda i: SECOND_WEEK[i - 7] if 7 <= i < 14 else (30 + i, 18 + i, 5 * i)
+    lists = {'temperature_2m_max': [day(i)[0] + 0.4 for i in range(16)], 'temperature_2m_min': [day(i)[1] - 0.4 for i in range(16)],
+             'precipitation_probability_max': [day(i)[2] for i in range(16)]}
+    return {'daily': {'time': [(today + dt.timedelta(days=i)).isoformat() for i in range(16)],
+                      **{a: lists.get(a, [None] * 16) for a in query['daily'][0].split(',')}}}
+
+
 def open_meteo(url):
-    """Open-Meteo answers with one list for each thing asked for in hourly=..."""
+    """Open-Meteo answers with one list for each thing asked for in hourly=..., or in daily=..."""
+    if 'daily=' in url:
+        return open_meteo_days(url)
     asked = parse_qs(urlparse(url).query).get('hourly', [''])[0].split(',')
     day0 = NOW.replace(hour=0)
     times = [(day0 + dt.timedelta(hours=i)).strftime('%Y-%m-%dT%H:%M') for i in range(8 * 24)]
@@ -81,11 +102,12 @@ def open_meteo(url):
 class Net:
     """Answers every request the page makes. `mode` says how the services behave."""
 
-    def __init__(self, mode='ok', grid=None, others=None, radar=False, alerts=None):
+    def __init__(self, mode='ok', grid=None, others=None, radar=False, alerts=None, second_week=True):
         self.mode = mode                   # ok | down | 503 | junk
         self.grid = grid or forecast()     # what weather.gov's forecast holds
         self.others = others               # None: sensible answers. Anything else: every service but the forecast answers this
         self.alerts = alerts or {'features': []}   # what weather.gov says about warnings for the place
+        self.second_week = second_week     # False: the request for days 8 to 14 fails, as when Open-Meteo has none to give
         self.radar = radar                 # True: the radar service says when its pictures were made, so the radar has frames to step through
         self.cell = '114,76'               # the address weather.gov gives for the place
         self.retired = set()               # addresses weather.gov no longer knows
@@ -124,6 +146,8 @@ class Net:
             when = NOW.strftime('%Y-%m-%dT%H:%M:%SZ')
             return route.fulfill(json={'model_init_utc': when, 'meta': {'valid': when}})
         if host and host.endswith('open-meteo.com'):
+            if 'daily=' in u and not self.second_week:
+                return route.fulfill(status=503, body='x')
             return route.fulfill(json=open_meteo(u))
         return route.abort()               # the rest are treated as down: the app has to cope with that too
 
@@ -553,12 +577,117 @@ class Checks:
                     broken = pg.locator('#app .oops').count()
                     if len(t) <= 150 or broken or 'be shown right now' in t:
                         bad.append(f'{when}, tab {tab}: ' + ('blank' if len(t) <= 150 else f'{broken} part(s) not drawn' if broken else 'the forecast was not shown'))
+                    if tab == '7':                        # the 14 days: a row for every day, whatever the hour
+                        rows = pg.evaluate("state.span=14;draw();rows=document.querySelectorAll('#seven .g14 tbody tr').length;state.span=7;draw();rows")
+                        if rows != 14 or pg.locator('#app .oops').count():
+                            bad.append(f'{when}, the 14 days: {rows} rows, not 14')
                 if pg.errors:
                     bad.append(f'{when}: {pg.errors[0]}')
                 pg.context.close()
         finally:
             NOW = real
         self.ok('every tab opens whole at every hour of the day', not bad, f'{len(bad)} problem(s). ' + '; '.join(bad[:5]))
+
+    # ---- 13 ----
+    def fourteen_days(self):
+        """The switch in the corner of the 7 days. It shows 14 plain days, which fill a phone screen and never need scrolling,
+        and it is not there at all when days 8 to 14 did not come."""
+        rows = "[...document.querySelectorAll('#seven .g14 tbody tr')].map(r=>r.innerText.replace(/\\s+/g,' ').trim())"
+        parts = "document.querySelectorAll('#seven td.hs').length"       # the cells of the 7 days by time of day
+        switch = '#seven button[data-span]'
+
+        def open_7_days(net, size=None):
+            pg = self.page(net, touch=True)
+            pg.set_default_timeout(5000)
+            if size:
+                pg.set_viewport_size({'width': size[0], 'height': size[1]})
+                pg.reload()
+            self.settle(pg, 2000)
+            pg.evaluate("location.hash='#7'")
+            pg.wait_for_timeout(400)
+            return pg
+
+        def flip(pg):
+            pg.click(switch)
+            pg.wait_for_timeout(300)
+
+        @contextlib.contextmanager
+        def group(name):
+            """If the switch is not there to tap, that is a failure of this check, not a crash of the checks."""
+            try:
+                yield
+            except Exception as e:
+                self.ok(name, False, 'the taps could not be made: ' + str(e).splitlines()[0][:170])
+
+        name = 'the 7-day / 14-day switch shows 14 plain days, with days 8 to 14 from Open-Meteo, and a second tap brings the 7 days back'
+        with group(name):
+            pg = open_7_days(Net())
+            js = pg.evaluate
+            before = js(parts)
+            flip(pg)
+            got, heat = js(rows), pg.locator('#heat').count()
+            week = [f'{d}°' for d in js("shownModel.days.map(d=>Math.round(d.hi))")]
+            want = [f'{hi}° {lo}° {chance}%' for hi, lo, chance in SECOND_WEEK]
+            flip(pg)
+            after = js(parts)
+            self.ok(name, before > 20 and len(got) == 14 and got[0].startswith('Today') and all(w in g for w, g in zip(week, got)) and
+                    all(g.endswith(w) for w, g in zip(want, got[7:])) and heat == 0 and after == before and not pg.errors,
+                    f'cells before {before} and after {after}, heat maps still shown {heat}, rows {got}, errors {pg.errors}')
+        name = 'with one of days 8 to 14 missing, the switch goes and the 7 days show'
+        with group(name):                                               # no table with a gap in it
+            js("state.span=14;state.week2['%s'].days.splice(9,1);shownHtml='';draw()" % PK)
+            gap = [pg.locator(switch).count(), pg.locator('#seven .g14').count(), js(parts)]
+            self.ok(name, gap == [0, 0, before] and not pg.errors, f'switch, 14 days, cells: {gap} errors {pg.errors}')
+            pg.context.close()
+
+        # the 14 days on a phone: the whole screen, no more. Four phones, the last one with the browser's own bars showing
+        name = 'the 14 days fill a phone screen and need no scrolling, at four phone sizes, and the switch does not move'
+        with group(name):
+            bad = []
+            for w, h in ((390, 844), (430, 932), (375, 667), (375, 548)):
+                pg = open_7_days(Net(), (w, h))
+                for view in ('7-day', '14-day'):
+                    if view == '14-day':
+                        flip(pg)
+                    m = pg.evaluate("""(()=>{const r=e=>e.getBoundingClientRect(),R=[...document.querySelectorAll('#seven .g14 tbody tr')].map(e=>r(e).height),
+                        L=document.querySelector('#seven .g14.far tbody tr:last-child'),s=r(document.querySelector('#seven button[data-span]'));
+                        return {tall:document.documentElement.scrollHeight-innerHeight,wide:document.documentElement.scrollWidth-innerWidth,
+                        gap:L?r(document.querySelector('nav')).top-r(L).bottom:0,rows:R.length,uneven:R.length?Math.max(...R)-Math.min(...R):0,
+                        cut:[...document.querySelectorAll('#seven .g14 td, #seven .g14 tbody th')].filter(c=>c.scrollWidth>c.clientWidth+1).length,
+                        sw:[Math.round(s.x),Math.round(s.y),Math.round(s.width),Math.round(s.height)]}})()""")
+                    if view == '7-day':
+                        corner = m['sw']
+                        if m['wide'] > 0 or corner[2] < 40 or corner[3] < 40:
+                            bad.append(f'{w}x{h} 7-day: wider than the screen by {m["wide"]}, or a switch too small to tap {corner}')
+                    elif m['tall'] > 0 or m['wide'] > 0 or m['gap'] < 0 or m['rows'] != 14 or m['uneven'] > 1.5 or m['cut'] or m['sw'] != corner:
+                        bad.append(f'{w}x{h} 14-day: {m}, the switch was at {corner}')
+                if pg.errors:
+                    bad.append(f'{w}x{h}: {pg.errors[0]}')
+                pg.context.close()
+            self.ok(name, not bad, '; '.join(bad[:4]))
+
+        name = 'on a phone on its side the two weeks stand next to each other, on one screen'
+        with group(name):
+            pg = open_7_days(Net(), (844, 390))
+            flip(pg)
+            m = pg.evaluate("""(()=>{const T=[...document.querySelectorAll('#seven .g14')].map(t=>t.getBoundingClientRect());
+                return {tables:T.length,beside:T.length==2&&T[1].left>T[0].right&&Math.abs(T[1].top-T[0].top)<2,below:T.length==2?Math.round(T[1].bottom-innerHeight):0,
+                wide:document.documentElement.scrollWidth-innerWidth}})()""")
+            self.ok(name, m['beside'] and m['below'] <= 0 and m['wide'] <= 0 and not pg.errors, f'{m} errors {pg.errors}')
+            pg.context.close()
+
+        # days 8 to 14 did not come: no switch, and the tab is the 7 days
+        name = 'when days 8 to 14 do not come there is no switch, and the 7 days and the heat maps show as before'
+        with group(name):
+            net = Net(second_week=False)
+            pg = open_7_days(net)
+            asked = any('daily=' in u for u in net.log)
+            pg.evaluate("state.span=14;shownHtml='';draw()")            # even if 14 days was picked before the data went
+            t = self.text(pg)
+            none = [pg.locator(switch).count(), pg.locator('#seven .g14').count(), pg.locator('#heat').count(), pg.evaluate(parts)]
+            self.ok(name, asked and none[:3] == [0, 0, 1] and none[3] > 20 and 'Morning' in t and not pg.errors,
+                    f'days 8 to 14 asked for: {asked}. Switch, 14 days, heat maps, cells: {none}, errors {pg.errors}')
+            pg.context.close()
 
     # ---- 5 ----
     def services_down(self, good_saved):
@@ -605,9 +734,10 @@ class Checks:
                  'a time zone that does not exist': {'places': [PLACE], 'at': 0, 'data': {PK: {'hours': [{'ms': now, 't': 20, 'd': '2026-12-28', 'h': 3}], 'tz': 'Nowhere/Zone', 'at': now}}},
                  'a place with no position': {'places': [{'name': 5}], 'at': 0},
                  'settings of the wrong kind': {'places': [PLACE], 'at': 0, 'own': 'x', 'act': 3, 'job': 'q', 'bands': 'z', 'off': 7, 'ord': 'x', 'shut': 5, 'grid': 'x', 'wb': 'x', 'sb': [90, 50, 10]}}
-        junk = [7, 'x', [], {'at': now}, {'at': now, 'v': 'x', 'L': 'x', 'h': 5, 'p': {}, 's': 3, 'st': 'x', 'near': 5, 'd': 1, 't': 'x'},
-                {'at': now, 'v': [], 'L': [{}], 'h': [None], 'p': [None], 's': {'v': 'x'}, 'st': [{}], 'near': [{}], 't': now, 'lo': [1], 'hi': [1], 'md': [1], 'r': [1]}, None]
-        for key in ('al', 'air', 'gnd', 'obs', 'past', 'met', 'stn', 'norm', 'spc', 'grid'):
+        junk = [7, 'x', [], {'at': now}, {'at': now, 'v': 'x', 'L': 'x', 'h': 5, 'p': {}, 's': 3, 'st': 'x', 'near': 5, 'd': 1, 't': 'x', 'days': 'x'},
+                {'at': now, 'v': [], 'L': [{}], 'h': [None], 'p': [None], 's': {'v': 'x'}, 'st': [{}], 'near': [{}], 't': now, 'lo': [1], 'hi': [1], 'md': [1], 'r': [1],
+                 'days': [None, {}, {'d': 5, 'hi': 'x'}]}, None]
+        for key in ('al', 'air', 'gnd', 'obs', 'past', 'met', 'stn', 'norm', 'spc', 'grid', 'week2'):
             for i, j in enumerate(junk):
                 s = json.loads(good_saved)
                 s[key] = {PK: j}
@@ -753,6 +883,7 @@ def main():
             c.odd_answers()
             c.bands()
             c.taps()
+            c.fourteen_days()
             c.every_hour()
             print(f'\n  {c.n + 2} checks in {time.time() - began:.0f} seconds')
             browser.close()

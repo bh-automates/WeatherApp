@@ -62,6 +62,7 @@ function draw() {
       state.stn,
       state.norm,
       state.spc,
+      state.week2,
       state.grid
     ])
       delete o[k];
@@ -94,13 +95,25 @@ function drawPage() {
       f.closest &&
       f.closest(
         '[data-do],[data-tab],[data-edit],[data-face],[data-dark],[data-moon],[data-frame],[data-play],' +
-          '[data-rv],[data-wide],[data-wday],[data-wl],[data-fold],[data-info],[data-job],.wheel'
+          '[data-rv],[data-wide],[data-wday],[data-wl],[data-fold],[data-info],[data-job],[data-span],.wheel'
       ),
     key =
       on &&
-      ['face', 'dark', 'moon', 'frame', 'play', 'rv', 'wide', 'wday', 'wl', 'fold', 'info', 'job'].find(
-        x => on.dataset[x] != null
-      ),
+      [
+        'face',
+        'dark',
+        'moon',
+        'frame',
+        'play',
+        'rv',
+        'wide',
+        'wday',
+        'wl',
+        'fold',
+        'info',
+        'job',
+        'span'
+      ].find(x => on.dataset[x] != null),
     k =
       on &&
       (key

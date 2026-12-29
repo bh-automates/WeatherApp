@@ -2,7 +2,7 @@
 
 - **Reads:** the dataset (stage 4), passed in as `model`, and tables (stage 3).
 - **Writes:** the drawing of one part, as text the page shows. A part asks no service and saves nothing.
-- **Checked by:** "every tab has something on it" and "every tab opens whole at every hour of the day" in `tools/check.py`.
+- **Checked by:** "every tab has something on it", "every tab opens whole at every hour of the day" and the five 7-day / 14-day checks in `tools/check.py`.
   How a part looks at three screen sizes, light and dark, is checked by eye from pictures.
 
 The share picture and the tour are built from these same parts. Each part's look is in `src/styles/`.
@@ -13,7 +13,7 @@ The share picture and the tour are built from these same parts. Each part's look
 | `wheel.js` | The 24-hour wheel |
 | `today.js` | Today in four parts, and the heat map |
 | `five-days.js` | The 5 days |
-| `seven-days.js` | The 7 days by time of day |
+| `seven-days.js` | The 7 days by time of day, the 7-day / 14-day switch in its corner, and the 14 plain days |
 | `charts.js` | The hour-by-hour curves and bars |
 | `now.js` | The line about the temperature now |
 | `alerts.js` | The alert bar and the alert sheet |

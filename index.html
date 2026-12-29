@@ -4475,6 +4475,198 @@ section:has(+ .hms) {
     font-size: 12px;
   }
 }
+/* ---- the 7 days: the switch in the table's corner, and the 14 plain days ---- */
+/* the switch: one button with two words. Stacked in a narrow corner, side by side in a wide one */
+.dsw {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--soft);
+  vertical-align: middle;
+}
+.dsw span {
+  height: 19px;
+  padding: 0 3px;
+  border-radius: 6px;
+  color: var(--mid);
+  font-size: 12px;
+  line-height: 19px;
+  white-space: nowrap;
+}
+.dsw .on {
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+}
+.grid thead th:has(.dsw) {
+  padding: 0 0 2px 1px;
+  line-height: 0;
+  vertical-align: middle;
+}
+.side .grid:has(.dUV) .dsw,
+.side .v2 .g14 .dsw {
+  flex-direction: row;
+}
+.side .grid:has(.dUV) .dsw span,
+.side .v2 .g14 .dsw span {
+  height: 26px;
+  padding: 0 6px;
+  font-size: 12.5px;
+  line-height: 26px;
+}
+/* the 14 days: two tables with the same columns, the week and then days 8 to 14 */
+.w14 {
+  display: flex;
+  flex-direction: column;
+}
+.grid.g14 th:first-child {
+  width: 30%;
+  font-size: 15.5px;
+  white-space: nowrap;
+}
+.grid.g14 thead th {
+  height: 46px;
+  padding: 0 0 6px;
+  background: none;
+  vertical-align: bottom;
+}
+.grid.g14 td {
+  padding: 9px 0;
+}
+.grid.g14 td b {
+  font-size: 20px;
+}
+.grid.g14 td.lo b {
+  font-weight: 400;
+}
+.grid.g14 td i {
+  display: inline-block;
+  min-width: 44px;
+  padding: 1px 5px;
+  font-size: 14px;
+}
+/* days 8 to 14 are less certain: broken lines between them, and a mark that says so.
+   The broken lines are as thick as the whole ones, so both tables' rows are the same height */
+.grid.g14.far td,
+.grid.g14.far tbody th {
+  border-top: 1px dashed color-mix(in srgb, var(--mid) 45%, var(--line));
+}
+.lct {
+  display: inline-block;
+  padding: 0 7px 1px;
+  border: 1.5px dashed var(--mid);
+  border-radius: 9px;
+  color: var(--mid);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.d814 {
+  margin-right: 6px;
+}
+/* stacked, the top row of days 8 to 14 is a thin band: its column names are still there for a screen reader */
+main:not(.v2) .grid.g14.far thead th {
+  height: 24px;
+  padding: 0 0 0 4px;
+  border-top: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--mid);
+  font-size: 12.5px;
+  vertical-align: middle;
+}
+main:not(.v2) .grid.g14.far thead th[scope] span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* on a phone the 14 days fill the screen and no more: the two tables share the spare height, so every row is
+   as tall as the next and nothing needs scrolling */
+.phone .v7 #seven.s14 {
+  max-height: none;
+}
+.phone .v7 .w14,
+.phone .v7 .w14 .grid {
+  flex: 1 0 auto;
+}
+.phone .v7 .grid.g14 td,
+.phone .v7 .grid.g14 tbody tr:last-child td {
+  padding: 4px 0;
+}
+.v7 .grid.g14 tbody tr:last-child {
+  height: auto;
+}
+/* a wide screen: the heading row is as tall as the 7 days', so the switch stays where it was */
+.d3 .grid.g14 thead th {
+  height: 55px;
+}
+.d3 .grid.g14 td b {
+  font-size: 22px;
+}
+/* a phone on its side: the two weeks stand next to each other, and the mark sits in the second one's corner */
+.side .v2 .w14 {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 22px;
+}
+.side .v2 .w14 .grid {
+  flex: 1;
+}
+.side .grid.g14 th:first-child {
+  width: 34%;
+}
+.side .grid.g14 thead th {
+  height: 34px;
+  padding: 0 0 4px;
+}
+.side .grid.g14 td {
+  padding: 6px 0;
+}
+.side .grid.g14 td b {
+  font-size: 18.5px;
+}
+.side .v2 .d814 {
+  display: none;
+}
+/* a short phone: smaller numbers and less air, so 14 rows still fit */
+@media (max-height: 680px) {
+  .phone .v7 .grid.g14 td,
+  .phone .v7 .grid.g14 tbody tr:last-child td {
+    padding: 1px 0;
+  }
+  .phone .v7 .grid.g14 td b {
+    font-size: 18px;
+  }
+  .phone .v7 .grid.g14 th:first-child {
+    font-size: 14.5px;
+  }
+}
+/* a phone with the browser's own bars showing: the least each row can do with */
+@media (max-height: 600px) {
+  .phone .v7 .grid.g14 td,
+  .phone .v7 .grid.g14 tbody tr:last-child td {
+    padding: 0;
+  }
+  .phone .v7 .grid.g14 td b {
+    font-size: 17px;
+  }
+  .phone .v7 .grid.g14 td i {
+    font-size: 13px;
+    line-height: 15px;
+  }
+  .phone main.v7 .grid.g14.far thead th {
+    height: 20px;
+  }
+}
+/* a wide screen: the last day of each table is as tall as the rest */
+.desk .d3 .grid.g14 tbody tr:last-child td {
+  padding: 9px 0;
+}
 </style></head>
 <body><div id="app"></div><dialog id="set" aria-label="Settings"></dialog>
 <script>
@@ -4860,6 +5052,23 @@ const fetchRadarPictureTime = async () => {
     return 0;
   }
 };
+
+// ---- the days after weather.gov's week, from computer models through Open-Meteo: each day's high, its low
+// and its highest chance of rain or snow. The days are the place's own days, so they line up with the week.
+// Two more days than the 14 are asked for, so a copy from yesterday still reaches day 14. Asked for to a
+// tenth of a degree ----
+async function fetchSecondWeek(place) {
+  const forecast = state.data[placeKey(place)],
+    timeZone = encodeURIComponent((forecast && forecast.tz) || 'auto');
+  return cleanSecondWeek(
+    await getJson(
+      `https://api.open-meteo.com/v1/forecast?latitude=${roundToTenth(place.lat)}` +
+        `&longitude=${roundToTenth(place.lon)}` +
+        `&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
+        `&temperature_unit=fahrenheit&forecast_days=${SECOND_WEEK_DAYS_ASKED}&timezone=${timeZone}`
+    )
+  );
+}
 
 async function fetchSnow(place, ms) {
   const la = +(+place.lat).toFixed(2),
@@ -5351,6 +5560,31 @@ function cleanRadarPixels(p) {
     }
     if (!ok) p[4 * i + 3] = 0;
   }
+}
+
+// the days after the week as one record: a list of days, each with its date, its high and low in degrees F
+// and its highest chance of rain or snow. A day without both a high and a low is dropped. A chance that did
+// not come stays empty
+const numberOrNull = value => (typeof value == 'number' && isFinite(value) ? value : null);
+function cleanSecondWeek(answer) {
+  const daily = answer.daily,
+    column = name => (Array.isArray(daily[name]) ? daily[name] : []),
+    highs = column('temperature_2m_max'),
+    lows = column('temperature_2m_min'),
+    chances = column('precipitation_probability_max');
+  const days = column('time')
+    .map((date, i) => {
+      const chance = numberOrNull(chances[i]);
+      return {
+        d: date,
+        hi: numberOrNull(highs[i]),
+        lo: numberOrNull(lows[i]),
+        pop: chance == null ? null : Math.max(0, Math.min(100, Math.round(chance)))
+      };
+    })
+    .filter(day => /^\d{4}-\d\d-\d\d$/.test(day.d) && day.hi != null && day.lo != null);
+  if (!days.length) throw new Error('no second week');
+  return { days };
 }
 
 // snow on the ground: what stations and volunteers nearby measured each morning, and a computer forecast of
@@ -6273,6 +6507,12 @@ const UI_ICONS = {
 const AFTERNOON_END_BY_SEASON = [18, 19, 20, 18];
 // how far the curves and the rain and snow bars look ahead, in hours
 const HOURS_AHEAD = 96;
+// ---- the 14 days: days 8 to 14 come from computer models. They are asked for again every three hours, and
+// two days more than the 14 are asked for, so a copy kept from yesterday still reaches day 14. A copy older
+// than a day and a half no longer counts ----
+const SECOND_WEEK_DAYS_ASKED = 16,
+  SECOND_WEEK_ASK_AGAIN_MS = 3 * 36e5,
+  SECOND_WEEK_KEPT_HOURS = 36;
 // ---- the big number: the temperature right now, near you. Weather stations post anywhere from every 20
 // minutes to once an hour, so between readings the number is worked out:
 // each reading nearby is moved along by the forecast's change since it was taken, and the closest and newest
@@ -9839,6 +10079,38 @@ const baroSay = z => {
     : 'Little change is coming, so the weather should hold much as it is.';
 };
 
+// ---- 14 days: the week every tab shows, then days 8 to 14 from the computer models ----
+// days 8 to 14 counted from today, in order. Every one of the seven must have a high and a low, or the answer
+// is null: a table with a gap in it would be worse than no table. What is saved is checked here, so a damaged
+// copy counts as missing
+function secondWeekDays(kept, today) {
+  const saved = kept && Array.isArray(kept.days) ? kept.days : [],
+    found = [];
+  let date = today;
+  for (let dayNumber = 1; dayNumber <= 14; dayNumber++, date = nextDate(date)) {
+    if (dayNumber < 8) continue;
+    const day = saved.find(x => x && x.d === date);
+    if (!day || numberOrNull(day.hi) == null || numberOrNull(day.lo) == null) return null;
+    found.push({ d: date, hi: day.hi, lo: day.lo, pop: numberOrNull(day.pop) });
+  }
+  return found;
+}
+// one row for each of the 14 days: its name, its high, its low and its highest chance of rain or snow.
+// The first week is the forecast the other tabs show: the same high and low as the 5 days, and the highest of
+// the four chances in the 7 days. far marks days 8 to 14, which are less certain
+function fourteenDayRows(model) {
+  const week = model.days.filter(Boolean).map(day => ({
+    name: day.d == model.nd ? 'Today' : shortDay(day.d),
+    hi: day.hi,
+    lo: day.lo,
+    pop: highest(day.per.filter(part => part && !part.empty).map(part => part.pop)),
+    far: false
+  }));
+  return week.concat(
+    model.secondWeek.map(day => ({ name: shortDay(day.d), hi: day.hi, lo: day.lo, pop: day.pop, far: true }))
+  );
+}
+
 // inches at a time, and the deepest in the days before it. Measured where there are stations, carried on by
 // the forecast's change
 function groundAt(g, ms, back) {
@@ -11901,7 +12173,43 @@ function sevenDayCell(p, lo, sp, id) {
     `</div></td>`
   );
 }
-function drawSevenDays(model, G) {
+// the switch in the table's corner: 7 days by time of day, or 14 plain days. It is one button, so a tap
+// anywhere on it flips it. It is only there when days 8 to 14 have come, and the corner is blank without them
+const daySpanSwitch = (model, span) =>
+  model.secondWeek
+    ? `<button class="dsw" data-span="flip" aria-pressed="${span == 14}" aria-label="Show 14 days">` +
+      `<span class="${span == 14 ? '' : 'on'}">7-day</span>` +
+      `<span class="${span == 14 ? 'on' : ''}">14-day</span></button>`
+    : '<span class="vh">Day</span>';
+// one plain row for a day: its name, its high, its low and its highest chance of rain or snow
+const fourteenDayRow = day =>
+  `<tr><th scope="row">${day.name}</th>` +
+  `<td><b style="color:${bandTextColor(tempBandOf(day.hi))}">${degreesText(day.hi)}</b></td>` +
+  `<td class="lo"><b style="color:${bandTextColor(tempBandOf(day.lo))}">${degreesText(day.lo)}</b></td>` +
+  `<td><i class="r${rainChanceLevel(day.pop)}">${valueText(day.pop, '%')}</i></td></tr>`;
+// the 14 days as two tables, the week and then days 8 to 14, so a phone on its side can stand them next to
+// each other. Stacked, the second one's top row is the band that says its days are less certain
+function drawFourteenDays(model) {
+  const rows = fourteenDayRows(model),
+    table = (corner, far) =>
+      `<table class="grid g14${far ? ' far' : ''}"><thead><tr><th>${corner}</th>` +
+      `<th scope="col"><span>High</span></th><th scope="col"><span>Low</span></th>` +
+      `<th scope="col"><span>Rain or snow</span></th></tr></thead><tbody>` +
+      rows
+        .filter(day => day.far == far)
+        .map(fourteenDayRow)
+        .join('') +
+      `</tbody></table>`;
+  return (
+    `<section id="seven" class="s14"><h2>14 days</h2><div class="w14">` +
+    table(daySpanSwitch(model, 14), false) +
+    table('<span class="d814">Days 8 to 14</span><span class="lct">Less certain</span>', true) +
+    `</div></section>`
+  );
+}
+// span: 7 for the days by time of day, 14 for the plain 14 days. Without days 8 to 14 it is always 7
+function drawSevenDays(model, G, span) {
+  if (span == 14 && model.secondWeek) return drawFourteenDays(model);
   // G: what is good to do each day, a last column when it is given
   // one scale for the whole week: the warmest hour of all the days stands highest and the coldest lowest, so
   // the days can be compared, and no shape reaches the edge of its row
@@ -11913,7 +12221,7 @@ function drawSevenDays(model, G) {
     wd = Math.max(8, (highest(S.map(x => x[0] + x[1])) || 0) - wl);
   return (
     `<section id="seven"><h2>7 days by time of day</h2><table class="grid${G ? ' gA' : ''}"><thead><tr>` +
-    `<th><span class="vh">Day</span>` +
+    `<th>${daySpanSwitch(model, 7)}` +
     (`</th>` +
       model.parts
         .map(
@@ -13422,6 +13730,11 @@ function aboutOf(model, k, o) {
           (o.icons && o.act7
             ? '</p><p><b>Good to do:</b> everything that fits at some point that day. ' +
               icon.replace('an icon for its name', 'a day’s icons for their names')
+            : '') +
+          (model.secondWeek
+            ? '</p><p><b>14-day:</b> the switch in the table’s corner shows one plain row a day: its high, ' +
+              'its low and its highest chance of rain or snow. Days 8 to 14 come from computer models and ' +
+              'are less certain, so read them for the trend, not the day.'
             : ''))
     ],
     heat: () => [
@@ -13530,6 +13843,10 @@ function sourcesOf(model, K, o) {
             [on('clouds', 'sky'), 'cloud heights']
           ],
           `NOAA’s computer models, through ${A('om')} (${A('by')}).`
+        ),
+        row(
+          [[on('seven') && model.secondWeek, 'highs, lows and rain chances for days 8 to 14']],
+          `Computer weather models, through ${A('om')} (${A('by')}).`
         ),
         row([[on('nums'), 'severe storm risk']], `NOAA’s ${A('spc')}.`),
         row(
@@ -14986,7 +15303,8 @@ function myPage(L, o) {
     wheel: () => `<section><h2>Next 24 hours</h2>${o.W}</section>`,
     today: () => drawToday(shownModel),
     five: () => drawFiveDays(shownModel, drawSafely(dayIcons, shownModel, state.act)),
-    seven: () => drawSevenDays(shownModel, state.act7 && drawSafely(weekIcons, shownModel, state.act)),
+    seven: () =>
+      drawSevenDays(shownModel, state.act7 && drawSafely(weekIcons, shownModel, state.act), state.span),
     heat: () => drawHeatmaps(shownModel),
     radar: () => drawRadar(L, cw),
     sky: () => o.row('sky'),
@@ -15180,6 +15498,9 @@ function myPageView(kit) {
     ? nav + `<main class="my">${T}${m}</main>`
     : T + `<main class="my">${m}</main>` + (L == 'desk' ? '' : nav);
 }
+// the 14 days are on show: the reader picked them, and days 8 to 14 have come. The heat maps cover the week
+// only, so on the 7 days tab they step aside for the 14 days
+const showing14Days = () => state.span == 14 && !!(shownModel && shownModel.secondWeek);
 // the pieces of the forecast, radar and sky tabs. Each is empty when its part is switched off
 function tabPieces(kit) {
   const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
@@ -15211,8 +15532,14 @@ function tabPieces(kit) {
     cv = (w, h, s) => drawSafely(drawCurves, shownModel, w, h, s, CHART_KEYS.filter(partOn), 1),
     sv = (x => (x && L != 'desk' ? inf(x) : x))(
       (partOn('seven')
-        ? drawSafely(drawSevenDays, shownModel, state.act7 && drawSafely(weekIcons, shownModel, state.act))
-        : '') + (partOn('heat') ? drawSafely(drawHeatmaps, shownModel) : '')
+        ? drawSafely(
+            drawSevenDays,
+            shownModel,
+            state.act7 && drawSafely(weekIcons, shownModel, state.act),
+            state.span
+          )
+        : '') +
+        (partOn('heat') && !(partOn('seven') && showing14Days()) ? drawSafely(drawHeatmaps, shownModel) : '')
     ),
     sky = () => {
       const R = SR(partOn, L == 'desk'),
@@ -15626,6 +15953,7 @@ const savedRaw = deviceStore.get(),
     stn: savedRaw.stn || {},
     norm: savedRaw.norm || {},
     spc: savedRaw.spc || {},
+    week2: savedRaw.week2 && typeof savedRaw.week2 == 'object' ? savedRaw.week2 : {},
     warn: {
       ice: !savedRaw.warn || savedRaw.warn.ice !== false,
       air: !savedRaw.warn || savedRaw.warn.air !== false
@@ -15633,7 +15961,9 @@ const savedRaw = deviceStore.get(),
     rv: 'radar',
     wide: false,
     wday: 0,
-    wl: 'fronts'
+    wl: 'fronts',
+    // the 7 days tab shows 7 days by time of day, or 14 plain days. It opens on 7 every time
+    span: 7
   };
 state.off = knownPartKeys(savedRaw.off);
 state.myOff = knownPartKeys(savedRaw.myOff);
@@ -15709,6 +16039,7 @@ const placeNow = () => state.places[state.at],
       stn: state.stn,
       norm: state.norm,
       spc: state.spc,
+      week2: state.week2,
       grid: state.grid,
       warn: state.warn,
       fk: 4
@@ -15763,6 +16094,7 @@ function sideDataFor(place) {
   shownModel.stn = s && s.v && ms - s.v.ms < 3 * 36e5 ? s.v : null;
   shownModel.norm = !PREVIEW_SNAPSHOT && state.norm[key] ? state.norm[key].v : null;
   shownModel.spc = c && c.v;
+  shownModel.secondWeek = secondWeekDays(ok(state.week2, SECOND_WEEK_KEPT_HOURS), shownModel.nd);
   shownModel.uv = a && a.uv && a.uv.length ? { t: a.t, v: a.uv } : null;
   shownModel.metErr = !shownModel.met && !!(state.met[key] || {}).err;
   shownModel.stnErr = !shownModel.stn && !!(state.stn[key] || {}).err;
@@ -15804,6 +16136,7 @@ async function refresh() {
       state.stn,
       state.norm,
       state.spc,
+      state.week2,
       state.grid
     ])
       for (const k in o) if (!ids.includes(k)) delete o[k];
@@ -15842,9 +16175,11 @@ async function refreshSide(o, place, age, f) {
                 ? 'n'
                 : o == state.spc
                   ? 'c'
-                  : o == state.past
-                    ? 'p'
-                    : 'o') + key,
+                  : o == state.week2
+                    ? 'w'
+                    : o == state.past
+                      ? 'p'
+                      : 'o') + key,
     c = o[key];
   if (asked[n] || (c && nowMs() - Math.max(c.at || 0, c.err || 0) < (c.err > (c.at || 0) ? 5 * 6e4 : age)))
     return;
@@ -15895,6 +16230,8 @@ function checkSides() {
     refreshSide(state.norm, place, v && v.d == inTimeZone(D0.tz)(nowMs()).d ? 864e5 : 0, fetchNormals);
   }
   if (anyPartOn('nums') && radarCovers(place)) refreshSide(state.spc, place, 36e5, fetchStormOutlook);
+  // days 8 to 14 are asked for once the forecast has come, because it gives the place's time zone
+  if (D0 && anyPartOn('seven')) refreshSide(state.week2, place, SECOND_WEEK_ASK_AGAIN_MS, fetchSecondWeek);
   refreshSide(state.air, place, 36e5, fetchAir);
   if (state.data[placeKey(place)]) {
     refreshSide(state.obs, place, 4.5 * 6e4, fetchReadingsNow);
@@ -16148,6 +16485,7 @@ function draw() {
       state.stn,
       state.norm,
       state.spc,
+      state.week2,
       state.grid
     ])
       delete o[k];
@@ -16180,13 +16518,25 @@ function drawPage() {
       f.closest &&
       f.closest(
         '[data-do],[data-tab],[data-edit],[data-face],[data-dark],[data-moon],[data-frame],[data-play],' +
-          '[data-rv],[data-wide],[data-wday],[data-wl],[data-fold],[data-info],[data-job],.wheel'
+          '[data-rv],[data-wide],[data-wday],[data-wl],[data-fold],[data-info],[data-job],[data-span],.wheel'
       ),
     key =
       on &&
-      ['face', 'dark', 'moon', 'frame', 'play', 'rv', 'wide', 'wday', 'wl', 'fold', 'info', 'job'].find(
-        x => on.dataset[x] != null
-      ),
+      [
+        'face',
+        'dark',
+        'moon',
+        'frame',
+        'play',
+        'rv',
+        'wide',
+        'wday',
+        'wl',
+        'fold',
+        'info',
+        'job',
+        'span'
+      ].find(x => on.dataset[x] != null),
     k =
       on &&
       (key
@@ -16318,6 +16668,14 @@ const BUTTON_TAPS = [
       else state.wl = d.wl;
       draw();
       loadRadar();
+    }
+  ],
+  [
+    // the switch in the corner of the 7 days: 7 days by time of day, or 14 plain days
+    d => d.span,
+    (d, b, e) => {
+      state.span = state.span == 14 ? 7 : 14;
+      draw();
     }
   ],
   [

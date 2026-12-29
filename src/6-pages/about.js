@@ -160,6 +160,11 @@ function aboutOf(model, k, o) {
           (o.icons && o.act7
             ? '</p><p><b>Good to do:</b> everything that fits at some point that day. ' +
               icon.replace('an icon for its name', 'a day’s icons for their names')
+            : '') +
+          (model.secondWeek
+            ? '</p><p><b>14-day:</b> the switch in the table’s corner shows one plain row a day: its high, ' +
+              'its low and its highest chance of rain or snow. Days 8 to 14 come from computer models and ' +
+              'are less certain, so read them for the trend, not the day.'
             : ''))
     ],
     heat: () => [
@@ -268,6 +273,10 @@ function sourcesOf(model, K, o) {
             [on('clouds', 'sky'), 'cloud heights']
           ],
           `NOAA’s computer models, through ${A('om')} (${A('by')}).`
+        ),
+        row(
+          [[on('seven') && model.secondWeek, 'highs, lows and rain chances for days 8 to 14']],
+          `Computer weather models, through ${A('om')} (${A('by')}).`
         ),
         row([[on('nums'), 'severe storm risk']], `NOAA’s ${A('spc')}.`),
         row(

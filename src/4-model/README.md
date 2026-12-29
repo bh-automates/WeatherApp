@@ -18,5 +18,6 @@ Nothing here draws. A formula belongs here, not in a part.
 | `clouds.js` | Which clouds are overhead |
 | `air.js` | When the air is unhealthy |
 | `snow.js` | Snow on the ground |
+| `second-week.js` | Days 8 to 14, and the 14 rows of the 14-day table |
 | `ice.js` | The app's own guess at ice |
 | `geo.js` | Distance and direction between two points, and the nearest city |

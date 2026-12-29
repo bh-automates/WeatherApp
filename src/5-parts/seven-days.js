@@ -43,7 +43,43 @@ function sevenDayCell(p, lo, sp, id) {
     `</div></td>`
   );
 }
-function drawSevenDays(model, G) {
+// the switch in the table's corner: 7 days by time of day, or 14 plain days. It is one button, so a tap
+// anywhere on it flips it. It is only there when days 8 to 14 have come, and the corner is blank without them
+const daySpanSwitch = (model, span) =>
+  model.secondWeek
+    ? `<button class="dsw" data-span="flip" aria-pressed="${span == 14}" aria-label="Show 14 days">` +
+      `<span class="${span == 14 ? '' : 'on'}">7-day</span>` +
+      `<span class="${span == 14 ? 'on' : ''}">14-day</span></button>`
+    : '<span class="vh">Day</span>';
+// one plain row for a day: its name, its high, its low and its highest chance of rain or snow
+const fourteenDayRow = day =>
+  `<tr><th scope="row">${day.name}</th>` +
+  `<td><b style="color:${bandTextColor(tempBandOf(day.hi))}">${degreesText(day.hi)}</b></td>` +
+  `<td class="lo"><b style="color:${bandTextColor(tempBandOf(day.lo))}">${degreesText(day.lo)}</b></td>` +
+  `<td><i class="r${rainChanceLevel(day.pop)}">${valueText(day.pop, '%')}</i></td></tr>`;
+// the 14 days as two tables, the week and then days 8 to 14, so a phone on its side can stand them next to
+// each other. Stacked, the second one's top row is the band that says its days are less certain
+function drawFourteenDays(model) {
+  const rows = fourteenDayRows(model),
+    table = (corner, far) =>
+      `<table class="grid g14${far ? ' far' : ''}"><thead><tr><th>${corner}</th>` +
+      `<th scope="col"><span>High</span></th><th scope="col"><span>Low</span></th>` +
+      `<th scope="col"><span>Rain or snow</span></th></tr></thead><tbody>` +
+      rows
+        .filter(day => day.far == far)
+        .map(fourteenDayRow)
+        .join('') +
+      `</tbody></table>`;
+  return (
+    `<section id="seven" class="s14"><h2>14 days</h2><div class="w14">` +
+    table(daySpanSwitch(model, 14), false) +
+    table('<span class="d814">Days 8 to 14</span><span class="lct">Less certain</span>', true) +
+    `</div></section>`
+  );
+}
+// span: 7 for the days by time of day, 14 for the plain 14 days. Without days 8 to 14 it is always 7
+function drawSevenDays(model, G, span) {
+  if (span == 14 && model.secondWeek) return drawFourteenDays(model);
   // G: what is good to do each day, a last column when it is given
   // one scale for the whole week: the warmest hour of all the days stands highest and the coldest lowest, so
   // the days can be compared, and no shape reaches the edge of its row
@@ -55,7 +91,7 @@ function drawSevenDays(model, G) {
     wd = Math.max(8, (highest(S.map(x => x[0] + x[1])) || 0) - wl);
   return (
     `<section id="seven"><h2>7 days by time of day</h2><table class="grid${G ? ' gA' : ''}"><thead><tr>` +
-    `<th><span class="vh">Day</span>` +
+    `<th>${daySpanSwitch(model, 7)}` +
     (`</th>` +
       model.parts
         .map(

@@ -1054,3 +1054,195 @@ section:has(+ .hms) {
     font-size: 12px;
   }
 }
+/* ---- the 7 days: the switch in the table's corner, and the 14 plain days ---- */
+/* the switch: one button with two words. Stacked in a narrow corner, side by side in a wide one */
+.dsw {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--soft);
+  vertical-align: middle;
+}
+.dsw span {
+  height: 19px;
+  padding: 0 3px;
+  border-radius: 6px;
+  color: var(--mid);
+  font-size: 12px;
+  line-height: 19px;
+  white-space: nowrap;
+}
+.dsw .on {
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+}
+.grid thead th:has(.dsw) {
+  padding: 0 0 2px 1px;
+  line-height: 0;
+  vertical-align: middle;
+}
+.side .grid:has(.dUV) .dsw,
+.side .v2 .g14 .dsw {
+  flex-direction: row;
+}
+.side .grid:has(.dUV) .dsw span,
+.side .v2 .g14 .dsw span {
+  height: 26px;
+  padding: 0 6px;
+  font-size: 12.5px;
+  line-height: 26px;
+}
+/* the 14 days: two tables with the same columns, the week and then days 8 to 14 */
+.w14 {
+  display: flex;
+  flex-direction: column;
+}
+.grid.g14 th:first-child {
+  width: 30%;
+  font-size: 15.5px;
+  white-space: nowrap;
+}
+.grid.g14 thead th {
+  height: 46px;
+  padding: 0 0 6px;
+  background: none;
+  vertical-align: bottom;
+}
+.grid.g14 td {
+  padding: 9px 0;
+}
+.grid.g14 td b {
+  font-size: 20px;
+}
+.grid.g14 td.lo b {
+  font-weight: 400;
+}
+.grid.g14 td i {
+  display: inline-block;
+  min-width: 44px;
+  padding: 1px 5px;
+  font-size: 14px;
+}
+/* days 8 to 14 are less certain: broken lines between them, and a mark that says so.
+   The broken lines are as thick as the whole ones, so both tables' rows are the same height */
+.grid.g14.far td,
+.grid.g14.far tbody th {
+  border-top: 1px dashed color-mix(in srgb, var(--mid) 45%, var(--line));
+}
+.lct {
+  display: inline-block;
+  padding: 0 7px 1px;
+  border: 1.5px dashed var(--mid);
+  border-radius: 9px;
+  color: var(--mid);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.d814 {
+  margin-right: 6px;
+}
+/* stacked, the top row of days 8 to 14 is a thin band: its column names are still there for a screen reader */
+main:not(.v2) .grid.g14.far thead th {
+  height: 24px;
+  padding: 0 0 0 4px;
+  border-top: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--mid);
+  font-size: 12.5px;
+  vertical-align: middle;
+}
+main:not(.v2) .grid.g14.far thead th[scope] span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* on a phone the 14 days fill the screen and no more: the two tables share the spare height, so every row is
+   as tall as the next and nothing needs scrolling */
+.phone .v7 #seven.s14 {
+  max-height: none;
+}
+.phone .v7 .w14,
+.phone .v7 .w14 .grid {
+  flex: 1 0 auto;
+}
+.phone .v7 .grid.g14 td,
+.phone .v7 .grid.g14 tbody tr:last-child td {
+  padding: 4px 0;
+}
+.v7 .grid.g14 tbody tr:last-child {
+  height: auto;
+}
+/* a wide screen: the heading row is as tall as the 7 days', so the switch stays where it was */
+.d3 .grid.g14 thead th {
+  height: 55px;
+}
+.d3 .grid.g14 td b {
+  font-size: 22px;
+}
+/* a phone on its side: the two weeks stand next to each other, and the mark sits in the second one's corner */
+.side .v2 .w14 {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 22px;
+}
+.side .v2 .w14 .grid {
+  flex: 1;
+}
+.side .grid.g14 th:first-child {
+  width: 34%;
+}
+.side .grid.g14 thead th {
+  height: 34px;
+  padding: 0 0 4px;
+}
+.side .grid.g14 td {
+  padding: 6px 0;
+}
+.side .grid.g14 td b {
+  font-size: 18.5px;
+}
+.side .v2 .d814 {
+  display: none;
+}
+/* a short phone: smaller numbers and less air, so 14 rows still fit */
+@media (max-height: 680px) {
+  .phone .v7 .grid.g14 td,
+  .phone .v7 .grid.g14 tbody tr:last-child td {
+    padding: 1px 0;
+  }
+  .phone .v7 .grid.g14 td b {
+    font-size: 18px;
+  }
+  .phone .v7 .grid.g14 th:first-child {
+    font-size: 14.5px;
+  }
+}
+/* a phone with the browser's own bars showing: the least each row can do with */
+@media (max-height: 600px) {
+  .phone .v7 .grid.g14 td,
+  .phone .v7 .grid.g14 tbody tr:last-child td {
+    padding: 0;
+  }
+  .phone .v7 .grid.g14 td b {
+    font-size: 17px;
+  }
+  .phone .v7 .grid.g14 td i {
+    font-size: 13px;
+    line-height: 15px;
+  }
+  .phone main.v7 .grid.g14.far thead th {
+    height: 20px;
+  }
+}
+/* a wide screen: the last day of each table is as tall as the rest */
+.desk .d3 .grid.g14 tbody tr:last-child td {
+  padding: 9px 0;
+}

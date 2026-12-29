@@ -83,6 +83,7 @@ const savedRaw = deviceStore.get(),
     stn: savedRaw.stn || {},
     norm: savedRaw.norm || {},
     spc: savedRaw.spc || {},
+    week2: savedRaw.week2 && typeof savedRaw.week2 == 'object' ? savedRaw.week2 : {},
     warn: {
       ice: !savedRaw.warn || savedRaw.warn.ice !== false,
       air: !savedRaw.warn || savedRaw.warn.air !== false
@@ -90,7 +91,9 @@ const savedRaw = deviceStore.get(),
     rv: 'radar',
     wide: false,
     wday: 0,
-    wl: 'fronts'
+    wl: 'fronts',
+    // the 7 days tab shows 7 days by time of day, or 14 plain days. It opens on 7 every time
+    span: 7
   };
 state.off = knownPartKeys(savedRaw.off);
 state.myOff = knownPartKeys(savedRaw.myOff);
@@ -166,6 +169,7 @@ const placeNow = () => state.places[state.at],
       stn: state.stn,
       norm: state.norm,
       spc: state.spc,
+      week2: state.week2,
       grid: state.grid,
       warn: state.warn,
       fk: 4
@@ -220,6 +224,7 @@ function sideDataFor(place) {
   shownModel.stn = s && s.v && ms - s.v.ms < 3 * 36e5 ? s.v : null;
   shownModel.norm = !PREVIEW_SNAPSHOT && state.norm[key] ? state.norm[key].v : null;
   shownModel.spc = c && c.v;
+  shownModel.secondWeek = secondWeekDays(ok(state.week2, SECOND_WEEK_KEPT_HOURS), shownModel.nd);
   shownModel.uv = a && a.uv && a.uv.length ? { t: a.t, v: a.uv } : null;
   shownModel.metErr = !shownModel.met && !!(state.met[key] || {}).err;
   shownModel.stnErr = !shownModel.stn && !!(state.stn[key] || {}).err;

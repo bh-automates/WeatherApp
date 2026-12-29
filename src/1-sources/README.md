@@ -16,6 +16,7 @@ radar picture in `5-parts/radar.js`. A new service also goes into `ALLOWED` in `
 | `observations.js` | weather.gov stations: what was measured now and earlier today |
 | `pressure-and-cloud.js` | Open-Meteo: pressure, cloud layers and precipitation from NOAA's models |
 | `air.js` | Open-Meteo: air quality and UV |
+| `second-week.js` | Open-Meteo: each day's high, low and chance of rain or snow for the days after weather.gov's week |
 | `snow.js` | Snow on the ground, from nearby stations (ACIS) and Open-Meteo |
 | `normals.js` | ACIS: normal and record temperatures |
 | `storm-outlook.js` | NOAA's storm outlook, with its level names |

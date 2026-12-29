@@ -30,6 +30,14 @@ const BUTTON_TAPS = [
     }
   ],
   [
+    // the switch in the corner of the 7 days: 7 days by time of day, or 14 plain days
+    d => d.span,
+    (d, b, e) => {
+      state.span = state.span == 14 ? 7 : 14;
+      draw();
+    }
+  ],
+  [
     d => d.play != null,
     (d, b, e) => {
       if (playTimer) stopPlaying();

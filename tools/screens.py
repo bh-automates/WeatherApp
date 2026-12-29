@@ -6,7 +6,7 @@
     python3 tools/screens.py record after.json
     python3 tools/screens.py compare before.json after.json
 
-    python3 tools/screens.py pictures before/       132 pictures: every tab and sheet, three sizes, light and dark
+    python3 tools/screens.py pictures before/       138 pictures: every tab and sheet, three sizes, light and dark
     python3 tools/screens.py compare-pictures before/ after/
 
 It opens the published page with made-up weather services and a fixed clock, and writes down what every tab and the
@@ -118,6 +118,9 @@ def pictures(folder):
                     for tab in TABS:
                         js(f"location.hash='#{tab}'")
                         shot('tab-' + tab, whole=True)
+                    js("location.hash='#7';state.span=14;draw()")
+                    shot('14-days', whole=True)
+                    js("state.span=7;draw()")
                     js("location.hash='#sky';state.dark=1;state.moon=1;draw()")
                     shot('sky-at-night', whole=True)
                     js("state.dark=0;state.moon=0;location.hash='#radar'")

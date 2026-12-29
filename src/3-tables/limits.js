@@ -3,6 +3,12 @@
 const AFTERNOON_END_BY_SEASON = [18, 19, 20, 18];
 // how far the curves and the rain and snow bars look ahead, in hours
 const HOURS_AHEAD = 96;
+// ---- the 14 days: days 8 to 14 come from computer models. They are asked for again every three hours, and
+// two days more than the 14 are asked for, so a copy kept from yesterday still reaches day 14. A copy older
+// than a day and a half no longer counts ----
+const SECOND_WEEK_DAYS_ASKED = 16,
+  SECOND_WEEK_ASK_AGAIN_MS = 3 * 36e5,
+  SECOND_WEEK_KEPT_HOURS = 36;
 // ---- the big number: the temperature right now, near you. Weather stations post anywhere from every 20
 // minutes to once an hour, so between readings the number is worked out:
 // each reading nearby is moved along by the forecast's change since it was taken, and the closest and newest

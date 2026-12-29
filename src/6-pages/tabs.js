@@ -47,7 +47,8 @@ function myPage(L, o) {
     wheel: () => `<section><h2>Next 24 hours</h2>${o.W}</section>`,
     today: () => drawToday(shownModel),
     five: () => drawFiveDays(shownModel, drawSafely(dayIcons, shownModel, state.act)),
-    seven: () => drawSevenDays(shownModel, state.act7 && drawSafely(weekIcons, shownModel, state.act)),
+    seven: () =>
+      drawSevenDays(shownModel, state.act7 && drawSafely(weekIcons, shownModel, state.act), state.span),
     heat: () => drawHeatmaps(shownModel),
     radar: () => drawRadar(L, cw),
     sky: () => o.row('sky'),
@@ -241,6 +242,9 @@ function myPageView(kit) {
     ? nav + `<main class="my">${T}${m}</main>`
     : T + `<main class="my">${m}</main>` + (L == 'desk' ? '' : nav);
 }
+// the 14 days are on show: the reader picked them, and days 8 to 14 have come. The heat maps cover the week
+// only, so on the 7 days tab they step aside for the 14 days
+const showing14Days = () => state.span == 14 && !!(shownModel && shownModel.secondWeek);
 // the pieces of the forecast, radar and sky tabs. Each is empty when its part is switched off
 function tabPieces(kit) {
   const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
@@ -272,8 +276,14 @@ function tabPieces(kit) {
     cv = (w, h, s) => drawSafely(drawCurves, shownModel, w, h, s, CHART_KEYS.filter(partOn), 1),
     sv = (x => (x && L != 'desk' ? inf(x) : x))(
       (partOn('seven')
-        ? drawSafely(drawSevenDays, shownModel, state.act7 && drawSafely(weekIcons, shownModel, state.act))
-        : '') + (partOn('heat') ? drawSafely(drawHeatmaps, shownModel) : '')
+        ? drawSafely(
+            drawSevenDays,
+            shownModel,
+            state.act7 && drawSafely(weekIcons, shownModel, state.act),
+            state.span
+          )
+        : '') +
+        (partOn('heat') && !(partOn('seven') && showing14Days()) ? drawSafely(drawHeatmaps, shownModel) : '')
     ),
     sky = () => {
       const R = SR(partOn, L == 'desk'),

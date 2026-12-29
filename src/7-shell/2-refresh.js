@@ -31,6 +31,7 @@ async function refresh() {
       state.stn,
       state.norm,
       state.spc,
+      state.week2,
       state.grid
     ])
       for (const k in o) if (!ids.includes(k)) delete o[k];
@@ -69,9 +70,11 @@ async function refreshSide(o, place, age, f) {
                 ? 'n'
                 : o == state.spc
                   ? 'c'
-                  : o == state.past
-                    ? 'p'
-                    : 'o') + key,
+                  : o == state.week2
+                    ? 'w'
+                    : o == state.past
+                      ? 'p'
+                      : 'o') + key,
     c = o[key];
   if (asked[n] || (c && nowMs() - Math.max(c.at || 0, c.err || 0) < (c.err > (c.at || 0) ? 5 * 6e4 : age)))
     return;
@@ -122,6 +125,8 @@ function checkSides() {
     refreshSide(state.norm, place, v && v.d == inTimeZone(D0.tz)(nowMs()).d ? 864e5 : 0, fetchNormals);
   }
   if (anyPartOn('nums') && radarCovers(place)) refreshSide(state.spc, place, 36e5, fetchStormOutlook);
+  // days 8 to 14 are asked for once the forecast has come, because it gives the place's time zone
+  if (D0 && anyPartOn('seven')) refreshSide(state.week2, place, SECOND_WEEK_ASK_AGAIN_MS, fetchSecondWeek);
   refreshSide(state.air, place, 36e5, fetchAir);
   if (state.data[placeKey(place)]) {
     refreshSide(state.obs, place, 4.5 * 6e4, fetchReadingsNow);

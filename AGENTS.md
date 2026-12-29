@@ -48,7 +48,7 @@ The code is in `src/`, in the order the data moves. Each folder has one job and 
 | `python3 build.py --publish` | Builds, then copies the page to the top of the repo |
 | `python3 build.py --check` | Says whether the published files match `src/` |
 | `python3 tools/check.py` | Runs every check in a real browser with made-up services (about 4 minutes) |
-| `python3 tools/screens.py` | Records all 48 screens, or takes 132 pictures, and compares two sets: proof of what a change did and did not touch |
+| `python3 tools/screens.py` | Records all 48 screens, or takes 138 pictures, and compares two sets: proof of what a change did and did not touch |
 
 For any change: pull, change `src/`, build a draft and look at it, publish, run the checks, commit with one plain sentence that
 says what changed for the reader, push to `main`, and wait for GitHub's run of the same checks.
