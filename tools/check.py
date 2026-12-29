@@ -28,7 +28,8 @@ What is checked:
  14. on My page the 7 days keep every box inside its cell, on every screen shape
  15. the version: publishing gives a new one when the page has changed and only then, Settings shows it, and Check for update
      says when it is the latest, says when it can't check, and opens the app again when the site has a newer one
- 16. in the UV chart the band names stand clear of the line, the highest number and the "now" line, on four kinds of day
+ 16. in the UV chart the band names stand clear of the line, the highest number and the "now" line, and no tall band
+     loses its name, on five kinds of day
 """
 import contextlib
 import datetime as dt, gzip, json, math, os, re, shutil, socket, subprocess, sys, tempfile, time, zoneinfo
@@ -896,11 +897,14 @@ class Checks:
     # ---- 16 ----
     def uv_chart(self):
         """The UV chart on My page: the name of each band (Low, Moderate, High...) stands clear of the line, of the
-        highest number and of the dashed "now" line, and the number is not on the "now" line either. Tried with four
-        kinds of day (the same all day, a winter day, a spring day, a summer day) at five times of day. This is here
-        because the names were always at the left edge, where "now" is in the morning and where the line starts."""
+        highest number and of the dashed "now" line, and the number is not on the "now" line either. A band tall enough
+        for a name above or below the line always has its name. Tried with five kinds of day (the same all day, a dull
+        winter day, a winter day, a spring day, a summer day) at five times of day. This is here because the names were
+        always at the left edge, where "now" is in the morning and where the line starts, and because the first fix
+        left "Low" off a real December day: the line ran along the bottom of the band, where the name used to go."""
         global NOW, UV_BY_HOUR
         days = {'the same all day': lambda h: 2,
+                'a dull winter day': lambda h: 0.7 * math.sin((h - 8) / 8.6 * math.pi) if 8 < h < 16.6 else 0,     # the line stays along the bottom
                 'a winter day': lambda h: 1.6 * math.sin((h - 7.5) / 9.5 * math.pi) if 7.5 < h < 17 else 0,
                 'a spring day': lambda h: 4.4 * math.sin((h - 6.5) / 12.5 * math.pi) if 6.5 < h < 19 else 0,
                 'a summer day': lambda h: 9 * math.sin((h - 5.5) / 15.5 * math.pi) if 5.5 < h < 21 else 0}
@@ -917,6 +921,11 @@ class Checks:
                 if (dots.some(p => p[0] > letters[0] && p[0] < letters[2] && p[1] > letters[1] && p[1] < letters[3])) on.push(name.textContent + ' under the line');
             }
             if (number && now && hit(box(number), box(now))) on.push('the highest number on the now line');
+            const named = names.map(n => +n.getAttribute('y')), words = ['Low', 'Moderate', 'High', 'Very high', 'Extreme'];
+            [...s.querySelectorAll('rect.ab0')].forEach((band, i) => {     // the chart is 100 units tall: 30 is room for a name and the line
+                const top = +band.getAttribute('y'), tall = +band.getAttribute('height');
+                if (tall >= 30 && !named.some(y => y > top && y <= top + tall)) on.push(words[i] + ' has no name');
+            });
             return { names: names.length, on } })()"""
         real, bad, charts, names = NOW, [], 0, 0
         try:
@@ -944,7 +953,7 @@ class Checks:
         finally:
             NOW, UV_BY_HOUR = real, None
         self.ok('in the UV chart the band names stand clear of the line, the highest number and the "now" line',
-                not bad and charts == 20, f'{charts} charts, {names} names, {len(bad)} problem(s). ' + '; '.join(bad[:6]))
+                not bad and charts == 25, f'{charts} charts, {names} names, {len(bad)} problem(s). ' + '; '.join(bad[:6]))
 
     # ---- 10 ----
     def bands(self):

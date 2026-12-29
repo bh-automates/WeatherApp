@@ -7942,7 +7942,7 @@ const CONSTELLATION_NICKNAMES = {
 // ---- the app's version: the day it was published and a letter for each publish that day. Settings shows it,
 // and Check for update compares it with the one the site serves now.
 // This line is never edited by hand: `python3 build.py --publish` writes it whenever the page has changed ----
-const APP_VERSION = '2026-12-28 b';
+const APP_VERSION = '2026-12-28 c';
 
 const COMPASS_POINTS = [
   'N',
@@ -12980,7 +12980,7 @@ const uvBands = (W, Hh, top, Y) =>
       box: `<rect class="ab0" x="0" y="${y0.toFixed(1)}" width="${W.toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="${b[0] ? b[3] : '#8fd07f'}"/>`
     };
   });
-// ---- where a band's name goes: the first place along its band where nothing else is drawn ----
+// ---- where a band's name goes: the first place in its band where nothing else is drawn ----
 const uvBandNameWidth = band => band.n.length * 6 + 4;
 const uvBandNameHasRoom = band => band.y1 - band.y0 >= 13;
 const uvBandNamePlaces = width => {
@@ -12988,14 +12988,20 @@ const uvBandNamePlaces = width => {
   for (let x = 4; x < width; x += Math.max(width / 12, 1)) places.push(x);
   return places;
 };
-const uvBandNameAt = (band, x) =>
-  `<text class="bn" x="${x.toFixed(1)}" y="${(band.y1 - 3.5).toFixed(1)}">${band.n}</text>`;
+// along the bottom of the band first. A band tall enough has a second row along its top, for a day when the
+// line runs along the bottom of it (a winter day, when UV stays under 1)
+const uvBandNameRows = band => [band.y1 - 3.5, ...(band.y1 - band.y0 >= 21 ? [band.y0 + 11.5] : [])];
+const uvBandNameAt = (band, x, y = band.y1 - 3.5) =>
+  `<text class="bn" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${band.n}</text>`;
 // one name: the first free place from the left, or no name when its band is full
 function uvBandName(band, width, free) {
   if (!uvBandNameHasRoom(band)) return '';
-  const wide = uvBandNameWidth(band),
-    x = uvBandNamePlaces(width - wide).find(x => free(x, x + wide, band.y1 - 3.5));
-  return x == null ? '' : uvBandNameAt(band, x);
+  const wide = uvBandNameWidth(band);
+  for (const y of uvBandNameRows(band)) {
+    const x = uvBandNamePlaces(width - wide).find(x => free(x, x + wide, y));
+    if (x != null) return uvBandNameAt(band, x, y);
+  }
+  return '';
 }
 // all the names under each other when one place is free for every one of them, otherwise each where it fits
 function uvBandNamesInOneColumn(bands, width, free) {
