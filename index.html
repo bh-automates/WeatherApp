@@ -6174,15 +6174,15 @@ const rgbOf = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)),
     return x > y ? x / y : y / x;
   };
 const defaultBandIndexOfColor = c => DEFAULT_TEMP_BANDS.findIndex(b => b[2] == c);
-// dark or white numbers on a band's color: whichever of the two is easier to read on it. A default color is
-// measured the same way as one someone picked, so no band is left with faint numbers
-const inkOnColor = c => (contrastRatio(c, '#1a1a1a') >= contrastRatio(c, '#ffffff') ? '#1a1a1a' : '#fff');
-// numbers on a 5-day bar: white on every default color but the four light ones. White was chosen for the bars
-// because it looks brighter there than dark numbers do. The hill inside the bar is made dark enough for it,
-// so only the big number at the top sits on the plain color. A color someone picked is measured, as above
-const barInkOnColor = c =>
+// dark or white numbers on a band's color. On the default colors this is a chosen look, not a measurement:
+// white everywhere except the four light colors (Cold, Brisk, Warmer, Hot). White on Chilly and Refreshing
+// measures under the usual contrast line. That is known and kept on purpose, so do not "fix" it. A color
+// someone picked gets whichever of the two is easier to read on it
+const inkOnColor = c =>
   defaultBandIndexOfColor(c) < 0
-    ? inkOnColor(c)
+    ? contrastRatio(c, '#1a1a1a') >= contrastRatio(c, '#ffffff')
+      ? '#1a1a1a'
+      : '#fff'
     : ['#92d050', '#ffc000', '#5b9bd5', '#ed7d31'].includes(c)
       ? '#1a1a1a'
       : '#fff';
@@ -6198,7 +6198,7 @@ const mixColor = (c, to, k) =>
     )
     .join('');
 function deeperShade(c) {
-  const ink = barInkOnColor(c) == '#fff' ? '#ffffff' : '#1a1a1a',
+  const ink = inkOnColor(c) == '#fff' ? '#ffffff' : '#1a1a1a',
     go = to => {
       let o = c;
       for (let k = 0.01; k <= 0.6; k += 0.01) {
@@ -7969,7 +7969,7 @@ const CONSTELLATION_NICKNAMES = {
 // ---- the app's version: the day it was published and a letter for each publish that day. Settings shows it,
 // and Check for update compares it with the one the site serves now.
 // This line is never edited by hand: `python3 build.py --publish` writes it whenever the page has changed ----
-const APP_VERSION = '2026-12-30 a';
+const APP_VERSION = '2026-12-30 b';
 
 const COMPASS_POINTS = [
   'N',
@@ -11364,7 +11364,7 @@ function drawFiveDays(model, under = '') {
           h = Math.round(up(x.hi));
         return (
           `<div class="c"><b>${i ? shortDay(x.d) : 'Today'}</b><div class="barw"><div class="bar" ` +
-          `style="height:${h}px;background:${b[2]};color:${barInkOnColor(b[2])}">${drawHill(model, x, up, h, deeperShade(b[2]))}<strong>${degreesText(x.hi)}</strong>${foot(x, b[2])}</div>` +
+          `style="height:${h}px;background:${b[2]};color:${inkOnColor(b[2])}">${drawHill(model, x, up, h, deeperShade(b[2]))}<strong>${degreesText(x.hi)}</strong>${foot(x, b[2])}</div>` +
           `</div>` +
           (sun ? (x.uv == null ? '<span class="uvt no">–</span>' : uvTag(x.uv)) : '') +
           (`
@@ -12375,7 +12375,7 @@ function drawSevenDays(model, G, span) {
 // the foot of a bar: the low in bold, and the day's highest dew point beside it, softer, each under a quiet
 // label. The degree sign hangs a little, so the labels sit over the digits
 const foot = (x, c) => {
-  const ink = barInkOnColor(c) == '#fff' ? '#ffffff' : '#1a1a1a',
+  const ink = inkOnColor(c) == '#fff' ? '#ffffff' : '#1a1a1a',
     bg = deeperShade(c),
     l = `style="color:${quieterInk(ink, bg, 0.36, 3.7)}"`;
   return (
