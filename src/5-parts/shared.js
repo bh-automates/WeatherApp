@@ -1,7 +1,7 @@
 // the foot of a bar: the low in bold, and the day's highest dew point beside it, softer, each under a quiet
 // label. The degree sign hangs a little, so the labels sit over the digits
 const foot = (x, c) => {
-  const ink = inkOnColor(c) == '#fff' ? '#ffffff' : '#1a1a1a',
+  const ink = barInkOnColor(c) == '#fff' ? '#ffffff' : '#1a1a1a',
     bg = deeperShade(c),
     l = `style="color:${quieterInk(ink, bg, 0.36, 3.7)}"`;
   return (

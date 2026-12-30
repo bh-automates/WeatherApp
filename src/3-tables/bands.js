@@ -43,6 +43,15 @@ const defaultBandIndexOfColor = c => DEFAULT_TEMP_BANDS.findIndex(b => b[2] == c
 // dark or white numbers on a band's color: whichever of the two is easier to read on it. A default color is
 // measured the same way as one someone picked, so no band is left with faint numbers
 const inkOnColor = c => (contrastRatio(c, '#1a1a1a') >= contrastRatio(c, '#ffffff') ? '#1a1a1a' : '#fff');
+// numbers on a 5-day bar: white on every default color but the four light ones. White was chosen for the bars
+// because it looks brighter there than dark numbers do. The hill inside the bar is made dark enough for it,
+// so only the big number at the top sits on the plain color. A color someone picked is measured, as above
+const barInkOnColor = c =>
+  defaultBandIndexOfColor(c) < 0
+    ? inkOnColor(c)
+    : ['#92d050', '#ffc000', '#5b9bd5', '#ed7d31'].includes(c)
+      ? '#1a1a1a'
+      : '#fff';
 // a deeper shade of a band's color, for the hill inside its bar: clearly apart from the color, and dark
 // enough for white numbers. With dark numbers a color too dark to deepen gets a lighter hill instead
 const mixColor = (c, to, k) =>
@@ -55,7 +64,7 @@ const mixColor = (c, to, k) =>
     )
     .join('');
 function deeperShade(c) {
-  const ink = inkOnColor(c) == '#fff' ? '#ffffff' : '#1a1a1a',
+  const ink = barInkOnColor(c) == '#fff' ? '#ffffff' : '#1a1a1a',
     go = to => {
       let o = c;
       for (let k = 0.01; k <= 0.6; k += 0.01) {

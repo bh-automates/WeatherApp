@@ -998,7 +998,7 @@ class Checks:
     def numbers_on_bands(self):
         """A number written on a temperature band has to stand out from the band's colour by 4.5 to 1, the usual line
         for text. This is here because the white numbers on the default Chilly and Refreshing bands once measured
-        2.9 and 3.4 to 1, on the wheel, the 5-day bars and the band list in Settings."""
+        2.9 and 3.4 to 1 on the wheel and the band list in Settings. The 5-day bars keep white numbers by choice."""
         days = forecast()
         days['temperature'] = series(lambda i: 2 if i < 60 else 15)      # 36 F for two and a half days (Chilly), then 59 F (Refreshing)
         pg = self.page(Net(grid=days))
@@ -1012,13 +1012,20 @@ class Checks:
             return shownModel.n24.map((x,i)=>[tempBandOf(x.t)[1],T[i]?+contrastRatio(tempBandOf(x.t)[2],hex(getComputedStyle(T[i]).fill)).toFixed(2):0])})()""")
         pg.evaluate("location.hash='#5'")
         pg.wait_for_timeout(400)
-        bars = pg.evaluate("(()=>{" + hex_of + """return [...document.querySelectorAll('#app .bar')].map(b=>{const s=getComputedStyle(b),c=hex(s.backgroundColor);
-            return [(DEFAULT_TEMP_BANDS.find(x=>x[2]==c)||[0,c])[1],+contrastRatio(c,hex(s.color)).toFixed(2)]})})()""")
-        low = [f'wheel, {name} {ratio} to 1' for name, ratio in wheel if ratio < 4.5][:2] + [f'5-day bar, {name} {ratio} to 1' for name, ratio in bars if ratio < 4.5][:2]
-        seen = {name for name, ratio in wheel} | {name for name, ratio in bars}
-        self.ok('on Chilly and Refreshing days the numbers on the wheel and on the 5-day bars stand out from their band',
-                len(wheel) == 24 and len(bars) >= 5 and {'Chilly', 'Refreshing'} <= seen and not low and not pg.errors,
-                f'{len(wheel)} hours, {len(bars)} bars, bands shown {sorted(seen)}; too faint: {low}; errors {pg.errors}')
+        bars = pg.evaluate("(()=>{" + hex_of + """return [...document.querySelectorAll('#app .bar')].map(b=>{const s=getComputedStyle(b),c=hex(s.backgroundColor),
+              low=b.querySelector('.lw b'),hill=deeperShade(c);
+            return [(DEFAULT_TEMP_BANDS.find(x=>x[2]==c)||[0,c])[1],hex(s.color),+contrastRatio(hill,hex(getComputedStyle(low).color)).toFixed(2)]})})()""")
+        faint = [f'wheel, {name} {ratio} to 1' for name, ratio in wheel if ratio < 4.5][:2]
+        seen = {name for name, ratio in wheel} | {name for name, ink, low in bars}
+        self.ok('on Chilly and Refreshing days the numbers on the wheel stand out from their band', len(wheel) == 24 and {'Chilly', 'Refreshing'} <= seen and not faint and not pg.errors,
+                f'{len(wheel)} hours, bands shown {sorted(seen)}; too faint: {faint}; errors {pg.errors}')
+        # The bars are different on purpose. Dark numbers were tried on them on 29 December 2026 and Brad chose white: it looks
+        # brighter on the bars. The big number at the top sits on the plain band color (2.9 to 1 on Chilly, 3.4 on Refreshing),
+        # so this does not ask it to pass 4.5. It asks that the bars stay white, and that the low on the hill is easy to read
+        not_white = [f'{name} has {ink}' for name, ink, low in bars if name in ('Chilly', 'Refreshing') and ink != '#ffffff']
+        dim = [f'{name} low {low} to 1' for name, ink, low in bars if low < 4.5]
+        self.ok('the 5-day bars keep white numbers on Chilly and Refreshing days, and the low on the hill is easy to read',
+                len(bars) >= 5 and not not_white and not dim and not pg.errors, f'{len(bars)} bars; not white: {not_white[:2]}; low too faint: {dim[:2]}; errors {pg.errors}')
         pg.context.close()
 
     def today_cards_on_narrow_phones(self):

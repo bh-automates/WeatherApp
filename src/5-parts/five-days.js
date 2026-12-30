@@ -73,7 +73,7 @@ function drawFiveDays(model, under = '') {
           h = Math.round(up(x.hi));
         return (
           `<div class="c"><b>${i ? shortDay(x.d) : 'Today'}</b><div class="barw"><div class="bar" ` +
-          `style="height:${h}px;background:${b[2]};color:${inkOnColor(b[2])}">${drawHill(model, x, up, h, deeperShade(b[2]))}<strong>${degreesText(x.hi)}</strong>${foot(x, b[2])}</div>` +
+          `style="height:${h}px;background:${b[2]};color:${barInkOnColor(b[2])}">${drawHill(model, x, up, h, deeperShade(b[2]))}<strong>${degreesText(x.hi)}</strong>${foot(x, b[2])}</div>` +
           `</div>` +
           (sun ? (x.uv == null ? '<span class="uvt no">–</span>' : uvTag(x.uv)) : '') +
           (`
