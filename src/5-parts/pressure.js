@@ -81,6 +81,8 @@ function baroCard(model) {
 // the same over the next 96 hours, on 5 days. Small wiggles stay small: the chart always spans at least 10
 // millibars
 function pressCurve(model, W = 360, Hh = 84) {
+  const whole = W;
+  W -= CHART_GUTTER;
   const z = pressOf(model);
   if (!z || z.F.length < 6)
     return model.metErr ? '<div class="cv"><h3>Air pressure<span>no answer right now</span></h3></div>' : '';
@@ -96,20 +98,29 @@ function pressCurve(model, W = 360, Hh = 84) {
     Y = a => up + ((mid + half - a) / (2 * half)) * (Hh - up - 12),
     hi = K.reduce((a, b) => (b[1] > a[1] ? b : a)),
     lo = K.reduce((a, b) => (b[1] < a[1] ? b : a)),
-    t = (p, d) =>
-      `<text class="pk" x="${Math.min(Math.max(X(p[0]), 18), W - 18).toFixed(1)}" y="${(Y(p[1]) + d).toFixed(1)}">${pressureNumber(p[1])}</text>`,
-    end = X(K[K.length - 1][0]);
+    end = X(K[K.length - 1][0]),
+    // the scale is round in what is shown: inches of mercury, or millibars beside Celsius
+    shown = mb => (SHOW_CELSIUS ? mb : mb * 0.02953),
+    scale = roundValues(shown(mid - half), shown(mid + half), Hh - up - 12, SHOW_CELSIUS ? 1 : 0.05).map(v =>
+      SHOW_CELSIUS ? v : v / 0.02953
+    ),
+    mark = (p, onTop) => ({ x: X(p[0]), y: Y(p[1]), text: pressureNumber(p[1]), line: 'kp', onTop });
   return (
     `<div class="cv"><h3>Air pressure<span>${pressureText(z.now[1])} ` +
-    `now${z.word ? ', ' + z.word.toLowerCase() : ''}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" ` +
+    `now${z.word ? ', ' + z.word.toLowerCase() : ''}</span></h3><svg viewBox="0 0 ${whole} ${Hh + 18}" ` +
     `role="img" aria-label="Air pressure, next ${HOURS_AHEAD} hours, from ${pressureText(lo[1])} ` +
-    (`to ${pressureText(hi[1])}">` +
+    (`to ${pressureText(hi[1])}">${chartScale(scale, Y, whole, pressureNumber)}${chartBodyOpen}` +
       (W - end < 12
         ? ''
         : `<rect class="nay" x="${end.toFixed(1)}" y="6" width="${(W - end).toFixed(1)}" height="${Hh - 6}" rx="4"/>`) +
       `${hourAxis(hours, W, Hh)}<path `) +
     `class="kp li" ` +
-    `d="M${K.map(p => X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('L')}"/>${t(hi, -6)}${hi[1] - lo[1] >= 1.5 ? t(lo, Hh < 50 ? 12 : 15) : ''}</svg>` +
+    `d="M${K.map(p => X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('L')}"/>${markNumbers(
+      [mark(hi, true), ...(hi[1] - lo[1] >= 1.5 ? [mark(lo, false)] : [])],
+      W,
+      Hh + 1,
+      K.map(p => [X(p[0]), Y(p[1])])
+    )}</g></svg>` +
     `</div>`
   );
 }

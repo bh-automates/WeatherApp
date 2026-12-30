@@ -3,6 +3,12 @@
 const AFTERNOON_END_BY_SEASON = [18, 19, 20, 18];
 // how far the curves and the rain and snow bars look ahead, in hours
 const HOURS_AHEAD = 96;
+// ---- the 96-hour charts. A strip down the left of each one holds its scale, so the hours line up from chart
+// to chart. A chart that marks the high and low of its lines is at least as tall as on a phone, plus room
+// under the lines for the numbers of the lows ----
+const CHART_GUTTER = 34,
+  CHART_MIN_HEIGHT = 84,
+  CHART_MARKS_ROOM = 18;
 // ---- the 14 days: days 8 to 14 come from computer models. They are asked for again every three hours, and
 // two days more than the 14 are asked for, so a copy kept from yesterday still reaches day 14. A copy older
 // than a day and a half no longer counts ----

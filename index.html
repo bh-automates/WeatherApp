@@ -531,6 +531,66 @@ h2 {
 .gl {
   stroke: var(--line);
 }
+/* the 96-hour charts. The day and noon lines show when things change, so they are the firm ones: a day line
+   is the strongest, with its day's name in bold. The lines of the scale are a quick check of how high a line
+   is, not a grid, so they are the faintest thing on the chart */
+.gl.dl {
+  stroke: var(--mid);
+  stroke-opacity: 0.7;
+  stroke-width: 1.2;
+}
+.gl.nl {
+  stroke: var(--mid);
+  stroke-opacity: 0.4;
+}
+.cv text.dn {
+  fill: var(--ink);
+  font-weight: 700;
+}
+.sl {
+  fill: none;
+  stroke: var(--line);
+  stroke-opacity: 0.55;
+}
+.cv text.sv {
+  font-size: 11.5px;
+  text-anchor: end;
+}
+/* a dot on a line at its high or low, and the number beside it */
+.dt {
+  stroke: var(--bg);
+  stroke-width: 1.6px;
+}
+.dt.kt {
+  fill: var(--t7);
+}
+.dt.kr {
+  fill: var(--ri);
+}
+.dt.kc,
+.dt.kd {
+  fill: var(--cl);
+}
+.dt.kw {
+  fill: var(--wind);
+}
+.dt.kp {
+  fill: var(--ink);
+}
+.cv text.mv {
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+}
+.cv text.m1 {
+  font-size: 14.5px;
+  fill: var(--ink);
+}
+.cv text.m2 {
+  font-size: 12.5px;
+}
 .nay {
   fill: var(--soft);
 }
@@ -6621,6 +6681,12 @@ const UI_ICONS = {
 const AFTERNOON_END_BY_SEASON = [18, 19, 20, 18];
 // how far the curves and the rain and snow bars look ahead, in hours
 const HOURS_AHEAD = 96;
+// ---- the 96-hour charts. A strip down the left of each one holds its scale, so the hours line up from chart
+// to chart. A chart that marks the high and low of its lines is at least as tall as on a phone, plus room
+// under the lines for the numbers of the lows ----
+const CHART_GUTTER = 34,
+  CHART_MIN_HEIGHT = 84,
+  CHART_MARKS_ROOM = 18;
 // ---- the 14 days: days 8 to 14 come from computer models. They are asked for again every three hours, and
 // two days more than the 14 are asked for, so a copy kept from yesterday still reaches day 14. A copy older
 // than a day and a half no longer counts ----
@@ -7969,7 +8035,7 @@ const CONSTELLATION_NICKNAMES = {
 // ---- the app's version: the day it was published and a letter for each publish that day. Settings shows it,
 // and Check for update compares it with the one the site serves now.
 // This line is never edited by hand: `python3 build.py --publish` writes it whenever the page has changed ----
-const APP_VERSION = '2026-12-30 b';
+const APP_VERSION = '2026-12-30 c';
 
 const COMPASS_POINTS = [
   'N',
@@ -10338,13 +10404,18 @@ function weekIcons(model, o) {
   });
 }
 
-const hourAxis = (H, W, Hh, y0 = 6) =>
-  H.map((x, i) =>
-    x.h % 12 == 0 && i > 3 && i < HOURS_AHEAD - 3
-      ? `<path class="gl" d="M${(i / (H.length - 1)) * W} ${y0}V${Hh}"/><text ` +
-        `x="${(i / (H.length - 1)) * W}" y="${Hh + 14}">${x.h ? 'Noon' : shortDay(x.d)}</text>`
-      : ''
-  ).join('');
+// the time lines every 96-hour chart shares: a firm line where each day starts, with the day's name, and a
+// lighter one at each noon. They show when things change, so they are stronger than the lines of the scale.
+// `to` is where the lines end when the chart keeps room under them
+const hourAxis = (H, W, Hh, y0 = 6, to = Hh) =>
+  H.map((x, i) => {
+    if (x.h % 12 || i <= 3 || i >= HOURS_AHEAD - 3) return '';
+    const at = ((i / (H.length - 1)) * W).toFixed(1);
+    return (
+      `<path class="gl ${x.h ? 'nl' : 'dl'}" d="M${at} ${y0}V${to}"/>` +
+      `<text ${x.h ? '' : 'class="dn" '}x="${at}" y="${Hh + 14}">${x.h ? 'Noon' : shortDay(x.d)}</text>`
+    );
+  }).join('');
 const airHead = H => {
   const n = H[0];
   return n && n.air != null
@@ -10355,6 +10426,8 @@ const peakAirHour = H => H.reduce((a, x, i) => (x.air != null && (a < 0 || x.air
 // a line over the index's own bands; hours without a number are marked as not given, and no answer at all is
 // said out loud
 function airCurve(model, W = 360, Hh = 84) {
+  const whole = W;
+  W -= CHART_GUTTER;
   const hours = model.H.slice(0, HOURS_AHEAD),
     p = peakAirHour(hours);
   if (p < 0)
@@ -10405,9 +10478,18 @@ function airCurve(model, W = 360, Hh = 84) {
     return s ? `<text class="bn" x="${f(s[0])}" y="${f(s[1])}">${b.n}</text>` : '';
   };
   return (
-    `<div class="cv"><h3>Air quality${airHead(hours)}</h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
+    `<div class="cv"><h3>Air quality${airHead(hours)}</h3><svg viewBox="0 0 ${whole} ${Hh + 18}" role="img" ` +
     `aria-label="Air quality, next ${HOURS_AHEAD} hours, ` +
     (`highest ${hours[p].air}, ${airBandOf(hours[p].air)[1].toLowerCase()}">` +
+      // the scale: the index where each band starts, written beside the band's lower edge
+      chartScale(
+        B.filter(b => b.a).map(b => b.a),
+        v => B.find(b => b.a == v).y1,
+        whole,
+        v => v,
+        false
+      ) +
+      chartBodyOpen +
       B.map(
         b =>
           `<rect class="ab0" x="0" y="${f(b.y0)}" width="${f(end)}" height="${f(b.y1 - b.y0)}" fill="${b.c}"/>`
@@ -10420,7 +10502,7 @@ function airCurve(model, W = 360, Hh = 84) {
       `${hourAxis(hours, W, Hh)}${B.map(name).join('')}` +
       runs.map(q => `<path class="ka li" d="M${q.map(z => z.map(f).join(' ')).join('L')}"/>`).join('') +
       `<text `) +
-    `class="pk" x="${f(px)}" y="${f(py)}">${hours[p].air}</text></svg></div>`
+    `class="pk" x="${f(px)}" y="${f(py)}">${hours[p].air}</text></g></svg></div>`
   );
 }
 
@@ -10465,17 +10547,119 @@ const alertSheet = (A, ms, tz) =>
     ).join('') +
     `</div>`);
 
+// ---- what every 96-hour chart shares: a scale down its left edge, and numbers beside marked points ----
+// the drawing of a chart starts right of the strip that holds its scale
+const chartBodyOpen = `<g transform="translate(${CHART_GUTTER} 0)">`;
+// round values between two ends, as few as read well in the height there is. `least` is the smallest step
+// that makes sense for the kind of number
+function roundValues(low, high, height, least = 1) {
+  const most = Math.min(4, Math.max(2, Math.floor(height / 15) + 1)),
+    count = step => Math.floor(high / step + 1e-9) - Math.ceil(low / step - 1e-9) + 1,
+    step = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200].find(s => s >= least && count(s) <= most),
+    values = [];
+  for (let n = Math.ceil(low / step - 1e-9); n * step <= high + 1e-9; n++) values.push(n * step);
+  return values;
+}
+// the scale: each value written at the left edge, with a faint line across. It is a quick check of how high a
+// line is, not a grid, so its lines are the faintest on the chart. A chart whose bands already show the
+// levels gets the numbers alone
+const chartScale = (values, Y, W, say, lines = true) =>
+  values
+    .map(
+      v =>
+        (lines ? `<path class="sl" d="M${CHART_GUTTER} ${Y(v).toFixed(1)}H${W}"/>` : '') +
+        `<text class="sv" x="${CHART_GUTTER - 5}" y="${(Y(v) + 4).toFixed(1)}">${say(v)}</text>`
+    )
+    .join('');
+// a dot and a number at marked points of a chart's lines: a high, a low. Each number goes beside its dot in
+// the first place where nothing else is written: above the dot when its line is the upper one there, below
+// when it is the lower one, so two numbers never sit in the opposite order to their lines. A number that
+// has to move is never dropped. `floor` is how low a number may stand, and `points` is every point of every
+// line, to keep numbers off the lines where there is a choice
+function markNumbers(marks, W, floor, points) {
+  const taken = [];
+  return marks
+    .map(mark => {
+      const size = mark.second ? 12.5 : 14.5,
+        w = mark.text.length * size * 0.56 + 4,
+        h = size,
+        above = [
+          [0, -7],
+          [w / 2 + 4, -6],
+          [-w / 2 - 4, -6],
+          [w / 2 + 12, -6],
+          [-w / 2 - 12, -6]
+        ],
+        below = [
+          [0, h + 1],
+          [w / 2 + 4, h + 1],
+          [-w / 2 - 4, h + 1],
+          [w / 2 + 12, h + 2],
+          [-w / 2 - 12, h + 2]
+        ],
+        beside = [
+          [w / 2 + 6, 5],
+          [-w / 2 - 6, 5]
+        ];
+      let best = null;
+      (mark.onTop ? [...above, ...beside, ...below] : [...below, ...beside, ...above]).forEach(
+        ([dx, dy], turn) => {
+          const x = Math.min(Math.max(mark.x + dx, w / 2), W - w / 2),
+            y = mark.y + dy,
+            box = [x - w / 2, y - h + 2, x + w / 2, y + 1];
+          let cost = turn * 2 + Math.abs(x - mark.x - dx) * 0.5;
+          // a number may reach a few pixels over the top of a short chart, where the heading leaves room
+          if (box[1] < -6 || box[3] > floor + 1) cost += 500;
+          taken.forEach(t => {
+            if (box[0] < t[2] + 2 && box[2] > t[0] - 2 && box[1] < t[3] + 1 && box[3] > t[1] - 1)
+              cost += 1000;
+          });
+          points.forEach(q => {
+            if (q[0] > box[0] - 1 && q[0] < box[2] + 1 && q[1] > box[1] - 1 && q[1] < box[3] + 1) cost += 1.2;
+          });
+          if (!best || cost < best.cost) best = { cost, x, y, box };
+        }
+      );
+      taken.push(best.box);
+      return (
+        `<circle class="dt ${mark.line}" cx="${mark.x.toFixed(1)}" cy="${mark.y.toFixed(1)}" r="3.3"/>` +
+        `<text class="mv ${mark.second ? 'm2' : 'm1'}" x="${best.x.toFixed(1)}" y="${best.y.toFixed(1)}">${mark.text}</text>`
+      );
+    })
+    .join('');
+}
+// the hour in the middle of the first stretch where a line holds one value, for a flat top or bottom
+const middleOfStretch = (hours, key, value) => {
+  const first = hours.findIndex(x => x[key] === value);
+  let last = first;
+  while (last + 1 < hours.length && hours[last + 1][key] === value) last++;
+  return Math.round((first + last) / 2);
+};
+// one or two lines on one scale (temperature with dew point, rain chance with cloud): the scale down the
+// left, and the high and the low of each line marked with its number
 function drawCurve(model, t, ks, unit, lab, W = 360, Hh = 84) {
   const hours = model.H.slice(0, HOURS_AHEAD),
     main = ks[0][0],
     all = ks.flatMap(k => hours.map(x => x[k[0]]));
   if (highest(hours.map(x => x[main])) == null) return '';
+  Hh = Math.max(Hh, CHART_MIN_HEIGHT) + CHART_MARKS_ROOM;
   let lo = unit == '%' ? 0 : lowest(all),
     hi = unit == '%' ? 100 : highest(all);
   if (unit == ' mph') lo = 0;
-  const X = i => (i / Math.max(hours.length - 1, 1)) * W,
-    up = Hh < 50 ? 14 : 22,
-    Y = v => up + (1 - (v - lo) / (hi - lo || 1)) * (Hh - up - 4);
+  const wide = W - CHART_GUTTER,
+    X = i => (i / Math.max(hours.length - 1, 1)) * wide,
+    up = 20,
+    foot = Hh - CHART_MARKS_ROOM + 3,
+    Y = v => up + (1 - (v - lo) / (hi - lo || 1)) * (foot - 4 - up),
+    say = v => (unit == '°' ? degreesText(v) : Math.round(v) + unit);
+  // round values in what is shown, so a Celsius scale is round in Celsius
+  const inCelsius = unit == '°' && SHOW_CELSIUS,
+    scale =
+      unit == '%'
+        ? [0, 50, 100]
+        : roundValues(inCelsius ? toCelsius(lo) : lo, inCelsius ? toCelsius(hi) : hi, foot - 4 - up).map(v =>
+            inCelsius ? v * 1.8 + 32 : v
+          );
   const runs = k => {
       const r = [];
       let c = null;
@@ -10489,38 +10673,62 @@ function drawCurve(model, t, ks, unit, lab, W = 360, Hh = 84) {
       return r;
     },
     ln = r => 'M' + r.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L');
-  let ax = '';
-  hours.forEach((x, i) => {
-    if (x.h % 12 == 0 && i > 3 && i < HOURS_AHEAD - 3)
-      ax += `<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh + 14}">${x.h ? 'Noon' : shortDay(x.d)}</text>`;
+  const marks = [],
+    ends = [];
+  ks.forEach((k, nth) => {
+    const values = hours.map(x => x[k[0]]).filter(v => v != null);
+    if (!values.length) return;
+    const top = highest(values),
+      bottom = lowest(values);
+    ends.push([bottom, top]);
+    (top == bottom ? [top] : [top, bottom]).forEach(v => {
+      const i = middleOfStretch(hours, k[0], v),
+        others = ks
+          .filter(o => o != k)
+          .map(o => hours[i][o[0]])
+          .filter(o => o != null);
+      marks.push({
+        x: X(i),
+        y: Y(v),
+        text: say(v),
+        line: k[1],
+        second: nth > 0,
+        onTop: others.length ? others.every(o => v >= o) : v == top
+      });
+    });
   });
-  const pk = hours.reduce(
-      (a, b, i) => (b[main] != null && (hours[a][main] == null || b[main] > hours[a][main]) ? i : a),
-      0
-    ),
-    lx = Math.min(Math.max(X(pk), 30), W - 30);
   return (
     `<div class="cv"><h3>${t}<span>${lab}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
-    `aria-label="${t}, next ${HOURS_AHEAD} ` +
-    `hours">${ax}${runs(main)
+    `aria-label="${t}, next ${HOURS_AHEAD} hours, from ${say(ends[0][0])} to ${say(ends[0][1])}">` +
+    chartScale(scale, Y, W, say) +
+    chartBodyOpen +
+    hourAxis(hours, wide, Hh, up - 8, foot) +
+    runs(main)
       .map(
         r =>
-          `<path class="${ks[0][1]} ar0" d="${ln(r)}L${r[r.length - 1][0].toFixed(1)} ${Hh}L${r[0][0].toFixed(1)} ${Hh}Z"/>`
+          `<path class="${ks[0][1]} ar0" d="${ln(r)}L${r[r.length - 1][0].toFixed(1)} ${foot}L${r[0][0].toFixed(1)} ${foot}Z"/>`
       )
-      .join('')}${ks
+      .join('') +
+    ks
       .map(k =>
         runs(k[0])
           .map(r => `<path class="${k[1]} li" d="${ln(r)}"/>`)
           .join('')
       )
       .reverse()
-      .join('')}<text ` +
-    `class="pk" x="${lx}" ` +
-    `y="${Y(hours[pk][main]) - 6}">${unit == '°' ? degreesText(hours[pk][main]) : hours[pk][main] + unit}</text>` +
-    `</svg></div>`
+      .join('') +
+    markNumbers(
+      marks,
+      wide,
+      Hh,
+      ks.flatMap(k => runs(k[0]).flat())
+    ) +
+    `</g></svg></div>`
   );
 }
 function amtBars(model, k, W = 360, Hh = 84) {
+  const whole = W;
+  W -= CHART_GUTTER;
   const A = AMOUNT_KINDS[k],
     bk = k[0] + 'b',
     hours = model.H.slice(0, HOURS_AHEAD),
@@ -10539,16 +10747,11 @@ function amtBars(model, k, W = 360, Hh = 84) {
     kn = hours.reduce((a, x, i) => (x[k] == null ? a : i + 1), 0),
     xk = kn < hours.length ? X(kn) : W,
     top = Math.max(...B.map(b => b.v), k == 'snow' ? 1 : 0.1);
-  let ax = '';
-  hours.forEach((x, i) => {
-    if (x.h % 12 == 0 && i > 3 && i < HOURS_AHEAD - 3)
-      ax += `<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh + 14}">${x.h ? 'Noon' : shortDay(x.d)}</text>`;
-  });
   return (
     `<div class="cv"><h3>${A.name}<span><b ` +
     `class="${A.txt}">${T}${more} ${T == 'trace' ? 'of snow' : T == '1' ? 'inch' : 'inches'}</b> in ` +
-    `all</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="${A.name}, ` +
-    `next ${HOURS_AHEAD} hours: ${T} inches in all${more ? `, not all given yet` : ``}">${ax}<path ` +
+    `all</span></h3><svg viewBox="0 0 ${whole} ${Hh + 18}" role="img" aria-label="${A.name}, ` +
+    `next ${HOURS_AHEAD} hours: ${T} inches in all${more ? `, not all given yet` : ``}">${chartBodyOpen}${hourAxis(hours, W, Hh)}<path ` +
     `class="gl" ` +
     (`d="M0 ${Hh}H${xk.toFixed(1)}"/>` +
       (W - xk < 12
@@ -10575,7 +10778,7 @@ function amtBars(model, k, W = 360, Hh = 84) {
           );
         })
         .join('') +
-      `</svg>`) +
+      `</g></svg>`) +
     `</div>`
   );
 }
@@ -11950,6 +12153,8 @@ function baroCard(model) {
 // the same over the next 96 hours, on 5 days. Small wiggles stay small: the chart always spans at least 10
 // millibars
 function pressCurve(model, W = 360, Hh = 84) {
+  const whole = W;
+  W -= CHART_GUTTER;
   const z = pressOf(model);
   if (!z || z.F.length < 6)
     return model.metErr ? '<div class="cv"><h3>Air pressure<span>no answer right now</span></h3></div>' : '';
@@ -11965,20 +12170,29 @@ function pressCurve(model, W = 360, Hh = 84) {
     Y = a => up + ((mid + half - a) / (2 * half)) * (Hh - up - 12),
     hi = K.reduce((a, b) => (b[1] > a[1] ? b : a)),
     lo = K.reduce((a, b) => (b[1] < a[1] ? b : a)),
-    t = (p, d) =>
-      `<text class="pk" x="${Math.min(Math.max(X(p[0]), 18), W - 18).toFixed(1)}" y="${(Y(p[1]) + d).toFixed(1)}">${pressureNumber(p[1])}</text>`,
-    end = X(K[K.length - 1][0]);
+    end = X(K[K.length - 1][0]),
+    // the scale is round in what is shown: inches of mercury, or millibars beside Celsius
+    shown = mb => (SHOW_CELSIUS ? mb : mb * 0.02953),
+    scale = roundValues(shown(mid - half), shown(mid + half), Hh - up - 12, SHOW_CELSIUS ? 1 : 0.05).map(v =>
+      SHOW_CELSIUS ? v : v / 0.02953
+    ),
+    mark = (p, onTop) => ({ x: X(p[0]), y: Y(p[1]), text: pressureNumber(p[1]), line: 'kp', onTop });
   return (
     `<div class="cv"><h3>Air pressure<span>${pressureText(z.now[1])} ` +
-    `now${z.word ? ', ' + z.word.toLowerCase() : ''}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" ` +
+    `now${z.word ? ', ' + z.word.toLowerCase() : ''}</span></h3><svg viewBox="0 0 ${whole} ${Hh + 18}" ` +
     `role="img" aria-label="Air pressure, next ${HOURS_AHEAD} hours, from ${pressureText(lo[1])} ` +
-    (`to ${pressureText(hi[1])}">` +
+    (`to ${pressureText(hi[1])}">${chartScale(scale, Y, whole, pressureNumber)}${chartBodyOpen}` +
       (W - end < 12
         ? ''
         : `<rect class="nay" x="${end.toFixed(1)}" y="6" width="${(W - end).toFixed(1)}" height="${Hh - 6}" rx="4"/>`) +
       `${hourAxis(hours, W, Hh)}<path `) +
     `class="kp li" ` +
-    `d="M${K.map(p => X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('L')}"/>${t(hi, -6)}${hi[1] - lo[1] >= 1.5 ? t(lo, Hh < 50 ? 12 : 15) : ''}</svg>` +
+    `d="M${K.map(p => X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('L')}"/>${markNumbers(
+      [mark(hi, true), ...(hi[1] - lo[1] >= 1.5 ? [mark(lo, false)] : [])],
+      W,
+      Hh + 1,
+      K.map(p => [X(p[0]), Y(p[1])])
+    )}</g></svg>` +
     `</div>`
   );
 }
@@ -13041,6 +13255,8 @@ function uvBandNamesInOneColumn(bands, width, free) {
 }
 // the same over the next 96 hours, on 5 days, with each day's highest
 function uvCurve(model, W = 360, Hh = 84) {
+  const whole = W;
+  W -= CHART_GUTTER;
   const hours = model.H.slice(0, HOURS_AHEAD),
     n = hours.length,
     V = hours.map(x => x.uv);
@@ -13070,17 +13286,27 @@ function uvCurve(model, W = 360, Hh = 84) {
       !P.some(q => q[0] > x0 - 3 && q[0] < x1 + 3 && q[1] > y - 13 && q[1] < y + 5) &&
       !D.some(q => q[0] + 12 > x0 && q[0] - 12 < x1 && Math.abs(q[1] - y) < 14),
     name = b => uvBandName(b, end, free),
-    B = uvBands(end, Hh, top, Y);
+    B = uvBands(end, Hh, top, Y),
+    // the scale: the index where each band starts, written beside the band's lower edge
+    starts = B.map(b => [UV_BANDS.find(u => u[1] == b.n)[0], b.y1]).filter(s => s[0]);
   return (
-    `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
+    `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${whole} ${Hh + 18}" role="img" ` +
     `aria-label="UV index, next ${HOURS_AHEAD} hours, ` +
-    (`highest ${Math.round(hi)}, ${uvBandOf(hi)[1].toLowerCase()}">${B.map(b => b.box).join('')}` +
+    (`highest ${Math.round(hi)}, ${uvBandOf(hi)[1].toLowerCase()}">` +
+      chartScale(
+        starts.map(s => s[0]),
+        v => starts.find(s => s[0] == v)[1],
+        whole,
+        v => v,
+        false
+      ) +
+      `${chartBodyOpen}${B.map(b => b.box).join('')}` +
       (W - end < 12
         ? ''
         : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>`) +
       `${hourAxis(hours, W, Hh)}${B.map(name).join('')}<path `) +
     `class="ka li" ` +
-    `d="M${P.map(p => p.map(f).join(' ')).join('L')}"/>${D.map(q => `<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</svg>` +
+    `d="M${P.map(p => p.map(f).join(' ')).join('L')}"/>${D.map(q => `<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</g></svg>` +
     `</div>`
   );
 }
@@ -13698,6 +13924,8 @@ const windArrow = (d, x, y, l, c = '') => {
   return `<path class="wa ${c}" d="M${(x - dx).toFixed(1)} ${(y - dy).toFixed(1)}L${e}M${q(0.52)}L${e}L${q(-0.52)}"/>`;
 };
 function windCurve(model, W = 360, Hh = 84) {
+  const whole = W;
+  W -= CHART_GUTTER;
   const hours = model.H.slice(0, HOURS_AHEAD),
     n = hours.length,
     G = hours.map(x => (x.wind == null ? null : Math.max(x.wind, x.gust ?? x.wind)));
@@ -13718,12 +13946,17 @@ function windCurve(model, W = 360, Hh = 84) {
   });
   const ln = (r, f) => r.map(i => X(i).toFixed(1) + ' ' + Y(f(i)).toFixed(1)).join('L'),
     x = hours[p],
-    gu = G[p] > x.wind;
+    gu = G[p] > x.wind,
+    // the calmest hour of the steady wind, marked beside the strongest gust
+    calm = hours.reduce(
+      (a, h, i) => (h.wind != null && (hours[a].wind == null || h.wind < hours[a].wind) ? i : a),
+      0
+    );
   return (
     `<div class="cv"><h3>Wind<span><b class="kw">steady</b>, gusts shaded</span></h3><svg viewBox="0 ` +
-    `0 ${W} ${Hh + 37}" role="img" aria-label="Wind, next ${HOURS_AHEAD} hours, up to ${x.wind} mph with ` +
+    `0 ${whole} ${Hh + 37}" role="img" aria-label="Wind, next ${HOURS_AHEAD} hours, up to ${x.wind} mph with ` +
     `gusts ` +
-    (`to ${G[p]}">${hourAxis(hours, W, Hh)}` +
+    (`to ${G[p]}">${chartScale(roundValues(0, top, Hh - up, 5), Y, whole, v => v)}${chartBodyOpen}${hourAxis(hours, W, Hh)}` +
       runs
         .map(
           r =>
@@ -13731,10 +13964,31 @@ function windCurve(model, W = 360, Hh = 84) {
             `class="kw gst" d="M${ln(r, i => G[i])}"/><path class="kw li" d="M${ln(r, i => hours[i].wind)}"/>`
         )
         .join('') +
-      `<text `) +
-    `class="pk" x="${Math.min(Math.max(X(p), 24), W - 24).toFixed(1)}" ` +
-    `y="${(Y(G[p]) - 6).toFixed(1)}">${G[p]} ` +
-    `mph</text>${hours.map((x, i) => (i % 6 == 3 && x.dir && x.wind ? windArrow(COMPASS_DEGREES[x.dir], X(i), Hh + 28, 15) : '')).join('')}</svg>` +
+      markNumbers(
+        [
+          { x: X(p), y: Y(G[p]), text: G[p] + ' mph', line: 'kw', onTop: true },
+          ...(hours[calm].wind < G[p]
+            ? [
+                {
+                  x: X(calm),
+                  y: Y(hours[calm].wind),
+                  text: String(hours[calm].wind),
+                  line: 'kw',
+                  second: true
+                }
+              ]
+            : [])
+        ],
+        W,
+        Hh,
+        runs.flatMap(r =>
+          r.flatMap(i => [
+            [X(i), Y(G[i])],
+            [X(i), Y(hours[i].wind)]
+          ])
+        )
+      )) +
+    `${hours.map((x, i) => (i % 6 == 3 && x.dir && x.wind ? windArrow(COMPASS_DEGREES[x.dir], X(i), Hh + 28, 15) : '')).join('')}</g></svg>` +
     `<p class="cap ` +
     `wcp">Strongest ${p ? `around ${hourLabel(x.h)} ${x.d == model.nd ? 'today' : shortDay(x.d).slice(0, 3)}` : 'now'}: ${x.wind} ` +
     `mph${gu ? ` with gusts to ${G[p]}` : ''}${x.dir ? `, from the ${x.dir}` : ''}.</p></div>`

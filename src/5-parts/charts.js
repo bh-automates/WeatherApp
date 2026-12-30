@@ -1,14 +1,116 @@
+// ---- what every 96-hour chart shares: a scale down its left edge, and numbers beside marked points ----
+// the drawing of a chart starts right of the strip that holds its scale
+const chartBodyOpen = `<g transform="translate(${CHART_GUTTER} 0)">`;
+// round values between two ends, as few as read well in the height there is. `least` is the smallest step
+// that makes sense for the kind of number
+function roundValues(low, high, height, least = 1) {
+  const most = Math.min(4, Math.max(2, Math.floor(height / 15) + 1)),
+    count = step => Math.floor(high / step + 1e-9) - Math.ceil(low / step - 1e-9) + 1,
+    step = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200].find(s => s >= least && count(s) <= most),
+    values = [];
+  for (let n = Math.ceil(low / step - 1e-9); n * step <= high + 1e-9; n++) values.push(n * step);
+  return values;
+}
+// the scale: each value written at the left edge, with a faint line across. It is a quick check of how high a
+// line is, not a grid, so its lines are the faintest on the chart. A chart whose bands already show the
+// levels gets the numbers alone
+const chartScale = (values, Y, W, say, lines = true) =>
+  values
+    .map(
+      v =>
+        (lines ? `<path class="sl" d="M${CHART_GUTTER} ${Y(v).toFixed(1)}H${W}"/>` : '') +
+        `<text class="sv" x="${CHART_GUTTER - 5}" y="${(Y(v) + 4).toFixed(1)}">${say(v)}</text>`
+    )
+    .join('');
+// a dot and a number at marked points of a chart's lines: a high, a low. Each number goes beside its dot in
+// the first place where nothing else is written: above the dot when its line is the upper one there, below
+// when it is the lower one, so two numbers never sit in the opposite order to their lines. A number that
+// has to move is never dropped. `floor` is how low a number may stand, and `points` is every point of every
+// line, to keep numbers off the lines where there is a choice
+function markNumbers(marks, W, floor, points) {
+  const taken = [];
+  return marks
+    .map(mark => {
+      const size = mark.second ? 12.5 : 14.5,
+        w = mark.text.length * size * 0.56 + 4,
+        h = size,
+        above = [
+          [0, -7],
+          [w / 2 + 4, -6],
+          [-w / 2 - 4, -6],
+          [w / 2 + 12, -6],
+          [-w / 2 - 12, -6]
+        ],
+        below = [
+          [0, h + 1],
+          [w / 2 + 4, h + 1],
+          [-w / 2 - 4, h + 1],
+          [w / 2 + 12, h + 2],
+          [-w / 2 - 12, h + 2]
+        ],
+        beside = [
+          [w / 2 + 6, 5],
+          [-w / 2 - 6, 5]
+        ];
+      let best = null;
+      (mark.onTop ? [...above, ...beside, ...below] : [...below, ...beside, ...above]).forEach(
+        ([dx, dy], turn) => {
+          const x = Math.min(Math.max(mark.x + dx, w / 2), W - w / 2),
+            y = mark.y + dy,
+            box = [x - w / 2, y - h + 2, x + w / 2, y + 1];
+          let cost = turn * 2 + Math.abs(x - mark.x - dx) * 0.5;
+          // a number may reach a few pixels over the top of a short chart, where the heading leaves room
+          if (box[1] < -6 || box[3] > floor + 1) cost += 500;
+          taken.forEach(t => {
+            if (box[0] < t[2] + 2 && box[2] > t[0] - 2 && box[1] < t[3] + 1 && box[3] > t[1] - 1)
+              cost += 1000;
+          });
+          points.forEach(q => {
+            if (q[0] > box[0] - 1 && q[0] < box[2] + 1 && q[1] > box[1] - 1 && q[1] < box[3] + 1) cost += 1.2;
+          });
+          if (!best || cost < best.cost) best = { cost, x, y, box };
+        }
+      );
+      taken.push(best.box);
+      return (
+        `<circle class="dt ${mark.line}" cx="${mark.x.toFixed(1)}" cy="${mark.y.toFixed(1)}" r="3.3"/>` +
+        `<text class="mv ${mark.second ? 'm2' : 'm1'}" x="${best.x.toFixed(1)}" y="${best.y.toFixed(1)}">${mark.text}</text>`
+      );
+    })
+    .join('');
+}
+// the hour in the middle of the first stretch where a line holds one value, for a flat top or bottom
+const middleOfStretch = (hours, key, value) => {
+  const first = hours.findIndex(x => x[key] === value);
+  let last = first;
+  while (last + 1 < hours.length && hours[last + 1][key] === value) last++;
+  return Math.round((first + last) / 2);
+};
+// one or two lines on one scale (temperature with dew point, rain chance with cloud): the scale down the
+// left, and the high and the low of each line marked with its number
 function drawCurve(model, t, ks, unit, lab, W = 360, Hh = 84) {
   const hours = model.H.slice(0, HOURS_AHEAD),
     main = ks[0][0],
     all = ks.flatMap(k => hours.map(x => x[k[0]]));
   if (highest(hours.map(x => x[main])) == null) return '';
+  Hh = Math.max(Hh, CHART_MIN_HEIGHT) + CHART_MARKS_ROOM;
   let lo = unit == '%' ? 0 : lowest(all),
     hi = unit == '%' ? 100 : highest(all);
   if (unit == ' mph') lo = 0;
-  const X = i => (i / Math.max(hours.length - 1, 1)) * W,
-    up = Hh < 50 ? 14 : 22,
-    Y = v => up + (1 - (v - lo) / (hi - lo || 1)) * (Hh - up - 4);
+  const wide = W - CHART_GUTTER,
+    X = i => (i / Math.max(hours.length - 1, 1)) * wide,
+    up = 20,
+    foot = Hh - CHART_MARKS_ROOM + 3,
+    Y = v => up + (1 - (v - lo) / (hi - lo || 1)) * (foot - 4 - up),
+    say = v => (unit == '°' ? degreesText(v) : Math.round(v) + unit);
+  // round values in what is shown, so a Celsius scale is round in Celsius
+  const inCelsius = unit == '°' && SHOW_CELSIUS,
+    scale =
+      unit == '%'
+        ? [0, 50, 100]
+        : roundValues(inCelsius ? toCelsius(lo) : lo, inCelsius ? toCelsius(hi) : hi, foot - 4 - up).map(v =>
+            inCelsius ? v * 1.8 + 32 : v
+          );
   const runs = k => {
       const r = [];
       let c = null;
@@ -22,38 +124,62 @@ function drawCurve(model, t, ks, unit, lab, W = 360, Hh = 84) {
       return r;
     },
     ln = r => 'M' + r.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L');
-  let ax = '';
-  hours.forEach((x, i) => {
-    if (x.h % 12 == 0 && i > 3 && i < HOURS_AHEAD - 3)
-      ax += `<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh + 14}">${x.h ? 'Noon' : shortDay(x.d)}</text>`;
+  const marks = [],
+    ends = [];
+  ks.forEach((k, nth) => {
+    const values = hours.map(x => x[k[0]]).filter(v => v != null);
+    if (!values.length) return;
+    const top = highest(values),
+      bottom = lowest(values);
+    ends.push([bottom, top]);
+    (top == bottom ? [top] : [top, bottom]).forEach(v => {
+      const i = middleOfStretch(hours, k[0], v),
+        others = ks
+          .filter(o => o != k)
+          .map(o => hours[i][o[0]])
+          .filter(o => o != null);
+      marks.push({
+        x: X(i),
+        y: Y(v),
+        text: say(v),
+        line: k[1],
+        second: nth > 0,
+        onTop: others.length ? others.every(o => v >= o) : v == top
+      });
+    });
   });
-  const pk = hours.reduce(
-      (a, b, i) => (b[main] != null && (hours[a][main] == null || b[main] > hours[a][main]) ? i : a),
-      0
-    ),
-    lx = Math.min(Math.max(X(pk), 30), W - 30);
   return (
     `<div class="cv"><h3>${t}<span>${lab}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
-    `aria-label="${t}, next ${HOURS_AHEAD} ` +
-    `hours">${ax}${runs(main)
+    `aria-label="${t}, next ${HOURS_AHEAD} hours, from ${say(ends[0][0])} to ${say(ends[0][1])}">` +
+    chartScale(scale, Y, W, say) +
+    chartBodyOpen +
+    hourAxis(hours, wide, Hh, up - 8, foot) +
+    runs(main)
       .map(
         r =>
-          `<path class="${ks[0][1]} ar0" d="${ln(r)}L${r[r.length - 1][0].toFixed(1)} ${Hh}L${r[0][0].toFixed(1)} ${Hh}Z"/>`
+          `<path class="${ks[0][1]} ar0" d="${ln(r)}L${r[r.length - 1][0].toFixed(1)} ${foot}L${r[0][0].toFixed(1)} ${foot}Z"/>`
       )
-      .join('')}${ks
+      .join('') +
+    ks
       .map(k =>
         runs(k[0])
           .map(r => `<path class="${k[1]} li" d="${ln(r)}"/>`)
           .join('')
       )
       .reverse()
-      .join('')}<text ` +
-    `class="pk" x="${lx}" ` +
-    `y="${Y(hours[pk][main]) - 6}">${unit == '°' ? degreesText(hours[pk][main]) : hours[pk][main] + unit}</text>` +
-    `</svg></div>`
+      .join('') +
+    markNumbers(
+      marks,
+      wide,
+      Hh,
+      ks.flatMap(k => runs(k[0]).flat())
+    ) +
+    `</g></svg></div>`
   );
 }
 function amtBars(model, k, W = 360, Hh = 84) {
+  const whole = W;
+  W -= CHART_GUTTER;
   const A = AMOUNT_KINDS[k],
     bk = k[0] + 'b',
     hours = model.H.slice(0, HOURS_AHEAD),
@@ -72,16 +198,11 @@ function amtBars(model, k, W = 360, Hh = 84) {
     kn = hours.reduce((a, x, i) => (x[k] == null ? a : i + 1), 0),
     xk = kn < hours.length ? X(kn) : W,
     top = Math.max(...B.map(b => b.v), k == 'snow' ? 1 : 0.1);
-  let ax = '';
-  hours.forEach((x, i) => {
-    if (x.h % 12 == 0 && i > 3 && i < HOURS_AHEAD - 3)
-      ax += `<path class="gl" d="M${X(i)} 6V${Hh}"/><text x="${X(i)}" y="${Hh + 14}">${x.h ? 'Noon' : shortDay(x.d)}</text>`;
-  });
   return (
     `<div class="cv"><h3>${A.name}<span><b ` +
     `class="${A.txt}">${T}${more} ${T == 'trace' ? 'of snow' : T == '1' ? 'inch' : 'inches'}</b> in ` +
-    `all</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" aria-label="${A.name}, ` +
-    `next ${HOURS_AHEAD} hours: ${T} inches in all${more ? `, not all given yet` : ``}">${ax}<path ` +
+    `all</span></h3><svg viewBox="0 0 ${whole} ${Hh + 18}" role="img" aria-label="${A.name}, ` +
+    `next ${HOURS_AHEAD} hours: ${T} inches in all${more ? `, not all given yet` : ``}">${chartBodyOpen}${hourAxis(hours, W, Hh)}<path ` +
     `class="gl" ` +
     (`d="M0 ${Hh}H${xk.toFixed(1)}"/>` +
       (W - xk < 12
@@ -108,7 +229,7 @@ function amtBars(model, k, W = 360, Hh = 84) {
           );
         })
         .join('') +
-      `</svg>`) +
+      `</g></svg>`) +
     `</div>`
   );
 }

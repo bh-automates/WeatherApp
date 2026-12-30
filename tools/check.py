@@ -1092,6 +1092,81 @@ class Checks:
                 f"kept the keyboard {[x['held'] for x in said]}, after Escape {after}, errors {pg.errors}")
         pg.context.close()
 
+    def chart_scales_and_marks(self):
+        """The 96-hour charts on 5 days. Each has a strip down its left for a scale, so a reader can tell what the top and
+        the bottom of a chart stand for, and the temperature and rain charts mark the high and the low of both their
+        lines. This is here because the charts once showed one number, the highest point of one line, and nothing else:
+        80% cloud looked like half, and a low could not be read at all. Brad asked for the scale's lines to be the
+        faintest thing on the chart (a quick check, not a grid) and for the day and noon lines to be the firm ones."""
+        to_c = lambda f: (f - 32) / 1.8
+        def week(hugging):
+            g = forecast()
+            if hugging:                                              # below zero, the dew point 2 degrees under the temperature, overcast and dry
+                temp = lambda i: to_c(-9 + 7 * math.sin((i - 3) / 24 * 2 * math.pi) - i * 0.03)
+                g.update(temperature=series(temp), dewpoint=series(lambda i: temp(i) - 1.2), skyCover=series(lambda i: 100 if i < 60 else 96),
+                         probabilityOfPrecipitation=series(lambda i: 2 if i < 40 else 4))
+            else:                                                    # an ordinary winter week with one storm in it
+                temp = lambda i: to_c(27 + i * 0.09 + 9 * math.sin((i - 3) / 24 * 2 * math.pi))
+                g.update(temperature=series(temp), dewpoint=series(lambda i: temp(i) - 3.5 - 2.5 * math.sin(i / 15)),
+                         skyCover=series(lambda i: round(82 - i * 2.2 if i < 28 else 20 + (i - 28) * 3.1 if i < 52 else 95 if i < 70 else max(35, 95 - (i - 70) * 3))),
+                         probabilityOfPrecipitation=series(lambda i: round(10 if i < 30 else 10 + (i - 30) * 2.6 if i < 54 else 72 if i < 62 else max(8, 72 - (i - 62) * 4))))
+            return g
+        measure = r"""(()=>{const H=shownModel.H.slice(0,HOURS_AHEAD),ends=k=>{const v=H.map(x=>x[k]).filter(v=>v!=null),a=Math.max(...v),b=Math.min(...v);return a==b?[a]:[a,b]},
+            box=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom]},hit=(a,b)=>a[0]<b[2]-0.5&&a[2]>b[0]+0.5&&a[1]<b[3]-0.5&&a[3]>b[1]+0.5,
+            charts=[...document.querySelectorAll('#ahead .cv svg')],out={charts:charts.length,days:[],bad:[]};
+            for(const svg of charts){const name=svg.getAttribute('aria-label').split(',')[0],S=box(svg);
+              out.days.push([name,...[...svg.querySelectorAll('.gl.dl')].map(l=>Math.round((box(l)[0]-S[0])*2)/2)]);
+              const two=name=='Temperature'||name=='Rain';if(!two&&name!='Wind'&&name!='Air pressure')continue;
+              const scale=[...svg.querySelectorAll('.sv')],body=box(svg.querySelector('g'));
+              if(scale.length<(svg.clientHeight<90?1:2))out.bad.push(name+': '+scale.length+' numbers on the scale');
+              scale.forEach((t,i)=>{if(box(t)[2]>body[0]+1)out.bad.push(name+': the scale number '+t.textContent+' reaches into the chart');
+                if(i&&box(t)[1]>=box(scale[i-1])[1])out.bad.push(name+': the scale does not rise')});
+              const marks=[...svg.querySelectorAll('.mv')],others=[...svg.querySelectorAll('text:not(.mv)')];
+              marks.forEach((m,i)=>{const b=box(m);if(b[0]<S[0]-1||b[2]>S[2]+1||b[3]>S[3]+1)out.bad.push(name+': the number '+m.textContent+' leaves the chart');
+                marks.slice(i+1).forEach(o=>{if(hit(b,box(o)))out.bad.push(name+': '+m.textContent+' sits on '+o.textContent)});
+                others.forEach(o=>{if(hit(b,box(o)))out.bad.push(name+': '+m.textContent+' sits on '+o.textContent)})});
+              if(two){const keys=name=='Temperature'?['t','dew']:['pop','sky'],say=v=>name=='Temperature'?degreesText(v):Math.round(v)+'%',
+                want=keys.flatMap(k=>ends(k).map(say)).sort().join(' '),got=marks.map(m=>m.textContent).sort().join(' ');
+                if(want!=got)out.bad.push(name+': marked '+got+', the highs and lows are '+want);
+                // where both lines turn at the same hour, the number of the upper line stands above the number of the lower one
+                const dots=[...svg.querySelectorAll('.dt')];
+                dots.forEach((d,i)=>dots.slice(i+1).forEach((e,j)=>{const a=box(d),b=box(e),n=i+1+j;if(Math.abs(a[0]-b[0])<12&&Math.abs(a[1]-b[1])<14){
+                  const up=a[1]<b[1]?i:n,down=up==i?n:i;if(box(marks[up])[1]>box(marks[down])[1]+1)out.bad.push(name+': '+marks[up].textContent+' is under '+marks[down].textContent+' though its line is above')}}))}}
+            // how strongly a line shows: how far its color is from the page's, times how solid it is
+            const rgb=c=>c.match(/[\d.]+/g).slice(0,3).map(Number),page=rgb(getComputedStyle(document.body).backgroundColor),
+              far=c=>Math.hypot(...rgb(c).map((v,i)=>v-page[i])),
+              op=c=>{const e=document.querySelector('#ahead '+c);if(!e)return null;const y=getComputedStyle(e);return Math.round(far(y.stroke)*y.strokeOpacity*y.strokeWidth.replace('px',''))};
+            out.faint=[op('.sl'),op('.gl.nl'),op('.gl.dl')];return out})()"""
+        bad = []
+        for hugging in (False, True):
+            for w, h in ((390, 844), (844, 390), (1440, 900)):
+                pg = self.page(Net(grid=week(hugging)), touch=w < 1000)
+                pg.set_viewport_size({'width': w, 'height': h})
+                pg.reload()
+                self.settle(pg, 1800)
+                pg.evaluate("location.hash='#5'")
+                pg.wait_for_timeout(400)
+                for _ in range(8):                                   # open every fold of the charts
+                    shut = pg.locator('#ahead [aria-expanded="false"]')
+                    if not shut.count():
+                        break
+                    shut.first.click()
+                    pg.wait_for_timeout(200)
+                m = pg.evaluate(measure)
+                lined_up = len({tuple(d[1:]) for d in m['days']}) == 1 and len(m['days'][0]) >= 4
+                faint = m['faint']
+                problems = list(m['bad'][:3])
+                if m['charts'] < 6:
+                    problems.append(f"{m['charts']} charts drawn")
+                if not lined_up:
+                    problems.append(f"the day lines do not line up from chart to chart: {m['days'][:3]}")
+                if None in faint or not faint[0] < faint[1] < faint[2]:
+                    problems.append(f'the scale lines, noon lines and day lines should go from faintest to firmest, and are {faint}')
+                if problems or pg.errors:
+                    bad.append(f"{w}x{h}, {'hugging lines' if hugging else 'an ordinary week'}: {'; '.join(problems)}; errors {pg.errors}")
+                pg.context.close()
+        self.ok('the 96-hour charts line up their days, carry a scale, and mark the high and low of each line without two numbers touching', not bad, ' | '.join(bad[:3]))
+
 
 def publishing_gives_a_new_version():
     """In a copy of the repo: publishing again changes nothing, and after a change to the source, publishing gives the page a new version,
@@ -1165,6 +1240,7 @@ def main():
             c.numbers_on_bands()
             c.today_cards_on_narrow_phones()
             c.wheel_by_keyboard()
+            c.chart_scales_and_marks()
             c.taps()
             c.fourteen_days()
             c.seven_days_on_my_page()
