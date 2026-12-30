@@ -994,6 +994,96 @@ class Checks:
                 f"wind {s.get('wb')}, cloud {s.get('sb')}, errors {pg.errors}")
         pg.context.close()
 
+    # ---- numbers that can be read, cards that fit, a wheel that can be heard ----
+    def numbers_on_bands(self):
+        """A number written on a temperature band has to stand out from the band's colour by 4.5 to 1, the usual line
+        for text. This is here because the white numbers on the default Chilly and Refreshing bands once measured
+        2.9 and 3.4 to 1, on the wheel, the 5-day bars and the band list in Settings."""
+        days = forecast()
+        days['temperature'] = series(lambda i: 2 if i < 60 else 15)      # 36 F for two and a half days (Chilly), then 59 F (Refreshing)
+        pg = self.page(Net(grid=days))
+        self.settle(pg, 2000)
+        table = pg.evaluate("DEFAULT_TEMP_BANDS.map(b=>[b[1],+contrastRatio(b[2],inkOnColor(b[2])=='#fff'?'#ffffff':'#1a1a1a').toFixed(2)])")
+        faint = [f'{name} {ratio} to 1' for name, ratio in table if ratio < 4.5]
+        self.ok('the numbers on every default temperature band stand out from it by at least 4.5 to 1', len(table) == 10 and not faint and not pg.errors,
+                f'{len(table)} bands; too faint: {faint}; errors {pg.errors}')
+        hex_of = "const hex=c=>'#'+c.match(/[\\d.]+/g).slice(0,3).map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');"
+        wheel = pg.evaluate("(()=>{" + hex_of + """const T=[...document.querySelectorAll('#wh .wheel text.tt')];
+            return shownModel.n24.map((x,i)=>[tempBandOf(x.t)[1],T[i]?+contrastRatio(tempBandOf(x.t)[2],hex(getComputedStyle(T[i]).fill)).toFixed(2):0])})()""")
+        pg.evaluate("location.hash='#5'")
+        pg.wait_for_timeout(400)
+        bars = pg.evaluate("(()=>{" + hex_of + """return [...document.querySelectorAll('#app .bar')].map(b=>{const s=getComputedStyle(b),c=hex(s.backgroundColor);
+            return [(DEFAULT_TEMP_BANDS.find(x=>x[2]==c)||[0,c])[1],+contrastRatio(c,hex(s.color)).toFixed(2)]})})()""")
+        low = [f'wheel, {name} {ratio} to 1' for name, ratio in wheel if ratio < 4.5][:2] + [f'5-day bar, {name} {ratio} to 1' for name, ratio in bars if ratio < 4.5][:2]
+        seen = {name for name, ratio in wheel} | {name for name, ratio in bars}
+        self.ok('on Chilly and Refreshing days the numbers on the wheel and on the 5-day bars stand out from their band',
+                len(wheel) == 24 and len(bars) >= 5 and {'Chilly', 'Refreshing'} <= seen and not low and not pg.errors,
+                f'{len(wheel)} hours, {len(bars)} bars, bands shown {sorted(seen)}; too faint: {low}; errors {pg.errors}')
+        pg.context.close()
+
+    def today_cards_on_narrow_phones(self):
+        """Today's four cards with the longest words they can hold (Cloudy, WNW 25, 100%, -20 and 100 degrees), on phones
+        from 320 wide: what is written in a column has to stop before the next column starts. This is here because at
+        320 wide the rain box once covered the end of the sky word and the wind speed."""
+        global NOW
+        real, bad = NOW, []
+        measure = r"""(()=>{const out=[],ink=el=>{let l=1e9,r=-1e9;const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+            for(let n;n=w.nextNode();){if(!n.nodeValue.trim()||n.parentElement.closest('.vh'))continue;const g=document.createRange();g.selectNodeContents(n);
+              for(const q of g.getClientRects()){l=Math.min(l,q.left);r=Math.max(r,q.right)}}
+            for(const v of el.querySelectorAll('svg')){const q=v.getBoundingClientRect();l=Math.min(l,q.left);r=Math.max(r,q.right)}return[l,r]};
+            const cards=[...document.querySelectorAll('#today .big4 .p')].filter(c=>c.querySelector('.m'));
+            for(const card of cards){const cols=[...card.children].filter(e=>!e.classList.contains('shp')),box=card.getBoundingClientRect();
+              cols.forEach((el,i)=>{const r=ink(el)[1],next=cols[i+1],limit=next?(next.tagName=='I'?next.getBoundingClientRect().left:ink(next)[0]):box.right-2;
+                if(r>limit+0.5)out.push('"'+el.textContent.replace(/\s+/g,' ').trim().slice(0,22)+'" runs '+Math.round(r-limit)+'px into the next column')})}
+            return{cards:cards.length,out,wide:document.documentElement.scrollWidth-innerWidth,words:cards.map(c=>c.querySelector('.m').textContent).join(' ')}})()"""
+        try:
+            NOW = real.replace(hour=13)                               # 7 AM in Minnesota: the morning has begun and all four parts of the day are still to come
+            for name, celsius in (('20 below', -29), ('100 degrees', 38)):
+                day = forecast()
+                day.update(temperature=series(lambda i: celsius), skyCover=series(lambda i: 100), probabilityOfPrecipitation=series(lambda i: 100),
+                           windSpeed=series(lambda i: 40, uom='wmoUnit:km_h-1'), windDirection=series(lambda i: 292.5))
+                for w, h in ((320, 568), (330, 700), (344, 882), (360, 800), (390, 844)):
+                    pg = self.page(Net(grid=day), fixed=NOW + dt.timedelta(minutes=20), touch=True)
+                    pg.set_viewport_size({'width': w, 'height': h})
+                    pg.reload()
+                    self.settle(pg, 1500)
+                    m = pg.evaluate(measure)
+                    if m['cards'] != 4 or 'Cloudy' not in m['words'] or 'WNW 25' not in m['words'] or m['out'] or m['wide'] > 0 or pg.errors:
+                        bad.append(f"{w} wide, {name}: {m['cards']} cards; {'; '.join(m['out'][:2]) or 'nothing runs over'}; page wider than the screen by {m['wide']}; "
+                                   f"words {m['words'][:40]!r}; errors {pg.errors}")
+                    pg.context.close()
+        finally:
+            NOW = real
+        self.ok("today's four cards keep every word inside its column on phones from 320 wide, with the longest words", not bad, ' | '.join(bad[:3]))
+
+    def wheel_by_keyboard(self):
+        """The arrow keys step the wheel's hours. Someone who cannot see it has to hear each hour: the wheel's spoken
+        name has to say the hour that is picked, the wheel has to keep the keyboard, and Escape has to go back to now.
+        This is here because the name once stayed the same whatever hour was picked."""
+        pg = self.page(Net())
+        self.settle(pg, 2000)
+        pg.focus('#wh .wheel')
+        resting = pg.get_attribute('#wh .wheel', 'aria-label')
+        said = []
+        for step in range(3):
+            pg.keyboard.press('ArrowRight')
+            pg.wait_for_timeout(120)
+            said.append(pg.evaluate("""(()=>{const w=document.querySelector('#wh .wheel'),x=shownModel.n24[state.sel];
+                return {name:w.getAttribute('aria-label'),hour:shortDay(x.d)+', '+hourLabel(x.h),temp:degreesText(x.t,'')+' degrees',sel:state.sel,held:document.activeElement==w}})()"""))
+        pg.keyboard.press('ArrowLeft')
+        pg.wait_for_timeout(120)
+        back = pg.evaluate("state.sel")
+        pg.keyboard.press('Escape')
+        pg.wait_for_timeout(120)
+        after = pg.evaluate("({name:document.querySelector('#wh .wheel').getAttribute('aria-label'),sel:state.sel,held:document.activeElement==document.querySelector('#wh .wheel')})")
+        good = ([x['sel'] for x in said] == [0, 1, 2] and all(x['held'] and x['name'].startswith(x['hour'] + ': ' + x['temp']) and f"Hour {x['sel'] + 1} of 24" in x['name'] for x in said)
+                and len({x['name'] for x in said}) == 3 and 'chance of rain or snow' in said[0]['name'] and 'wind' in said[0]['name']
+                and back == 1 and after['sel'] is None and after['held'] and after['name'] == resting and 'arrow keys' in resting and not pg.errors)
+        self.ok('each arrow key on the wheel gives it a spoken name for the picked hour, the wheel keeps the keyboard, and Escape goes back to now', good,
+                f"said {[x['name'][:60] for x in said]}, wanted to start {[x['hour'] + ': ' + x['temp'] for x in said]}, picked {[x['sel'] for x in said]}, "
+                f"kept the keyboard {[x['held'] for x in said]}, after Escape {after}, errors {pg.errors}")
+        pg.context.close()
+
 
 def publishing_gives_a_new_version():
     """In a copy of the repo: publishing again changes nothing, and after a change to the source, publishing gives the page a new version,
@@ -1064,6 +1154,9 @@ def main():
             c.cannot_draw()
             c.odd_answers()
             c.bands()
+            c.numbers_on_bands()
+            c.today_cards_on_narrow_phones()
+            c.wheel_by_keyboard()
             c.taps()
             c.fourteen_days()
             c.seven_days_on_my_page()

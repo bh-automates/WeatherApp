@@ -40,14 +40,9 @@ const rgbOf = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)),
     return x > y ? x / y : y / x;
   };
 const defaultBandIndexOfColor = c => DEFAULT_TEMP_BANDS.findIndex(b => b[2] == c);
-const inkOnColor = c =>
-  defaultBandIndexOfColor(c) < 0
-    ? contrastRatio(c, '#1a1a1a') >= contrastRatio(c, '#ffffff')
-      ? '#1a1a1a'
-      : '#fff'
-    : ['#92d050', '#ffc000', '#5b9bd5', '#ed7d31'].includes(c)
-      ? '#1a1a1a'
-      : '#fff';
+// dark or white numbers on a band's color: whichever of the two is easier to read on it. A default color is
+// measured the same way as one someone picked, so no band is left with faint numbers
+const inkOnColor = c => (contrastRatio(c, '#1a1a1a') >= contrastRatio(c, '#ffffff') ? '#1a1a1a' : '#fff');
 // a deeper shade of a band's color, for the hill inside its bar: clearly apart from the color, and dark
 // enough for white numbers. With dark numbers a color too dark to deepen gets a lighter hill instead
 const mixColor = (c, to, k) =>

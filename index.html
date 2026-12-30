@@ -1680,6 +1680,29 @@ summary h3 span {
     white-space: nowrap;
   }
 }
+/* the narrowest phones (320 wide): every column gives a little, so the sky word and the wind keep clear of the
+   rain box. From 344 wide the cards already fit */
+@media (max-width: 343px) {
+  .big4 div.p {
+    grid-template-columns: 74px 60px 1fr 60px;
+    padding: 12px 10px;
+  }
+  .big4 .nm {
+    font-size: 15px;
+  }
+  .big4 .nm small {
+    font-size: 12px;
+  }
+  .big4 .T {
+    font-size: 32px;
+  }
+  .big4 .m {
+    font-size: 14px;
+  }
+  .big4 .p i {
+    font-size: 18px;
+  }
+}
 :root {
   --mnt: #262b33;
   --night: #101b33;
@@ -6151,14 +6174,9 @@ const rgbOf = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)),
     return x > y ? x / y : y / x;
   };
 const defaultBandIndexOfColor = c => DEFAULT_TEMP_BANDS.findIndex(b => b[2] == c);
-const inkOnColor = c =>
-  defaultBandIndexOfColor(c) < 0
-    ? contrastRatio(c, '#1a1a1a') >= contrastRatio(c, '#ffffff')
-      ? '#1a1a1a'
-      : '#fff'
-    : ['#92d050', '#ffc000', '#5b9bd5', '#ed7d31'].includes(c)
-      ? '#1a1a1a'
-      : '#fff';
+// dark or white numbers on a band's color: whichever of the two is easier to read on it. A default color is
+// measured the same way as one someone picked, so no band is left with faint numbers
+const inkOnColor = c => (contrastRatio(c, '#1a1a1a') >= contrastRatio(c, '#ffffff') ? '#1a1a1a' : '#fff');
 // a deeper shade of a band's color, for the hill inside its bar: clearly apart from the color, and dark
 // enough for white numbers. With dark numbers a color too dark to deepen gets a lighter hill instead
 const mixColor = (c, to, k) =>
@@ -7942,7 +7960,7 @@ const CONSTELLATION_NICKNAMES = {
 // ---- the app's version: the day it was published and a letter for each publish that day. Settings shows it,
 // and Check for update compares it with the one the site serves now.
 // This line is never edited by hand: `python3 build.py --publish` writes it whenever the page has changed ----
-const APP_VERSION = '2026-12-28 c';
+const APP_VERSION = '2026-12-29 a';
 
 const COMPASS_POINTS = [
   'N',
@@ -13511,6 +13529,25 @@ const wheelArrow = (x, y, dir, w, s = 1) => {
       `</g>`)
   );
 };
+// what a screen reader says for the wheel. With an hour picked it says that hour in words. Each arrow key draws
+// the wheel again and gives it the keyboard back, so its name is read again at every step
+const wheelSpoken = (model, sel) => {
+  if (sel == null)
+    return 'Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.';
+  const hour = model.n24[sel],
+    words = [
+      `${degreesText(hour.t, '')} degrees`,
+      tempBandOf(hour.t)[1],
+      hour.feels == null ? '' : `feels like ${degreesText(hour.fx, '')}`,
+      hour.sky == null ? '' : `${CLOUD_WORDS[cloudLevel(hour.sky)].toLowerCase()} sky`,
+      hour.pop == null ? '' : `${Math.round(hour.pop)}% chance of rain or snow`,
+      hour.wind == null ? '' : `wind ${hour.dir ? hour.dir + ' ' : ''}${hour.wind} mph`
+    ];
+  return (
+    `${shortDay(hour.d)}, ${hourLabel(hour.h)}: ${words.filter(Boolean).join(', ')}. ` +
+    `Hour ${sel + 1} of ${model.n24.length}. Arrow keys step through the hours, Escape goes back to now.`
+  );
+};
 function drawWheel(model, sel) {
   const OUT = 203.5; // just outside the rings: the dot at the end of the hand, and the line that runs from it to midnight
   const R = { sky: [177, 197], hour: [156, 175], rain: [131, 154], temp: [104, 130], wind: [80, 103] };
@@ -13617,8 +13654,8 @@ function drawWheel(model, sel) {
     C(258, 14, c.wind == null ? 'Wind –' : `${c.dir || ''} ${c.wind} mph`, 'wtx', 700);
   const nd = nextDate(model.nd);
   return (
-    `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" aria-label="Next 24 hours on a ` +
-    `24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
+    `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" ` +
+    `aria-label="${escapeHtml(wheelSpoken(model, sel))}">${o}
    <text ` +
     `class="cor" x="-3" y="10">Sunrise</text><text class="cob" x="-3" ` +
     `y="27">${clockText(model.sun[0])}</text><text class="cor e" x="403" y="10">Sunset</text><text ` +

@@ -25,6 +25,25 @@ const wheelArrow = (x, y, dir, w, s = 1) => {
       `</g>`)
   );
 };
+// what a screen reader says for the wheel. With an hour picked it says that hour in words. Each arrow key draws
+// the wheel again and gives it the keyboard back, so its name is read again at every step
+const wheelSpoken = (model, sel) => {
+  if (sel == null)
+    return 'Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.';
+  const hour = model.n24[sel],
+    words = [
+      `${degreesText(hour.t, '')} degrees`,
+      tempBandOf(hour.t)[1],
+      hour.feels == null ? '' : `feels like ${degreesText(hour.fx, '')}`,
+      hour.sky == null ? '' : `${CLOUD_WORDS[cloudLevel(hour.sky)].toLowerCase()} sky`,
+      hour.pop == null ? '' : `${Math.round(hour.pop)}% chance of rain or snow`,
+      hour.wind == null ? '' : `wind ${hour.dir ? hour.dir + ' ' : ''}${hour.wind} mph`
+    ];
+  return (
+    `${shortDay(hour.d)}, ${hourLabel(hour.h)}: ${words.filter(Boolean).join(', ')}. ` +
+    `Hour ${sel + 1} of ${model.n24.length}. Arrow keys step through the hours, Escape goes back to now.`
+  );
+};
 function drawWheel(model, sel) {
   const OUT = 203.5; // just outside the rings: the dot at the end of the hand, and the line that runs from it to midnight
   const R = { sky: [177, 197], hour: [156, 175], rain: [131, 154], temp: [104, 130], wind: [80, 103] };
@@ -131,8 +150,8 @@ function drawWheel(model, sel) {
     C(258, 14, c.wind == null ? 'Wind –' : `${c.dir || ''} ${c.wind} mph`, 'wtx', 700);
   const nd = nextDate(model.nd);
   return (
-    `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" aria-label="Next 24 hours on a ` +
-    `24-hour clock, noon at the top. Use the arrow keys to step through the hours.">${o}
+    `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" ` +
+    `aria-label="${escapeHtml(wheelSpoken(model, sel))}">${o}
    <text ` +
     `class="cor" x="-3" y="10">Sunrise</text><text class="cob" x="-3" ` +
     `y="27">${clockText(model.sun[0])}</text><text class="cor e" x="403" y="10">Sunset</text><text ` +
