@@ -10,6 +10,8 @@ const windArrow = (d, x, y, l, c = '') => {
   return `<path class="wa ${c}" d="M${(x - dx).toFixed(1)} ${(y - dy).toFixed(1)}L${e}M${q(0.52)}L${e}L${q(-0.52)}"/>`;
 };
 function windCurve(model, W = 360, Hh = 84) {
+  const whole = W;
+  W -= CHART_GUTTER;
   const hours = model.H.slice(0, HOURS_AHEAD),
     n = hours.length,
     G = hours.map(x => (x.wind == null ? null : Math.max(x.wind, x.gust ?? x.wind)));
@@ -30,12 +32,17 @@ function windCurve(model, W = 360, Hh = 84) {
   });
   const ln = (r, f) => r.map(i => X(i).toFixed(1) + ' ' + Y(f(i)).toFixed(1)).join('L'),
     x = hours[p],
-    gu = G[p] > x.wind;
+    gu = G[p] > x.wind,
+    // the calmest hour of the steady wind, marked beside the strongest gust
+    calm = hours.reduce(
+      (a, h, i) => (h.wind != null && (hours[a].wind == null || h.wind < hours[a].wind) ? i : a),
+      0
+    );
   return (
     `<div class="cv"><h3>Wind<span><b class="kw">steady</b>, gusts shaded</span></h3><svg viewBox="0 ` +
-    `0 ${W} ${Hh + 37}" role="img" aria-label="Wind, next ${HOURS_AHEAD} hours, up to ${x.wind} mph with ` +
+    `0 ${whole} ${Hh + 37}" role="img" aria-label="Wind, next ${HOURS_AHEAD} hours, up to ${x.wind} mph with ` +
     `gusts ` +
-    (`to ${G[p]}">${hourAxis(hours, W, Hh)}` +
+    (`to ${G[p]}">${chartScale(roundValues(0, top, Hh - up, 5), Y, whole, v => v)}${chartBodyOpen}${hourAxis(hours, W, Hh)}` +
       runs
         .map(
           r =>
@@ -43,10 +50,31 @@ function windCurve(model, W = 360, Hh = 84) {
             `class="kw gst" d="M${ln(r, i => G[i])}"/><path class="kw li" d="M${ln(r, i => hours[i].wind)}"/>`
         )
         .join('') +
-      `<text `) +
-    `class="pk" x="${Math.min(Math.max(X(p), 24), W - 24).toFixed(1)}" ` +
-    `y="${(Y(G[p]) - 6).toFixed(1)}">${G[p]} ` +
-    `mph</text>${hours.map((x, i) => (i % 6 == 3 && x.dir && x.wind ? windArrow(COMPASS_DEGREES[x.dir], X(i), Hh + 28, 15) : '')).join('')}</svg>` +
+      markNumbers(
+        [
+          { x: X(p), y: Y(G[p]), text: G[p] + ' mph', line: 'kw', onTop: true },
+          ...(hours[calm].wind < G[p]
+            ? [
+                {
+                  x: X(calm),
+                  y: Y(hours[calm].wind),
+                  text: String(hours[calm].wind),
+                  line: 'kw',
+                  second: true
+                }
+              ]
+            : [])
+        ],
+        W,
+        Hh,
+        runs.flatMap(r =>
+          r.flatMap(i => [
+            [X(i), Y(G[i])],
+            [X(i), Y(hours[i].wind)]
+          ])
+        )
+      )) +
+    `${hours.map((x, i) => (i % 6 == 3 && x.dir && x.wind ? windArrow(COMPASS_DEGREES[x.dir], X(i), Hh + 28, 15) : '')).join('')}</g></svg>` +
     `<p class="cap ` +
     `wcp">Strongest ${p ? `around ${hourLabel(x.h)} ${x.d == model.nd ? 'today' : shortDay(x.d).slice(0, 3)}` : 'now'}: ${x.wind} ` +
     `mph${gu ? ` with gusts to ${G[p]}` : ''}${x.dir ? `, from the ${x.dir}` : ''}.</p></div>`

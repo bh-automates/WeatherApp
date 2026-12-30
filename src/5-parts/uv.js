@@ -123,6 +123,8 @@ function uvBandNamesInOneColumn(bands, width, free) {
 }
 // the same over the next 96 hours, on 5 days, with each day's highest
 function uvCurve(model, W = 360, Hh = 84) {
+  const whole = W;
+  W -= CHART_GUTTER;
   const hours = model.H.slice(0, HOURS_AHEAD),
     n = hours.length,
     V = hours.map(x => x.uv);
@@ -152,17 +154,27 @@ function uvCurve(model, W = 360, Hh = 84) {
       !P.some(q => q[0] > x0 - 3 && q[0] < x1 + 3 && q[1] > y - 13 && q[1] < y + 5) &&
       !D.some(q => q[0] + 12 > x0 && q[0] - 12 < x1 && Math.abs(q[1] - y) < 14),
     name = b => uvBandName(b, end, free),
-    B = uvBands(end, Hh, top, Y);
+    B = uvBands(end, Hh, top, Y),
+    // the scale: the index where each band starts, written beside the band's lower edge
+    starts = B.map(b => [UV_BANDS.find(u => u[1] == b.n)[0], b.y1]).filter(s => s[0]);
   return (
-    `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${W} ${Hh + 18}" role="img" ` +
+    `<div class="cv"><h3>UV index<span>${today}</span></h3><svg viewBox="0 0 ${whole} ${Hh + 18}" role="img" ` +
     `aria-label="UV index, next ${HOURS_AHEAD} hours, ` +
-    (`highest ${Math.round(hi)}, ${uvBandOf(hi)[1].toLowerCase()}">${B.map(b => b.box).join('')}` +
+    (`highest ${Math.round(hi)}, ${uvBandOf(hi)[1].toLowerCase()}">` +
+      chartScale(
+        starts.map(s => s[0]),
+        v => starts.find(s => s[0] == v)[1],
+        whole,
+        v => v,
+        false
+      ) +
+      `${chartBodyOpen}${B.map(b => b.box).join('')}` +
       (W - end < 12
         ? ''
         : `<rect class="nay" x="${f(end)}" y="6" width="${f(W - end)}" height="${Hh - 6}" rx="4"/>`) +
       `${hourAxis(hours, W, Hh)}${B.map(name).join('')}<path `) +
     `class="ka li" ` +
-    `d="M${P.map(p => p.map(f).join(' ')).join('L')}"/>${D.map(q => `<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</svg>` +
+    `d="M${P.map(p => p.map(f).join(' ')).join('L')}"/>${D.map(q => `<text class="pk" x="${f(q[0])}" y="${f(q[1])}">${q[2]}</text>`).join('')}</g></svg>` +
     `</div>`
   );
 }
