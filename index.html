@@ -4978,6 +4978,26 @@ main:not(.v2) .grid.g14.far thead th[scope] span {
 .desk .lic {
   max-width: 460px;
 }
+
+/* Settings, Share this app: the QR code on its own white tile, the same in light and dark, with the address under it */
+.qrb {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.qrb .qr {
+  width: min(232px, 72%);
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.qrb b {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
 </style></head>
 <body><div id="app"></div><dialog id="set" aria-label="Settings"></dialog>
 <script>
@@ -6416,6 +6436,45 @@ const STORM_ALERT_WORDS =
 // Hours that nobody knows about count as not dry. Worked out once: how many dry hours lead up to each hour,
 // and how many follow it
 const RAINY = 0.1;
+
+// ---- where the app lives, for sharing it with someone: Settings, Share this app. Anyone who opens this address
+// gets the app, and can keep it on their home screen ----
+const APP_LINK = 'https://bh-automates.github.io/WeatherApp/';
+// the address without its "https://" and last slash, as it is shown in words
+const APP_LINK_SHOWN = APP_LINK.replace(/^https:\/\//, '').replace(/\/$/, '');
+// that address as a QR code: each row of the square, 1 for a dark square and 0 for a light one.
+// Never edited by hand: after changing APP_LINK, `python3 tools/qr.py` writes it again ----
+const APP_LINK_QR = [
+  '11111110011100001111101111111',
+  '10000010000110110010101000001',
+  '10111010111000110001101011101',
+  '10111010100001100100001011101',
+  '10111010101000101001101011101',
+  '10000010110011010000001000001',
+  '11111110101010101010101111111',
+  '00000000101000011011100000000',
+  '10111110001110111101001111100',
+  '01001000000100001111001110001',
+  '01111110001010011010100110000',
+  '11110001110010110011000011010',
+  '10100010011011110100100001100',
+  '00001001010000101001101110001',
+  '01110011111000011000100111100',
+  '11110001110010011000110100010',
+  '10101111010001110100000001100',
+  '10001100110110101011111010101',
+  '10110010000110011110001010100',
+  '10100100011100001010101000010',
+  '10101111011101011110111110111',
+  '00000000111001011111100011111',
+  '11111110001111111101101011100',
+  '10000010101010101011100010011',
+  '10111010101010000100111110111',
+  '10111010110001000111000001111',
+  '10111010100011111010011111110',
+  '10000010010001001000101001010',
+  '11111110111100100101000010100'
+];
 
 // ---- meaning of the numbers: the default temperature bands, until someone sets their own ----
 const DEFAULT_TEMP_BANDS = [
@@ -8311,7 +8370,7 @@ const CONSTELLATION_NICKNAMES = {
 // ---- the app's version: the day it was published and a letter for each publish that day. Settings shows it,
 // and Check for update compares it with the one the site serves now.
 // This line is never edited by hand: `python3 build.py --publish` writes it whenever the page has changed ----
-const APP_VERSION = '2026-12-30 d';
+const APP_VERSION = '2026-12-31 a';
 
 const COMPASS_POINTS = [
   'N',
@@ -10910,6 +10969,41 @@ const alertSheet = (A, ms, tz) =>
     ).join('') +
     `</div>`);
 
+// ---- the app's address as a QR code, for Settings, Share this app. The square comes finished from
+// 3-tables/app-link.js. It is always black on white with a clear white margin four squares wide, in dark mode
+// too, because that is what a phone's camera reads best ----
+const QR_MARGIN = 4;
+function drawAppQr() {
+  const across = APP_LINK_QR.length + 2 * QR_MARGIN;
+  let dark = '';
+  APP_LINK_QR.forEach((row, r) => {
+    // each run of dark squares in a row is one bar
+    for (const run of row.matchAll(/1+/g))
+      dark += `M${run.index + QR_MARGIN} ${r + QR_MARGIN}h${run[0].length}v1h-${run[0].length}z`;
+  });
+  return (
+    `<svg class="qr" viewBox="0 0 ${across} ${across}" role="img" shape-rendering="crispEdges" ` +
+    `aria-label="QR code that opens ${APP_LINK_SHOWN}"><rect width="${across}" height="${across}" fill="#fff"/>` +
+    `<path d="${dark}" fill="#000"/></svg>`
+  );
+}
+// the Settings section. One button: it hands the link to the phone's own share list, or copies it where there is none
+const shareAppRow = () =>
+  PREVIEW_SNAPSHOT
+    ? ''
+    : settingsFold(
+        'shareapp',
+        'Share this app',
+        'QR code and link',
+        `<div class="qrb">${drawAppQr()}<b>${APP_LINK_SHOWN}</b></div>` +
+          `<p>Have someone point their phone’s camera at the square, or send them the link. The app opens in ` +
+          `their browser. It is free, with no account, and their places stay on their own phone.</p>` +
+          `<button class="wide" data-do="sharelink">${navigator.share ? 'Send the link' : 'Copy the link'}</button>` +
+          `<div class="msg" role="status"></div>` +
+          `<p>To keep it like an app, on an iPhone: tap Share, then Add to Home Screen. On Android: open the ` +
+          `browser’s menu, then tap Add to Home screen.</p>`
+      );
+
 // ---- what every 96-hour chart shares: a scale down its left edge, and numbers beside marked points ----
 // the drawing of a chart starts right of the strip that holds its scale
 const chartBodyOpen = `<g transform="translate(${CHART_GUTTER} 0)">`;
@@ -10971,8 +11065,9 @@ function markNumbers(marks, W, floor, points) {
             y = mark.y + dy,
             box = [x - w / 2, y - h + 2, x + w / 2, y + 1];
           let cost = turn * 2 + Math.abs(x - mark.x - dx) * 0.5;
-          // a number may reach a few pixels over the top of a short chart, where the heading leaves room
-          if (box[1] < -6 || box[3] > floor + 1) cost += 500;
+          // a number may reach a few pixels over the top of a short chart, where the heading leaves room. It
+          // stops a pixel short of the floor, because the day names are written right under it
+          if (box[1] < -6 || box[3] > floor - 1) cost += 500;
           taken.forEach(t => {
             if (box[0] < t[2] + 2 && box[2] > t[0] - 2 && box[1] < t[3] + 1 && box[3] > t[1] - 1)
               cost += 1000;
@@ -16189,7 +16284,7 @@ function settingsSheet(msg = '') {
       ) +
       `
  `) +
-    ` ${aboutRow()}${fullRow()}
+    ` ${aboutRow()}${shareAppRow()}${fullRow()}
   <div class="fold"><p>Forecast from weather.gov, the National Weather ` +
     `Service. Air quality is the Copernicus (CAMS) forecast from <a href="https://open-meteo.com/" ` +
     `target="_blank" rel="noopener">Open-Meteo</a>, one number for each area about 28 miles wide, so it ` +
@@ -17992,6 +18087,12 @@ const BUTTON_TAPS = [
     }
   ],
   [
+    d => d.do == 'sharelink',
+    (d, b, e) => {
+      shareAppLink(b.parentElement.querySelector('.msg'));
+    }
+  ],
+  [
     d => d.do == 'locate',
     (d, b, e) => {
       useMyLocation(b.parentElement.querySelector('.msg'));
@@ -18393,6 +18494,27 @@ async function install(m) {
       : /Android/.test(u)
         ? 'Open your browser’s menu, then tap Add to Home screen.'
         : 'In Chrome or Edge, open the menu and look for Install. In Chrome it is under Cast, save, and share.';
+}
+// ---- sharing the app itself: Settings, Share this app. The phone's own share list where there is one.
+// Elsewhere the link is copied, and if even that is refused it is written out to copy by hand ----
+async function shareAppLink(message) {
+  if (navigator.share)
+    try {
+      await navigator.share({
+        title: 'Weather',
+        text: 'A weather app I use. Free, no ads, no account.',
+        url: APP_LINK
+      });
+      return;
+    } catch (e) {
+      if (e && e.name == 'AbortError') return;
+    }
+  try {
+    await navigator.clipboard.writeText(APP_LINK);
+    message.textContent = 'Link copied. Paste it in a message.';
+  } catch {
+    message.textContent = APP_LINK;
+  }
 }
 // ---- checking for an update. The offline helper opens the app from the copy on this device and fetches the
 // newest page for next time, so a new version normally shows on the second open. This asks the site which

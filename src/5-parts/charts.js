@@ -59,8 +59,9 @@ function markNumbers(marks, W, floor, points) {
             y = mark.y + dy,
             box = [x - w / 2, y - h + 2, x + w / 2, y + 1];
           let cost = turn * 2 + Math.abs(x - mark.x - dx) * 0.5;
-          // a number may reach a few pixels over the top of a short chart, where the heading leaves room
-          if (box[1] < -6 || box[3] > floor + 1) cost += 500;
+          // a number may reach a few pixels over the top of a short chart, where the heading leaves room. It
+          // stops a pixel short of the floor, because the day names are written right under it
+          if (box[1] < -6 || box[3] > floor - 1) cost += 500;
           taken.forEach(t => {
             if (box[0] < t[2] + 2 && box[2] > t[0] - 2 && box[1] < t[3] + 1 && box[3] > t[1] - 1)
               cost += 1000;

@@ -72,6 +72,27 @@ async function install(m) {
         ? 'Open your browser’s menu, then tap Add to Home screen.'
         : 'In Chrome or Edge, open the menu and look for Install. In Chrome it is under Cast, save, and share.';
 }
+// ---- sharing the app itself: Settings, Share this app. The phone's own share list where there is one.
+// Elsewhere the link is copied, and if even that is refused it is written out to copy by hand ----
+async function shareAppLink(message) {
+  if (navigator.share)
+    try {
+      await navigator.share({
+        title: 'Weather',
+        text: 'A weather app I use. Free, no ads, no account.',
+        url: APP_LINK
+      });
+      return;
+    } catch (e) {
+      if (e && e.name == 'AbortError') return;
+    }
+  try {
+    await navigator.clipboard.writeText(APP_LINK);
+    message.textContent = 'Link copied. Paste it in a message.';
+  } catch {
+    message.textContent = APP_LINK;
+  }
+}
 // ---- checking for an update. The offline helper opens the app from the copy on this device and fetches the
 // newest page for next time, so a new version normally shows on the second open. This asks the site which
 // version it serves now. When that is another one, it has the helper fetch the new page, waits until the

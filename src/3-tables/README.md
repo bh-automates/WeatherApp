@@ -15,6 +15,7 @@ name order, so a table built from another table must sort after it (`icons.js` a
 | `parts.js` | The list of parts and tabs, the charts and how they group |
 | `icons.js` | Every icon |
 | `activities.js` | The ready-made activities and their limits |
+| `app-link.js` | The app's address, for sharing it, and that address as a finished QR code. `python3 tools/qr.py` writes the QR code |
 | `lake-ice.js` | Every number the lake ice estimate uses and why, the ladder of what the ice has to carry, and its small print |
 | `house-jobs.js` | The ready-made house and yard jobs and their limits |
 | `own-items.js` | The rules and the ready-made library for a reader's own activities and jobs |

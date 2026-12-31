@@ -614,7 +614,7 @@ function settingsSheet(msg = '') {
       ) +
       `
  `) +
-    ` ${aboutRow()}${fullRow()}
+    ` ${aboutRow()}${shareAppRow()}${fullRow()}
   <div class="fold"><p>Forecast from weather.gov, the National Weather ` +
     `Service. Air quality is the Copernicus (CAMS) forecast from <a href="https://open-meteo.com/" ` +
     `target="_blank" rel="noopener">Open-Meteo</a>, one number for each area about 28 miles wide, so it ` +

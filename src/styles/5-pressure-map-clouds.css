@@ -1474,3 +1474,23 @@ main:not(.v2) .grid.g14.far thead th[scope] span {
 .desk .lic {
   max-width: 460px;
 }
+
+/* Settings, Share this app: the QR code on its own white tile, the same in light and dark, with the address under it */
+.qrb {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.qrb .qr {
+  width: min(232px, 72%);
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.qrb b {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}

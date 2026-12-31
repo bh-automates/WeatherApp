@@ -128,6 +128,90 @@ def open_meteo(url):
     return {'hourly': {'time': times, **{a: [round(value.get(a, lambda i: 40)(i), 1) for i in range(len(times))] for a in asked if a}}}
 
 
+def read_qr(rows):
+    """Reads a QR code the way a phone does, from its rows of '1' (dark) and '0' (light), and gives the text in it.
+    Raises ValueError saying what is wrong when a reader could not trust it: a corner target or timing line out of
+    shape, format bits that disagree, or a message whose error correction does not add up. Written apart from
+    tools/qr.py, which makes the square, so that one catches the other's mistakes. Sizes 1 to 6, level M, byte mode."""
+    size = len(rows)
+    version = (size - 17) // 4
+    if size != 17 + 4 * version or version not in range(1, 7) or any(len(r) != size or set(r) - {'0', '1'} for r in rows):
+        raise ValueError(f'not a square this reader knows: {size} rows')
+    dark = [[c == '1' for c in r] for r in rows]
+    fixed = [[False] * size for _ in range(size)]
+
+    def expect(row, col, want, what):
+        fixed[row][col] = True
+        if dark[row][col] != want:
+            raise ValueError(f'{what} is out of shape at row {row}, column {col}')
+    for top, left in ((0, 0), (0, size - 7), (size - 7, 0)):
+        for r in range(-1, 8):
+            for c in range(-1, 8):
+                if 0 <= top + r < size and 0 <= left + c < size:
+                    edge = max(abs(r - 3), abs(c - 3))
+                    expect(top + r, left + c, edge in (0, 1, 3), 'a corner target')
+    for i in range(8, size - 8):
+        expect(6, i, i % 2 == 0, 'a timing line')
+        expect(i, 6, i % 2 == 0, 'a timing line')
+    if version > 1:
+        for r in range(-2, 3):
+            for c in range(-2, 3):
+                expect(size - 7 + r, size - 7 + c, max(abs(r), abs(c)) != 1, 'the small target')
+    expect(size - 8, 8, True, 'the always-dark square')
+    copies = ([(i, 8) for i in range(6)] + [(7, 8), (8, 8), (8, 7)] + [(8, 14 - i) for i in range(9, 15)],
+              [(8, size - 1 - i) for i in range(8)] + [(size - 15 + i, 8) for i in range(8, 15)])
+    words = []
+    for copy in copies:
+        words.append(sum(dark[r][c] << i for i, (r, c) in enumerate(copy)) ^ 0x5412)
+        for r, c in copy:
+            fixed[r][c] = True
+    check = words[0] >> 10
+    for _ in range(10):
+        check = (check << 1) ^ ((check >> 9) * 0x537)
+    if words[0] != words[1] or (words[0] >> 10) << 10 | check != words[0]:
+        raise ValueError('the format bits are damaged')
+    level, mask = words[0] >> 13, words[0] >> 10 & 7
+    if level != 0:
+        raise ValueError(f'error correction level {level}, not M')
+    flips = [lambda r, c: (r + c) % 2 == 0, lambda r, c: r % 2 == 0, lambda r, c: c % 3 == 0, lambda r, c: (r + c) % 3 == 0,
+             lambda r, c: (r // 2 + c // 3) % 2 == 0, lambda r, c: r * c % 2 + r * c % 3 == 0,
+             lambda r, c: (r * c % 2 + r * c % 3) % 2 == 0, lambda r, c: ((r + c) % 2 + r * c % 3) % 2 == 0][mask]
+    bits, col, up = [], size - 1, True
+    while col > 0:
+        if col == 6:
+            col -= 1
+        for row in (range(size - 1, -1, -1) if up else range(size)):
+            for c in (col, col - 1):
+                if not fixed[row][c]:
+                    bits.append(dark[row][c] != flips(row, c))
+        col, up = col - 2, not up
+    stream = [sum(b << (7 - i) for i, b in enumerate(bits[k:k + 8])) for k in range(0, len(bits) - len(bits) % 8, 8)]
+    blocks, each, extra = {1: (1, 16, 10), 2: (1, 28, 16), 3: (1, 44, 26), 4: (2, 32, 18), 5: (2, 43, 24), 6: (4, 27, 16)}[version]
+    if len(stream) != blocks * (each + extra):
+        raise ValueError(f'{len(stream)} bytes in the square, {blocks * (each + extra)} expected')
+    power, log, x = [0] * 512, [0] * 256, 1                # the same field arithmetic the standard uses, built here again
+    for i in range(255):
+        power[i], log[x] = x, i
+        x = x << 1 ^ (0x11D if x & 0x80 else 0)
+    for i in range(255, 512):
+        power[i] = power[i - 255]
+    message = []
+    for b in range(blocks):
+        block = stream[b:blocks * each:blocks] + stream[blocks * each + b::blocks]
+        for root in range(extra):                           # a clean block gives zero at every root of the standard's polynomial
+            total = 0
+            for byte in block:
+                total = (power[log[total] + root] if total else 0) ^ byte
+            if total:
+                raise ValueError('the message and its error correction do not agree')
+        message.append(block[:each])
+    data = ''.join(format(byte, '08b') for i in range(each) for byte in [m[i] for m in message])
+    if data[:4] != '0100':
+        raise ValueError('not a message in bytes')
+    count = int(data[4:12], 2)
+    return bytes(int(data[12 + 8 * i:20 + 8 * i], 2) for i in range(count)).decode('utf-8')
+
+
 class Net:
     """Answers every request the page makes. `mode` says how the services behave."""
 
@@ -1122,7 +1206,10 @@ class Checks:
     def lake_ice(self):
         """The lake ice estimate, under Best times outside. Each made-up month is one that can be worked out by hand:
         every day adds 32 minus its average to a running total, 50 of the total go to freezing the lake over, and the
-        inches are half the square root of the rest (four tenths once 6 inches of snow lie on the ice), rounded down."""
+        inches are half the square root of the rest (four tenths once 6 inches of snow lie on the ice), rounded down.
+        "Ice fishing offered" means some hour of the forecast suits ice fishing. It is asked of the forecast itself and not
+        read off Best times outside, which names only a few activities and changes with the time of day. Each page also says
+        whether the made-up week has an hour whose weather alone would suit, so a week with none cannot pass by accident."""
         months = {
             # name: (the weather, inches, rungs of the ladder reached, what the one line says, ice fishing offered)
             '31 days at 14 degrees: 558, less 50, root 22.5, half is 11': (lambda ago: 45 if ago > 30 else 14, 11, 4, 'about 11 inches, up to a small car', True),
@@ -1134,7 +1221,8 @@ class Checks:
         }
         read = r"""(()=>{const b=document.querySelector('[data-fold=lake]'),L=shownModel.lake;
             return{line:b?b.innerText.replace(/\s+/g,' ').replace(/^Lake ice /,''):null,inches:L?L.inches:null,
-              fishing:/Ice fishing/.test(document.querySelector('[data-fold=best]').closest('.fs').innerText)}})()"""
+              fishing:shownModel.H.some(x=>hourFits(shownModel,ACTIVITIES.find(a=>a.k=='icefish'),x)),
+              weather:shownModel.H.some(x=>hourFits(shownModel,{...ACTIVITIES.find(a=>a.k=='icefish'),ice:null},x))}})()"""
         opened = r"""(()=>{const f=document.querySelector('[data-fold=lake]').closest('.fs');
             return{ticked:f.querySelectorAll('.rg.ok').length,rungs:f.querySelectorAll('.rg').length,text:f.innerText.replace(/\s+/g,' '),bars:f.querySelectorAll('.lic rect').length}})()"""
         wrong, words = [], []
@@ -1149,8 +1237,8 @@ class Checks:
                 pg.wait_for_timeout(200)
                 box = pg.evaluate(opened)
                 words.append(box['text'])
-                if (got['line'], got['inches'], box['ticked'], box['rungs'], got['fishing']) != (line, inches, rungs, 4, fishing) or box['bars'] != 30 or pg.errors:
-                    wrong.append(f'{name}: says "{got["line"]}", {got["inches"]} in, {box["ticked"]} of {box["rungs"]} rungs reached, ice fishing offered {got["fishing"]}, '
+                if (got['line'], got['inches'], box['ticked'], box['rungs'], got['fishing']) != (line, inches, rungs, 4, fishing) or not got['weather'] or box['bars'] != 30 or pg.errors:
+                    wrong.append(f'{name}: says "{got["line"]}", {got["inches"]} in, {box["ticked"]} of {box["rungs"]} rungs reached, ice fishing offered {got["fishing"]} (the week has an hour of weather for it: {got["weather"]}), '
                                  f'{box["bars"]} days drawn, errors {pg.errors[:1]}')
             pg.context.close()
         self.ok('lake ice: six made-up months give the inches worked out by hand, the right rungs of the ladder, and stay off when thin, open or thawed',
@@ -1161,11 +1249,13 @@ class Checks:
         self.settle(pg)
         pg.click('[data-fold=lake]')
         pg.wait_for_timeout(200)
-        ahead = pg.evaluate("""(()=>{const L=shownModel.lake,a=ACTIVITIES.find(a=>a.k=='icefish'),on=[...new Set(shownModel.H.filter(x=>hourFits(shownModel,a,x)).map(x=>x.d))].sort();
-            return{state:L.state,thaw:L.thawAhead,last:on[on.length-1]||'',days:on.length,said:/A thaw is forecast/.test(document.querySelector('[data-fold=lake]').closest('.fs').innerText)}})()""")
+        ahead = pg.evaluate("""(()=>{const L=shownModel.lake,a=ACTIVITIES.find(a=>a.k=='icefish'),days=a=>[...new Set(shownModel.H.filter(x=>hourFits(shownModel,a,x)).map(x=>x.d))].sort();
+            return{state:L.state,thaw:L.thawAhead,offered:days(a),weather:days({...a,ice:null}),said:/A thaw is forecast/.test(document.querySelector('[data-fold=lake]').closest('.fs').innerText)}})()""")
         thaw_day = (NOW.astimezone(zoneinfo.ZoneInfo('America/Chicago')).date() + dt.timedelta(days=2)).isoformat()
+        # the days whose weather suits ice fishing: offered before the thaw, never from the thaw on. The week must have such a day after the thaw, or nothing is tested
         self.ok('lake ice: with a thaw in the forecast it says so, and ice fishing is offered up to the day before the thaw and not after',
-                ahead['state'] == 'reached' and ahead['thaw'] == thaw_day and ahead['said'] and ahead['days'] >= 1 and ahead['last'] < thaw_day and not pg.errors,
+                ahead['state'] == 'reached' and ahead['thaw'] == thaw_day and ahead['said'] and ahead['offered'] == [d for d in ahead['weather'] if d < thaw_day]
+                and any(d >= thaw_day for d in ahead['weather']) and not pg.errors,
                 f'{ahead}, thaw day {thaw_day}, errors {pg.errors[:1]}')
         pg.context.close()
 
@@ -1238,7 +1328,7 @@ class Checks:
         unasked = net.lake_asks() - before
         gone = pg.evaluate("({fold:!!document.querySelector('[data-fold=lake]'),lake:shownModel.lake})")
         self.ok('lake ice: its switch in Settings hides it and stays off, ice fishing still gets its estimate, and with both off the days are not asked for',
-                (first, again, was, now) == (1, 0, 'true', 'false') and hidden['line'] is None and kept['line'] is None and kept['fishing'] and kept['inches'] == 5
+                (first, again, was, now) == (1, 0, 'true', 'false') and hidden['line'] is None and kept['line'] is None and kept['weather'] and kept['fishing'] and kept['inches'] == 5
                 and unasked == 0 and not gone['fold'] and gone['lake'] is None and not pg.errors,
                 f'asked {first} time(s) at first and {again} more on opening again; switch {was}>{now}; line after switching off "{hidden["line"]}", after opening again '
                 f'"{kept["line"]}" with ice fishing {kept["fishing"]} at {kept["inches"]} in; asked {unasked} time(s) with both off; errors {pg.errors[:1]}')
@@ -1312,6 +1402,70 @@ class Checks:
                 f'ice fishing editor mentions the estimate: {"Lake ice now" in editors["icefish"]}; errors {pg.errors[:1]}')
         pg.context.close()
 
+    def share_this_app(self):
+        """Settings, Share this app: a QR code of the app's address, the address in words, and one button that sends or
+        copies the link. The QR code is read back here the way a phone reads it, as it is drawn on the screen."""
+        address = open(os.path.join(ROOT, 'README.md'), encoding='utf-8').read().split('\n')[1].strip()
+        drawn = r"""(()=>{const d=document.querySelector('#set details[data-k=shareapp]');if(!d)return null;
+            const shut=!d.open,head=d.querySelector('summary').innerText.replace(/\s+/g,' ');
+            d.open=true;d.scrollIntoView({block:'start'});
+            const q=d.querySelector('.qr'),box=q.viewBox.baseVal,across=box.width,grid=[...Array(across)].map(()=>Array(across).fill('0')),
+              sheet=d.closest('.sheet').getBoundingClientRect(),at=q.getBoundingClientRect(),path=q.querySelector('path'),back=q.querySelector('rect');
+            for(const m of path.getAttribute('d').matchAll(/M(\d+) (\d+)h(\d+)v1h-\d+z/g))for(let i=0;i<+m[3];i++)grid[+m[2]][+m[1]+i]='1';
+            let edge=0;while(edge<across/2&&!grid.some((row,r)=>[row[edge],row[across-1-edge],grid[edge][r],grid[across-1-edge][r]].includes('1')))edge++;
+            return{shut,head,edge,rows:grid.slice(edge,across-edge).map(r=>r.slice(edge,across-edge).join('')),
+              ink:getComputedStyle(path).fill,paper:getComputedStyle(back).fill,plain:[q,path,back].every(e=>getComputedStyle(e).opacity=='1'&&getComputedStyle(e).filter=='none'),
+              squarePx:at.width/across,inside:at.left>=sheet.left&&at.right<=sheet.right&&Math.abs(at.width-at.height)<1,
+              words:d.innerText.replace(/\s+/g,' '),link:APP_LINK,shown:APP_LINK_SHOWN,button:d.querySelector('[data-do=sharelink]').textContent,
+              wide:document.documentElement.scrollWidth-innerWidth}})()"""
+        bad, read, seen = [], None, 0
+        for w, h, look in ((390, 844, 'light'), (390, 844, 'dark'), (320, 568, 'dark'), (844, 390, 'light'), (1440, 900, 'dark')):
+            pg = self.page(Net(), saved={'places': [PLACE], 'at': 0, 'look': look}, fixed=NOW + dt.timedelta(minutes=20), touch=w < 1000)
+            pg.set_viewport_size({'width': w, 'height': h})
+            pg.reload()
+            self.settle(pg, 1500)
+            pg.click('[data-do=settings]')
+            pg.wait_for_timeout(300)
+            m = pg.evaluate(drawn)
+            if not m:
+                bad.append(f'{w}x{h} {look}: Settings has no Share this app section')
+                pg.context.close()
+                continue
+            try:
+                read = read_qr(m['rows'])
+            except ValueError as e:
+                read = f'unreadable: {e}'
+            seen += 1
+            if (read != address or m['link'] != address or m['shown'] not in m['words'] or 'https' in m['shown'] or not m['shut'] or m['head'] != 'Share this app QR code and link'
+                    or m['edge'] < 4 or (m['ink'], m['paper']) != ('rgb(0, 0, 0)', 'rgb(255, 255, 255)') or not m['plain'] or m['squarePx'] < 4 or not m['inside']
+                    or m['wide'] > 0 or pg.evaluate('IS_DARK') != (look == 'dark') or pg.errors):
+                bad.append(f'{w}x{h} {look}: the QR code reads "{read}", the app says {m["link"]}, the README says {address}; starts shut {m["shut"]}; heading "{m["head"]}"; '
+                           f'white margin {m["edge"]} squares; drawn {m["ink"]} on {m["paper"]}, untouched by any style {m["plain"]}; each square {m["squarePx"]:.1f}px; '
+                           f'inside the sheet {m["inside"]}; page {m["wide"]}px too wide; errors {pg.errors[:1]}')
+            pg.context.close()
+        self.ok('share this app: Settings has it, shut at first, and its QR code reads as the app\'s address, black on white with a clear margin, on every screen shape in light and dark',
+                not bad and seen == 5, '; '.join(bad[:2]))
+
+        # the one button: the phone's share list gets the link; with no share list the link is copied; with neither it is written out
+        tap = """async how=>{const sent=[],copied=[];
+            if(how=='list')Object.defineProperty(navigator,'share',{value:async x=>{sent.push(x)},configurable:true});
+            else Object.defineProperty(navigator,'share',{value:undefined,configurable:true});
+            Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{if(how=='nothing')throw new Error('no');copied.push(t)}},configurable:true});
+            paintSheet();const d=document.querySelector('#set details[data-k=shareapp]');d.open=true;
+            const b=d.querySelector('[data-do=sharelink]'),label=b.textContent;b.click();await new Promise(r=>setTimeout(r,150));
+            return{label,sent,copied,said:d.querySelector('.msg').textContent,qrStill:!!d.querySelector('.qr')}}"""
+        pg = self.page(Net(), fixed=NOW + dt.timedelta(minutes=20), touch=True)
+        self.settle(pg)
+        pg.click('[data-do=settings]')
+        pg.wait_for_timeout(300)
+        got = {how: pg.evaluate(tap, how) for how in ('list', 'copy', 'nothing')}
+        good = (got['list']['label'] == 'Send the link' and [x.get('url') for x in got['list']['sent']] == [address] and not got['list']['copied']
+                and got['copy']['label'] == 'Copy the link' and got['copy']['copied'] == [address] and 'copied' in got['copy']['said']
+                and got['nothing']['said'] == address and all(g['qrStill'] for g in got.values()) and not pg.errors)
+        self.ok('share this app: its button hands the link to the phone\'s share list, copies it where there is none, and writes it out when it can do neither', good,
+                f'{ {how: (g["label"], [x.get("url") for x in g["sent"]], g["copied"], g["said"]) for how, g in got.items()} }, errors {pg.errors[:1]}')
+        pg.context.close()
+
     def chart_scales_and_marks(self):
         """The 96-hour charts on 5 days. Each has a strip down its left for a scale, so a reader can tell what the top and
         the bottom of a chart stand for, and the temperature and rain charts mark the high and the low of both their
@@ -1335,7 +1489,7 @@ class Checks:
             box=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom]},hit=(a,b)=>a[0]<b[2]-0.5&&a[2]>b[0]+0.5&&a[1]<b[3]-0.5&&a[3]>b[1]+0.5,
             charts=[...document.querySelectorAll('#ahead .cv svg')],out={charts:charts.length,days:[],bad:[]};
             for(const svg of charts){const name=svg.getAttribute('aria-label').split(',')[0],S=box(svg);
-              out.days.push([name,...[...svg.querySelectorAll('.gl.dl')].map(l=>Math.round((box(l)[0]-S[0])*2)/2)]);
+              out.days.push([name,...[...svg.querySelectorAll('.gl.dl')].map(l=>Math.round((box(l)[0]-S[0])*100)/100)]);
               const two=name=='Temperature'||name=='Rain';if(!two&&name!='Wind'&&name!='Air pressure')continue;
               const scale=[...svg.querySelectorAll('.sv')],body=box(svg.querySelector('g'));
               if(scale.length<(svg.clientHeight<90?1:2))out.bad.push(name+': '+scale.length+' numbers on the scale');
@@ -1373,7 +1527,11 @@ class Checks:
                     shut.first.click()
                     pg.wait_for_timeout(200)
                 m = pg.evaluate(measure)
-                lined_up = len({tuple(d[1:]) for d in m['days']}) == 1 and len(m['days'][0]) >= 4
+                # each day line stands within a quarter of a pixel of the same line on every other chart. This once compared the
+                # places rounded to half pixels, which called 308.24 and 308.26 different lines on some days and not on others
+                places = [d[1:] for d in m['days']]
+                lined_up = (len(places[0]) >= 4 and len({len(d) for d in places}) == 1
+                            and all(max(column) - min(column) <= 0.25 for column in zip(*places)))
                 faint = m['faint']
                 problems = list(m['bad'][:3])
                 if m['charts'] < 6:
@@ -1463,6 +1621,7 @@ def main():
             c.chart_scales_and_marks()
             c.lake_ice()
             c.winter_activities()
+            c.share_this_app()
             c.taps()
             c.fourteen_days()
             c.seven_days_on_my_page()
