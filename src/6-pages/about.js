@@ -49,6 +49,17 @@ function aboutOf(model, k, o) {
         `limits. ${o.icons ? 'The icons are everything that fits at some point that day. ' + icon + ' ' : ''}Change ` +
         `the limits in Settings, under Activities.`
     ],
+    lake: () => [
+      'Lake ice',
+      `The app’s own estimate of how thick the ice on a small to average lake has grown, from the daily ` +
+        `temperatures of the last ${LAKE_ICE.daysBack} days. Each day below freezing adds to a running total and each ` +
+        `day above it takes away. The lake counts as frozen over once the total is high enough, and the ice then ` +
+        `grows with the square root of the total, the way the Army Corps of Engineers estimates it. Every choice ` +
+        `leans toward thinner ice. A thaw puts it back to stay off until it has been below freezing ` +
+        `${LAKE_ICE.daysToRefreeze} days in a row. The ladder is the Minnesota DNR’s guideline for new, clear ice. ` +
+        `It can’t see one lake’s springs, current, depth or snow cover, and ice is never 100% safe: measure it ` +
+        `yourself. Switch it off in Settings, under The app’s own warnings.`
+    ],
     jobs: () => [
       'Around the house',
       'Only the jobs that the next few days of weather call for. Tick one off and it stays away until the ' +
@@ -279,6 +290,15 @@ function sourcesOf(model, K, o) {
           `Computer weather models, through ${A('om')} (${A('by')}).`
         ),
         row([[on('nums'), 'severe storm risk']], `NOAA’s ${A('spc')}.`),
+        row(
+          [
+            [
+              on('lake') && model.lake,
+              'daily temperatures and snowfall of the last three months, for lake ice'
+            ]
+          ],
+          `Computer weather models, through ${A('om')} (${A('by')}).`
+        ),
         row(
           [[ski && model.gnd.v, 'snow on the ground in the days ahead']],
           `The European model (ECMWF), through ${A('om')} (${A('by')}).`

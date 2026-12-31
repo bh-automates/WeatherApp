@@ -95,6 +95,26 @@ def open_meteo_days(url):
 UV_BY_HOUR = None                          # None: the UV index is 2 all day. Or a function of the hour in Minnesota, 0 to 23
 
 
+def lake_days(url, weather=None):
+    """Open-Meteo's answer to the lake ice request: one average temperature and one snowfall a day, for 92 days back and
+    7 ahead, in the place's own days. `weather` gives a day's average in Fahrenheit, or (average, inches of snow), from
+    how many days ago it was (0 is today, below 0 is ahead). With none: mild until two weeks ago, then 20 degrees, which
+    by the app's estimate is about 5 inches of ice."""
+    weather = weather or (lambda ago: 45 if ago > 40 else 34 if ago > 14 else 20)
+    query = parse_qs(urlparse(url).query)
+    try:
+        today = NOW.astimezone(zoneinfo.ZoneInfo('America/Chicago')).date()
+    except Exception:
+        today = (NOW - dt.timedelta(hours=6)).date()
+    back = int(query.get('past_days', ['92'])[0])
+    days = [weather(ago) for ago in range(back, -7, -1)]
+    days = [d if isinstance(d, tuple) else (d, 0) for d in days]
+    return {'timezone': 'America/Chicago', 'daily_units': {'temperature_2m_mean': '°F', 'snowfall_sum': 'inch'},
+            'daily': {'time': [(today - dt.timedelta(days=ago)).isoformat() for ago in range(back, -7, -1)],
+                      'temperature_2m_max': [t + 6 for t, _ in days], 'temperature_2m_min': [t - 6 for t, _ in days],
+                      'temperature_2m_mean': [t for t, _ in days], 'snowfall_sum': [snow for _, snow in days]}}
+
+
 def open_meteo(url):
     """Open-Meteo answers with one list for each thing asked for in hourly=..., or in daily=..."""
     if 'daily=' in url:
@@ -111,13 +131,14 @@ def open_meteo(url):
 class Net:
     """Answers every request the page makes. `mode` says how the services behave."""
 
-    def __init__(self, mode='ok', grid=None, others=None, radar=False, alerts=None, second_week=True):
+    def __init__(self, mode='ok', grid=None, others=None, radar=False, alerts=None, second_week=True, lake=None):
         self.mode = mode                   # ok | down | 503 | junk
         self.grid = grid or forecast()     # what weather.gov's forecast holds
         self.others = others               # None: sensible answers. Anything else: every service but the forecast answers this
         self.alerts = alerts or {'features': []}   # what weather.gov says about warnings for the place
         self.second_week = second_week     # False: the request for days 8 to 14 fails, as when Open-Meteo has none to give
         self.radar = radar                 # True: the radar service says when its pictures were made, so the radar has frames to step through
+        self.lake = lake                   # the days for the lake ice estimate: None for the usual cold spell, 'down' when the request fails, or a function (see lake_days)
         self.cell = '114,76'               # the address weather.gov gives for the place
         self.retired = set()               # addresses weather.gov no longer knows
         self.log = []                      # the requests since the last count
@@ -155,10 +176,16 @@ class Net:
             when = NOW.strftime('%Y-%m-%dT%H:%M:%SZ')
             return route.fulfill(json={'model_init_utc': when, 'meta': {'valid': when}})
         if host and host.endswith('open-meteo.com'):
+            if 'temperature_2m_mean' in u and 'past_days=' in u:
+                return route.fulfill(status=503, body='x') if self.lake == 'down' else route.fulfill(json=lake_days(u, self.lake))
             if 'daily=' in u and not self.second_week:
                 return route.fulfill(status=503, body='x')
             return route.fulfill(json=open_meteo(u))
         return route.abort()               # the rest are treated as down: the app has to cope with that too
+
+    def lake_asks(self):
+        """How many times the days for the lake ice estimate have been asked for."""
+        return sum('temperature_2m_mean' in u and 'past_days=' in u for u in self.log)
 
     def count(self):
         """How many of each kind of weather.gov request since the last count."""
@@ -825,7 +852,7 @@ class Checks:
         junk = [7, 'x', [], {'at': now}, {'at': now, 'v': 'x', 'L': 'x', 'h': 5, 'p': {}, 's': 3, 'st': 'x', 'near': 5, 'd': 1, 't': 'x', 'days': 'x'},
                 {'at': now, 'v': [], 'L': [{}], 'h': [None], 'p': [None], 's': {'v': 'x'}, 'st': [{}], 'near': [{}], 't': now, 'lo': [1], 'hi': [1], 'md': [1], 'r': [1],
                  'days': [None, {}, {'d': 5, 'hi': 'x'}]}, None]
-        for key in ('al', 'air', 'gnd', 'obs', 'past', 'met', 'stn', 'norm', 'spc', 'grid', 'week2'):
+        for key in ('al', 'air', 'gnd', 'obs', 'past', 'met', 'stn', 'norm', 'spc', 'grid', 'week2', 'lake'):
             for i, j in enumerate(junk):
                 s = json.loads(good_saved)
                 s[key] = {PK: j}
@@ -1092,6 +1119,199 @@ class Checks:
                 f"kept the keyboard {[x['held'] for x in said]}, after Escape {after}, errors {pg.errors}")
         pg.context.close()
 
+    def lake_ice(self):
+        """The lake ice estimate, under Best times outside. Each made-up month is one that can be worked out by hand:
+        every day adds 32 minus its average to a running total, 50 of the total go to freezing the lake over, and the
+        inches are half the square root of the rest (four tenths once 6 inches of snow lie on the ice), rounded down."""
+        months = {
+            # name: (the weather, inches, rungs of the ladder reached, what the one line says, ice fishing offered)
+            '31 days at 14 degrees: 558, less 50, root 22.5, half is 11': (lambda ago: 45 if ago > 30 else 14, 11, 4, 'about 11 inches, up to a small car', True),
+            'the same under snow: four tenths of 22.5 is 9': (lambda ago: 45 if ago > 30 else (14, 1 if ago <= 20 else 0), 9, 3, 'about 9 inches, up to a side-by-side', True),
+            '15 days at 20 degrees after a mild spell: 180, less 50, root 11.4, half is 5': (None, 5, 1, 'about 5 inches, on foot only', True),
+            '10 days at 22 degrees: 100, less 50, root 7, half is 3': (lambda ago: 40 if ago > 9 else 22, 3, 0, 'stay off, about 3 inches', False),
+            'a week at 29 degrees: 21, not the 50 it takes to freeze over': (lambda ago: 44 if ago > 6 else 29, 0, 0, 'stay off, no ice yet', False),
+            'four days at 37 degrees this week, on 8 inches': (lambda ago: 45 if ago > 28 else 37 if 2 <= ago <= 5 else 18, 8, 0, 'stay off after the thaw', False),
+        }
+        read = r"""(()=>{const b=document.querySelector('[data-fold=lake]'),L=shownModel.lake;
+            return{line:b?b.innerText.replace(/\s+/g,' ').replace(/^Lake ice /,''):null,inches:L?L.inches:null,
+              fishing:/Ice fishing/.test(document.querySelector('[data-fold=best]').closest('.fs').innerText)}})()"""
+        opened = r"""(()=>{const f=document.querySelector('[data-fold=lake]').closest('.fs');
+            return{ticked:f.querySelectorAll('.rg.ok').length,rungs:f.querySelectorAll('.rg').length,text:f.innerText.replace(/\s+/g,' '),bars:f.querySelectorAll('.lic rect').length}})()"""
+        wrong, words = [], []
+        for name, (weather, inches, rungs, line, fishing) in months.items():
+            pg = self.page(Net(lake=weather), fixed=NOW + dt.timedelta(minutes=20), touch=True)
+            self.settle(pg)
+            got = pg.evaluate(read)
+            if got['line'] is None:
+                wrong.append(f'{name}: no Lake ice line under Best times outside')
+            else:
+                pg.click('[data-fold=lake]')
+                pg.wait_for_timeout(200)
+                box = pg.evaluate(opened)
+                words.append(box['text'])
+                if (got['line'], got['inches'], box['ticked'], box['rungs'], got['fishing']) != (line, inches, rungs, 4, fishing) or box['bars'] != 30 or pg.errors:
+                    wrong.append(f'{name}: says "{got["line"]}", {got["inches"]} in, {box["ticked"]} of {box["rungs"]} rungs reached, ice fishing offered {got["fishing"]}, '
+                                 f'{box["bars"]} days drawn, errors {pg.errors[:1]}')
+            pg.context.close()
+        self.ok('lake ice: six made-up months give the inches worked out by hand, the right rungs of the ladder, and stay off when thin, open or thawed',
+                not wrong, '; '.join(wrong[:3]))
+
+        # a thaw in the forecast: the estimate still stands today, says the thaw is coming, and ice fishing stops on the day it starts
+        pg = self.page(Net(lake=lambda ago: 45 if ago > 24 else 39 if ago < -1 else 16), fixed=NOW + dt.timedelta(minutes=20), touch=True)
+        self.settle(pg)
+        pg.click('[data-fold=lake]')
+        pg.wait_for_timeout(200)
+        ahead = pg.evaluate("""(()=>{const L=shownModel.lake,a=ACTIVITIES.find(a=>a.k=='icefish'),on=[...new Set(shownModel.H.filter(x=>hourFits(shownModel,a,x)).map(x=>x.d))].sort();
+            return{state:L.state,thaw:L.thawAhead,last:on[on.length-1]||'',days:on.length,said:/A thaw is forecast/.test(document.querySelector('[data-fold=lake]').closest('.fs').innerText)}})()""")
+        thaw_day = (NOW.astimezone(zoneinfo.ZoneInfo('America/Chicago')).date() + dt.timedelta(days=2)).isoformat()
+        self.ok('lake ice: with a thaw in the forecast it says so, and ice fishing is offered up to the day before the thaw and not after',
+                ahead['state'] == 'reached' and ahead['thaw'] == thaw_day and ahead['said'] and ahead['days'] >= 1 and ahead['last'] < thaw_day and not pg.errors,
+                f'{ahead}, thaw day {thaw_day}, errors {pg.errors[:1]}')
+        pg.context.close()
+
+        # a month that never froze has nothing to say; the real answer recorded from Open-Meteo on Dec 30, 2026 says stay off
+        pg = self.page(Net(lake=lambda ago: 45), fixed=NOW + dt.timedelta(minutes=20), touch=True)
+        self.settle(pg)
+        mild = pg.evaluate("({fold:!!document.querySelector('[data-fold=lake]'),tab:document.querySelector('#app main').innerText.length})")
+        mild_errors = list(pg.errors)
+        pg.context.close()
+        recorded = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'recorded', 'lake-days-2026-12-30.json')))
+        at = recorded['daily']['time'].index('2026-12-30')
+        today = NOW.astimezone(zoneinfo.ZoneInfo('America/Chicago')).date()
+        recorded['daily']['time'] = [(today + dt.timedelta(days=i - at)).isoformat() for i in range(len(recorded['daily']['time']))]
+        usual = Net()
+
+        def played_back(route, _request=None):
+            u = route.request.url
+            return route.fulfill(json=recorded) if 'temperature_2m_mean' in u and 'past_days=' in u else usual(route)
+        pg = self.page(played_back, fixed=NOW + dt.timedelta(minutes=20), touch=True)
+        self.settle(pg)
+        real = pg.evaluate(read)
+        real_errors = list(pg.errors)
+        pg.context.close()
+        self.ok('lake ice: a month that never froze shows nothing, and the real answer recorded on Dec 30, 2026 reads as stay off, about 3 inches',
+                not mild['fold'] and mild['tab'] > 200 and real['line'] == 'stay off, about 3 inches' and not real['fishing'] and not mild_errors and not real_errors,
+                f'mild month shows the fold: {mild["fold"]}; recorded answer says "{real["line"]}", ice fishing offered {real["fishing"]}; errors {mild_errors[:1]} {real_errors[:1]}')
+
+        # the days don't come: a note where the estimate would be, the rest of the tab still there, no ice fishing
+        net = Net(lake='down')
+        pg = self.page(net, fixed=NOW + dt.timedelta(minutes=20), touch=True)
+        self.settle(pg)
+        down = pg.evaluate(read)
+        sizes = self.tabs(pg, ('24', 'my'), 200)
+        self.ok('lake ice: when its days do not come it says "no estimate right now", offers no ice fishing, and the tabs still draw',
+                down['line'] == 'no estimate right now' and not down['fishing'] and min(sizes.values()) > 200 and not pg.errors,
+                f'says "{down["line"]}", ice fishing offered {down["fishing"]}, tabs {sizes}, errors {pg.errors[:1]}')
+        pg.context.close()
+
+        # the switch in Settings: off hides it and stays off; the days are still asked for while ice fishing is on, and not once that is off too
+        net = Net()
+        pg = self.page(net, fixed=NOW + dt.timedelta(minutes=20), touch=True)
+        self.settle(pg)
+        first = net.lake_asks()
+        pg.reload()
+        self.settle(pg)
+        again = net.lake_asks() - first                       # opened again the same hour: the kept days are used
+        flip = "t=>{const b=[...settingsDialog().querySelectorAll('button[data-sw]')].find(x=>x.querySelector('span').textContent==t);b.click();return b.dataset.sw}"
+        on = "t=>[...settingsDialog().querySelectorAll('button[data-sw]')].find(x=>x.querySelector('span').textContent==t).getAttribute('aria-checked')"
+        pg.click('[data-do=settings]')
+        pg.wait_for_timeout(300)
+        was = pg.evaluate(on, 'Lake ice estimate')
+        pg.evaluate(flip, 'Lake ice estimate')
+        pg.wait_for_timeout(300)
+        now = pg.evaluate(on, 'Lake ice estimate')
+        pg.evaluate("settingsDialog().close()")
+        pg.wait_for_timeout(300)
+        hidden = pg.evaluate(read)
+        pg.reload()
+        self.settle(pg)
+        kept = pg.evaluate(read)
+        pg.click('[data-do=settings]')
+        pg.wait_for_timeout(300)
+        pg.evaluate(flip, 'Ice fishing')
+        pg.wait_for_timeout(300)
+        pg.evaluate("settingsDialog().close()")
+        pg.evaluate("localStorage.setItem('%s',JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('%s')),{lake:{}})))" % (KEY, KEY))
+        before = net.lake_asks()
+        pg.reload()
+        self.settle(pg)
+        unasked = net.lake_asks() - before
+        gone = pg.evaluate("({fold:!!document.querySelector('[data-fold=lake]'),lake:shownModel.lake})")
+        self.ok('lake ice: its switch in Settings hides it and stays off, ice fishing still gets its estimate, and with both off the days are not asked for',
+                (first, again, was, now) == (1, 0, 'true', 'false') and hidden['line'] is None and kept['line'] is None and kept['fishing'] and kept['inches'] == 5
+                and unasked == 0 and not gone['fold'] and gone['lake'] is None and not pg.errors,
+                f'asked {first} time(s) at first and {again} more on opening again; switch {was}>{now}; line after switching off "{hidden["line"]}", after opening again '
+                f'"{kept["line"]}" with ice fishing {kept["fishing"]} at {kept["inches"]} in; asked {unasked} time(s) with both off; errors {pg.errors[:1]}')
+        pg.context.close()
+
+        # the words: stay off or thick enough by estimate. "Safe" only ever in "never safe" and "never 100% safe"
+        pg = self.page(Net(), fixed=NOW + dt.timedelta(minutes=20), touch=True)
+        self.settle(pg)
+        pg.click('[data-do=settings]')
+        pg.wait_for_timeout(300)
+        pg.evaluate("activityEditorOpen='icefish';paintSheet();settingsDialog().querySelectorAll('details').forEach(d=>d.open=true)")
+        pg.wait_for_timeout(200)
+        words.append(pg.evaluate("settingsDialog().innerText.replace(/\\s+/g,' ')"))
+        pg.evaluate("settingsDialog().close()")
+        pg.click('#app .inf')
+        pg.wait_for_timeout(300)
+        words.append(pg.evaluate("document.querySelector('dialog[open]').innerText.replace(/\\s+/g,' ')"))
+        pg.context.close()
+        said = [w[max(0, m.start() - 30):m.end() + 12] for w in words for m in re.finditer(r'safe', re.sub(r'never (100% )?safe', 'never', w), re.I)]
+        self.ok('lake ice: nothing it writes calls the ice safe, and every state says the ice is never 100% safe',
+                not said and all('never 100% safe' in w for w in words[:len(months)]) and len(words) == len(months) + 2
+                and 'Lake ice estimate' in words[-2] and 'never safe' in words[-2] and 'Lake ice by estimate' in words[-2] and 'never 100% safe' in words[-1],
+                f'{said[:3]} ({len(words)} texts read; Settings holds its words: {"never safe" in words[-2]}; About holds its words: {"never 100% safe" in words[-1]})')
+
+        # it fits: opened, on each screen shape, light and dark, nothing wider than its box and the red words readable
+        fits = r"""(()=>{const f=document.querySelector('[data-fold=lake]').closest('.fs'),box=f.getBoundingClientRect(),out=[];
+            for(const e of f.querySelectorAll('.rg > *, .jb span > *, .liw li, .cap, .lil'))if(e.scrollWidth>e.clientWidth+1)out.push('"'+e.textContent.slice(0,24)+'" is cut off');
+            for(const e of f.querySelectorAll('.lic, .lad, .lic text')){const r=e.getBoundingClientRect();if(r.right>box.right+1||r.left<box.left-1)out.push(e.tagName+' runs outside the fold')}
+            const lum=c=>{const v=c.match(/[\d.]+/g).slice(0,3).map(x=>{x/=255;return x<=0.03928?x/12.92:Math.pow((x+0.055)/1.055,2.4)});return 0.2126*v[0]+0.7152*v[1]+0.0722*v[2]},
+              a=lum(getComputedStyle(f.querySelector('strong.bad')).color),b=lum(getComputedStyle(document.body).backgroundColor);
+            return{out,wide:document.documentElement.scrollWidth-innerWidth,contrast:(Math.max(a,b)+0.05)/(Math.min(a,b)+0.05),chart:f.querySelector('.lic').getBoundingClientRect().width}})()"""
+        bad = []
+        for w, h in ((390, 844), (844, 390), (1440, 900), (320, 568)):
+            for look in ('light', 'dark'):
+                pg = self.page(Net(lake=months['10 days at 22 degrees: 100, less 50, root 7, half is 3'][0]), saved={'places': [PLACE], 'at': 0, 'look': look},
+                               fixed=NOW + dt.timedelta(minutes=20), touch=w < 1000)
+                pg.set_viewport_size({'width': w, 'height': h})
+                pg.reload()
+                self.settle(pg, 1800)
+                pg.evaluate("document.querySelector('[data-fold=lake]').click()")
+                pg.wait_for_timeout(250)
+                m = pg.evaluate(fits)
+                dark = pg.evaluate('IS_DARK')
+                if m['out'] or m['wide'] > 0 or m['contrast'] < 4.5 or m['chart'] > 560 or dark != (look == 'dark') or pg.errors:
+                    bad.append(f'{w}x{h} {look}: {m["out"][:2]}, page {m["wide"]}px too wide, red words {m["contrast"]:.1f} to 1, chart {m["chart"]:.0f}px wide, dark {dark}, errors {pg.errors[:1]}')
+                pg.context.close()
+        self.ok('lake ice: opened, it fits every screen shape in light and dark, the red words can be read and the chart of the month is never stretched', not bad, '; '.join(bad[:3]))
+
+    def winter_activities(self):
+        """Snowshoeing and snowmobiling go by snow on the ground like skiing, and are in the list with ice fishing. Each
+        has a drawing of its own, limits that can be changed, and ice fishing's editor says what the estimate is now."""
+        pg = self.page(Net(), fixed=NOW + dt.timedelta(minutes=20), touch=True)
+        self.settle(pg)
+        table = pg.evaluate("""ACTIVITIES.filter(a=>['snowshoe','snowmobile','icefish'].includes(a.k)).map(a=>({k:a.k,n:a.n,icon:a.i.length>20,snow:a.snow,ice:a.ice,
+            sameIcon:ACTIVITIES.filter(b=>b.i==a.i).length}))""")
+        pg.click('[data-do=settings]')
+        pg.wait_for_timeout(300)
+        listed = pg.evaluate("[...settingsDialog().querySelectorAll('button[data-sw] span')].map(x=>x.textContent)")
+        editors = {}
+        for k in ('snowshoe', 'snowmobile', 'icefish'):
+            pg.evaluate(f"activityEditorOpen='{k}';paintSheet();settingsDialog().querySelectorAll('details').forEach(d=>d.open=true)")
+            pg.wait_for_timeout(200)
+            editors[k] = pg.evaluate("settingsDialog().innerText.replace(/\\s+/g,' ')")
+        want = {'snowshoe': ('Snowshoeing', 6, None), 'snowmobile': ('Snowmobiling', 4, None), 'icefish': ('Ice fishing', None, 4)}
+        got = {a['k']: (a['n'], a.get('snow'), a.get('ice')) for a in table}
+        good = (got == want and all(a['icon'] and a['sameIcon'] == 1 for a in table) and all(n in listed for n, _, _ in want.values())
+                and all('Snow on the ground, at least' in editors[k] for k in ('snowshoe', 'snowmobile'))
+                and 'Lake ice by estimate, at least' in editors['icefish'] and 'Lake ice now: about 5 inches by estimate' in editors['icefish'] and not pg.errors)
+        self.ok('snowshoeing, snowmobiling and ice fishing are activities with their own drawings and limits, and ice fishing shows the estimate it goes by', good,
+                f'table {got}; in Settings {[n for n in listed if n in ("Snowshoeing", "Snowmobiling", "Ice fishing")]}; '
+                f'ice fishing editor mentions the estimate: {"Lake ice now" in editors["icefish"]}; errors {pg.errors[:1]}')
+        pg.context.close()
+
     def chart_scales_and_marks(self):
         """The 96-hour charts on 5 days. Each has a strip down its left for a scale, so a reader can tell what the top and
         the bottom of a chart stand for, and the temperature and rain charts mark the high and the low of both their
@@ -1241,6 +1461,8 @@ def main():
             c.today_cards_on_narrow_phones()
             c.wheel_by_keyboard()
             c.chart_scales_and_marks()
+            c.lake_ice()
+            c.winter_activities()
             c.taps()
             c.fourteen_days()
             c.seven_days_on_my_page()

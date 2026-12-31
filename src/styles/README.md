@@ -33,6 +33,7 @@ The number is the style file, with how many of its rules belong to the part. The
 | `clouds` | `5` (64) | `.nt` `.skr` `.fs` `.skt` `.csc` |
 | `five-days` | `1` (25), `3` (2), `5` (1) | `.c` `.bar` `.cols` `.rn` `.snw` |
 | `house-jobs` | `3` (25) | `.la` `.jb` `.band` `.tick` `.undo` |
+| `lake-ice` | `5` (29) | `.icj` `.lad` `.rg` `.lil` `.lic` `.liw` `.bad` |
 | `moon` | `2` (36), `1` (1), `3` (1), `5` (1) | `.cal` `.moonv` `.mtop` `.orbit` `.nx` |
 | `normals` | `5` (4) | `.nrm` `.td` `.nb0` `.nb1` |
 | `now` | `3` (3) | `.say` `.adj` |

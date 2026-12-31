@@ -51,6 +51,7 @@ const savedRaw = deviceStore.get(),
     shut: Array.isArray(savedRaw.shut)
       ? [
           'best',
+          'lake',
           'jobs',
           'uvd',
           'baro',
@@ -68,15 +69,18 @@ const savedRaw = deviceStore.get(),
             savedRaw.shut.includes(k) ||
             (k == 'nums' && !(savedRaw.fk > 1)) ||
             (!(savedRaw.fk > 2) && GROUPS_SHUT_AT_FIRST.includes(k)) ||
-            (!(savedRaw.fk > 3) && SKY_ROW_KEYS.includes(k))
+            (!(savedRaw.fk > 3) && SKY_ROW_KEYS.includes(k)) ||
+            // lake ice starts as one line: it opens when someone wants the detail
+            (!(savedRaw.fk > 4) && k == 'lake')
         )
-      : (savedRaw.icons === false ? ['good'] : []).concat('nums', GROUPS_SHUT_AT_FIRST, SKY_ROW_KEYS),
+      : (savedRaw.icons === false ? ['good'] : []).concat('nums', 'lake', GROUPS_SHUT_AT_FIRST, SKY_ROW_KEYS),
     act7: savedRaw.act7 !== false,
     job: cleanJob(savedRaw.job),
     done: savedRaw.done && typeof savedRaw.done == 'object' ? savedRaw.done : {},
     undo: null,
     air: savedRaw.air || {},
     gnd: savedRaw.gnd || {},
+    lake: savedRaw.lake && typeof savedRaw.lake == 'object' ? savedRaw.lake : {},
     obs: savedRaw.obs || {},
     past: savedRaw.past || {},
     met: savedRaw.met || {},
@@ -86,7 +90,8 @@ const savedRaw = deviceStore.get(),
     week2: savedRaw.week2 && typeof savedRaw.week2 == 'object' ? savedRaw.week2 : {},
     warn: {
       ice: !savedRaw.warn || savedRaw.warn.ice !== false,
-      air: !savedRaw.warn || savedRaw.warn.air !== false
+      air: !savedRaw.warn || savedRaw.warn.air !== false,
+      lake: !savedRaw.warn || savedRaw.warn.lake !== false
     },
     rv: 'radar',
     wide: false,
@@ -163,6 +168,7 @@ const placeNow = () => state.places[state.at],
       done: state.done,
       air: state.air,
       gnd: state.gnd,
+      lake: state.lake,
       obs: state.obs,
       past: state.past,
       met: state.met,
@@ -172,7 +178,7 @@ const placeNow = () => state.places[state.at],
       week2: state.week2,
       grid: state.grid,
       warn: state.warn,
-      fk: 4
+      fk: 5
     });
 const nowMs = () => (PREVIEW_SNAPSHOT ? PREVIEW_SNAPSHOT.now : Date.now());
 const pastNow = () => (PREVIEW_SNAPSHOT ? null : state.past[placeKey(placeNow())]);
@@ -180,6 +186,9 @@ const airForPlace = () => {
     const a = state.air[placeKey(placeNow())];
     return a && a.v && nowMs() - a.at < 24 * 36e5 ? a : null;
   },
+  // the lake ice estimate is wanted when its switch is on, or when an activity that is switched on needs the ice
+  lakeIceShown = () => state.warn.lake,
+  lakeIceWanted = () => state.warn.lake || activitiesShown(state.act).some(a => a.ice != null),
   groundForPlace = () => {
     const g = state.gnd[placeKey(placeNow())];
     return g && (g.v || g.s) && nowMs() - g.at < 36 * 36e5 ? g : null;

@@ -96,6 +96,18 @@ function hourFits(model, a, x, air = 100) {
     const g = model.gnd && groundAt(model.gnd, x.ms, a.back);
     if (!g || g.now < a.snow || g.now < g.top * (1 - a.melt / 100)) return false;
   }
+  // on the ice: only once the lake ice estimate has reached the inches asked for, with no thaw holding it back,
+  // and never on a day from a forecast thaw on, because the estimate is today's and a thaw will set it back
+  if (
+    a.ice != null &&
+    !(
+      model.lake &&
+      model.lake.state == 'reached' &&
+      model.lake.inches >= a.ice &&
+      !(model.lake.thawAhead && x.d >= model.lake.thawAhead)
+    )
+  )
+    return false;
   return true;
 }
 // what an activity needs to know that the forecasts don't reach at some hour, though they do earlier on

@@ -56,6 +56,7 @@ function draw() {
       state.al,
       state.air,
       state.gnd,
+      state.lake,
       state.obs,
       state.past,
       state.met,

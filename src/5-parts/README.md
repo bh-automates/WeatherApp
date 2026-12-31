@@ -18,6 +18,7 @@ The share picture and the tour are built from these same parts. Each part's look
 | `now.js` | The line about the temperature now |
 | `alerts.js` | The alert bar and the alert sheet |
 | `activities.js` | Best times outside |
+| `lake-ice.js` | Lake ice: its one line, the ladder, the last 30 days and the reasons |
 | `house-jobs.js` | Around the house |
 | `air.js` | Air quality |
 | `uv.js` | UV |

@@ -12,6 +12,7 @@ Nothing here draws. A formula belongs here, not in a part.
 | `now.js` | The temperature now, corrected by what nearby stations measured |
 | `astronomy.js` | Where the Sun, Moon, planets and stars are |
 | `activities.js` | Which hours suit each activity |
+| `lake-ice.js` | How thick the lake ice has grown by estimate, whether a thaw holds it back, and which rung of the ladder it has reached |
 | `house-jobs.js` | Which house and yard jobs are due, and when |
 | `own-items.js` | The same for a reader's own activities and jobs, and the sentences that describe them |
 | `pressure.js` | Pressure now and its trend |

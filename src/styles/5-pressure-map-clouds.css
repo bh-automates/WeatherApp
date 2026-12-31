@@ -1333,3 +1333,144 @@ main:not(.v2) .grid.g14.far thead th[scope] span {
   font-size: 12px;
   line-height: 19px;
 }
+/* ---- lake ice: the line under Best times outside, its ladder, the last month's days and the reasons ---- */
+:root {
+  --stay: #c22a22;
+}
+.dark {
+  --stay: #ff7b72;
+}
+.fs > h3 span b.bad,
+.icj strong.bad {
+  color: var(--stay);
+}
+.jb.icj {
+  grid-template-columns: 28px minmax(0, 1fr);
+}
+.icj .aci {
+  color: var(--ink);
+}
+.icj strong {
+  color: var(--ink);
+}
+.lad {
+  margin: 8px 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.rg {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto 62px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 15px;
+}
+.rg + .rg {
+  border-top: 1px solid var(--line);
+}
+.rg i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.6px solid var(--line);
+  display: grid;
+  place-items: center;
+}
+.rg.ok i {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.rg i svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rg span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.rg b {
+  font-weight: 700;
+}
+.rg small {
+  color: var(--mid);
+  font-size: 13px;
+}
+.rg em {
+  font-style: normal;
+  color: var(--mid);
+  white-space: nowrap;
+}
+.rg u {
+  text-decoration: none;
+  text-align: right;
+  font-weight: 700;
+}
+.rg.no b,
+.rg.no u {
+  color: var(--mid);
+  font-weight: 400;
+}
+.lil {
+  margin: 12px 0 2px;
+  font-size: 13px;
+  color: var(--mid);
+}
+.lic {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.lic text {
+  font-size: 11.5px;
+  fill: var(--mid);
+}
+.lic .fz {
+  text-anchor: end;
+}
+.lic .md {
+  text-anchor: middle;
+}
+.lic .cd {
+  fill: var(--r2);
+}
+.lic .wm {
+  fill: var(--t7);
+  opacity: 0.85;
+}
+.lic .frz {
+  stroke: var(--mid);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.liw {
+  margin: 8px 0 6px;
+  padding-left: 18px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.liw li + li {
+  margin-top: 3px;
+}
+/* on a desktop the ladder and the month sit side by side, so the month's chart is never stretched across the whole page */
+.desk .lig {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  max-width: 1040px;
+}
+.desk .lig .lil {
+  margin-top: 4px;
+}
+.desk .lic {
+  max-width: 460px;
+}

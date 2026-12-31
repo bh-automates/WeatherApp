@@ -26,6 +26,7 @@ const PARTS_CORRECTED_BY_READINGS = ['wheel', 'today', 'five', 'seven', 'temp', 
 // parts out; My page has its own order ----
 const PARTS = [
   ['doing', 'Best times outside', 0],
+  ['lake', 'Lake ice', 0],
   ['jobs', 'Around the house', 0],
   ['wheel', '24-hour wheel', 0],
   ['today', 'Today in four parts', 0],
@@ -65,6 +66,7 @@ const PART_HEIGHTS = {
   clouds: 150,
   press: 130,
   doing: 260,
+  lake: 60,
   jobs: 230,
   wheel: 480,
   today: 330,

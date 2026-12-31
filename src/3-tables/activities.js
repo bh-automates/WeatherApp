@@ -2,8 +2,9 @@
 // lit: 'gold' is near sunrise and sunset, 'night' is full dark, 'any' is any hour, and nothing is daylight.
 // f: feels like, w: wind, g: gusts, p: chance of rain or snow, dew: dew point, sky: cloud, moon: how much of
 // it is lit while it is up,
-// snow: inches on the ground, melt: how much of the deepest snow of the last 'back' days may be gone, r: good
-// hours in a row. Degrees are Fahrenheit
+// snow: inches on the ground, melt: how much of the deepest snow of the last 'back' days may be gone, ice:
+// inches of lake ice by the app's estimate, with no thaw holding it back, r: good hours in a row. Degrees are
+// Fahrenheit
 const figureIcon = (c, d) => `<circle cx="${c[0]}" cy="${c[1]}" r="1.7"/><path d="${d}"/>`;
 const WATER_CAVEAT =
     'The forecast can’t see waves, water temperature, ice, or wind that blows you away from shore.',
@@ -157,6 +158,52 @@ const ACTIVITIES = [
       '<circle cx="14.800" cy="4.300" r="1.700"/><path d="M12.900 8.200 9.600 12l4.300 2-1.900 ' +
       '4.300M12.900 8.200l2.800 3.100 3.300.2M12.900 8.200 8.300 8.500M19 11.500 16.700 17M8.300 8.500 ' +
       '5.200 13.700M3 15.800l15.200 5.200c1.100.3 2-.1 2.500-1"/>'
+  },
+  {
+    k: 'snowshoe',
+    n: 'Snowshoeing',
+    s: 'Snowshoe',
+    f: [0, 40],
+    w: [0, 20],
+    g: 35,
+    p: 30,
+    snow: 6,
+    melt: 50,
+    back: 5,
+    r: 2,
+    no: 'It can’t see how the snow has packed, or ice under it. Before crossing a lake, look at Lake ice.',
+    i: figureIcon(
+      [12.6, 3.8],
+      'M12.400 7.500 11 13.200l3.200 3 .800 3.700M11 13.200l-1.600 3.500-1.900 2.700M12.400 8l3 3.200 2.800.6M12 7.800 8.700 9.900l-1 3.300M4.500 20.300h6.500M12.500 20.800h7'
+    )
+  },
+  {
+    k: 'snowmobile',
+    n: 'Snowmobiling',
+    s: 'Snowmobile',
+    f: [-10, 35],
+    w: [0, 25],
+    g: 40,
+    p: 40,
+    snow: 4,
+    melt: 50,
+    back: 5,
+    r: 2,
+    no: 'It can’t see groomed trails or which are open. Before riding onto a lake, look at Lake ice: a snowmobile needs 5 to 7 inches.',
+    i: '<path d="M3.800 15.200h9.400a1.900 1.900 0 0 1 0 3.800H3.800a1.900 1.900 0 0 1 0-3.800ZM4.300 15.200l1-3.400h5.400l1.800-2.600h2.700l3.300 6M12 9.200l-1.300-2.700M17.500 15.200v3.800M14.500 19.800h5.700l1.500-1.500"/>'
+  },
+  {
+    k: 'icefish',
+    n: 'Ice fishing',
+    s: 'Ice fish',
+    f: [-10, 40],
+    w: [0, 15],
+    g: 30,
+    p: 40,
+    ice: 4,
+    r: 3,
+    no: 'It goes by the app’s lake ice estimate, which can’t see one lake’s springs or current. Measure the ice yourself before you set up.',
+    i: '<path d="M3 12.500h6M15 12.500h6M5 4.500l7 3.200v8.300M9.300 18.700c1.700-1.500 3.700-1.500 5.400 0-1.700 1.500-3.700 1.500-5.400 0ZM14.700 18.700l1.800-1.300v2.600Z"/>'
   }
 ];
 // the limits someone can change: name, unit, least and most allowed. Two numbers are a range, 'up' is a most
@@ -172,6 +219,7 @@ const LIMIT_FIELDS = {
   snow: ['Snow on the ground, at least', 'in', 0, 60],
   melt: ['Snow lost to melting, up to', '%', 0, 100],
   back: ['Look back over', 'days', 1, 6],
+  ice: ['Lake ice by estimate, at least', 'in', 4, 40],
   air: ['Air quality up to', '', 0, 500],
   db: ['Dry before it, at least', 'hrs', 0, 48],
   da: ['Dry after it, at least', 'hrs', 0, 96],

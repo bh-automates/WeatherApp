@@ -25,6 +25,7 @@ async function refresh() {
     for (const o of [
       state.air,
       state.gnd,
+      state.lake,
       state.obs,
       state.past,
       state.met,
@@ -74,7 +75,9 @@ async function refreshSide(o, place, age, f) {
                     ? 'w'
                     : o == state.past
                       ? 'p'
-                      : 'o') + key,
+                      : o == state.lake
+                        ? 'l'
+                        : 'o') + key,
     c = o[key];
   if (asked[n] || (c && nowMs() - Math.max(c.at || 0, c.err || 0) < (c.err > (c.at || 0) ? 5 * 6e4 : age)))
     return;
@@ -139,4 +142,7 @@ function checkSides() {
       );
   }
   if (skiable(place) || thaws(place)) refreshSide(state.gnd, place, 6 * 36e5, fetchSnow);
+  // the days for the lake ice estimate, twice a day, and only while the forecast has a freezing hour in it
+  if (lakeIceWanted() && D0 && D0.hours.some(x => x.t <= 32))
+    refreshSide(state.lake, place, 12 * 36e5, fetchLakeDays);
 }

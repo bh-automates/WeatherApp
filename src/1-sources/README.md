@@ -17,6 +17,7 @@ radar picture in `5-parts/radar.js`. A new service also goes into `ALLOWED` in `
 | `pressure-and-cloud.js` | Open-Meteo: pressure, cloud layers and precipitation from NOAA's models |
 | `air.js` | Open-Meteo: air quality and UV |
 | `second-week.js` | Open-Meteo: each day's high, low and chance of rain or snow for the days after weather.gov's week |
+| `lake-ice.js` | Open-Meteo: each day's average temperature and snowfall for the last 92 days and the week ahead, for the lake ice estimate |
 | `snow.js` | Snow on the ground, from nearby stations (ACIS) and Open-Meteo |
 | `normals.js` | ACIS: normal and record temperatures |
 | `storm-outlook.js` | NOAA's storm outlook, with its level names |

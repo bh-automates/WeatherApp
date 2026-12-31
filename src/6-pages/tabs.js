@@ -40,6 +40,10 @@ function myPage(L, o) {
       const g = drawBestTimesAhead(shownModel, state.act);
       return g && `<section class="gds">${g}</section>`;
     },
+    lake: () => {
+      const g = lakeIceShown() ? drawLakeIce(shownModel) : '';
+      return g && `<section class="gds">${g}</section>`;
+    },
     jobs: () => {
       const g = houseNow();
       return g && `<section class="gds">${g}</section>`;
@@ -108,6 +112,10 @@ function prepareModel(place, src) {
   if (shownModel) {
     shownModel.stop = stoppingAlerts((state.al[placeKey(place)] || { L: [] }).L, nowMs());
     shownModel.gnd = groundForPlace();
+    shownModel.lake = lakeIceWanted()
+      ? lakeIceOf(state.lake[placeKey(place)], inTimeZone(src.tz)(nowMs()).d)
+      : null;
+    shownModel.lakeErr = !shownModel.lake && lakeIceWanted() && !!(state.lake[placeKey(place)] || {}).err;
     shownModel.airErr = !airForPlace() && !!(state.air[placeKey(place)] || {}).err;
     shownModel.gndErr = !shownModel.gnd && skiable(place) && !!(state.gnd[placeKey(place)] || {}).err;
     sideDataFor(place);
@@ -254,7 +262,10 @@ function tabPieces(kit) {
     say = some ? sayI(state.tab) : sayI(state.tab).replace(/<button[^]*<\/button>/, ''),
     inf = h => withInfo(h, state.tab, L != 'phone'),
     only = h => (some ? h : emptyPageNote(state.tab));
-  const gd = partOn('doing') ? drawSafely(drawBestTimesAhead, shownModel, state.act) : '',
+  // lake ice sits right under Best times outside on every shape of screen, so it travels with it
+  const gd =
+      (partOn('doing') ? drawSafely(drawBestTimesAhead, shownModel, state.act) : '') +
+      (partOn('lake') && lakeIceShown() ? drawSafely(drawLakeIce, shownModel) : ''),
     jb = partOn('jobs') ? drawSafely(houseNow) : '',
     wh = partOn('wheel') ? W : '',
     td =

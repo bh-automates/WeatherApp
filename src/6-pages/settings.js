@@ -252,7 +252,7 @@ function limRow(k, f, v) {
       `<input type="number" inputmode="numeric" value="${limShow(f, x)}" data-lim="${k}.${f}.${i}" aria-label="${t}${two ? (i ? ', most' : ', least') : ''}">`;
   return (
     `<div class="lmr">` +
-    `<span>${k == 'ski' && f == 'p' ? 'Chance of rain up to' : t}</span>${two ? `${n(0, v[0])}<em>to</em>${n(1, v[1])}` : n(0, v)}<u>${limUnit(f)}</u>` +
+    `<span>${ACTIVITIES.find(a => a.k == k).snow != null && f == 'p' ? 'Chance of rain up to' : t}</span>${two ? `${n(0, v[0])}<em>to</em>${n(1, v[1])}` : n(0, v)}<u>${limUnit(f)}</u>` +
     `</div>`
   );
 }
@@ -287,9 +287,10 @@ function actFold() {
                   .map(f => limRow(a.k, f, r[f]))
                   .join('') +
                 `${a.when ? `<p>${a.when}</p>` : ''}` +
-                (a.k == 'ski' && shownModel
+                (a.snow != null && shownModel
                   ? `<p id="sn">${snowSay(shownModel.gnd, nowMs(), r.back)}</p>`
                   : '') +
+                (a.ice != null && shownModel ? `<p>${lakeIceNow(shownModel)}</p>` : '') +
                 `${a.no ? `<p>${a.no}</p>` : ''}<button class="wide" data-limr="${a.k}"${own ? '' : ' hidden'}>Put back the starting limits</button></div>`
               : '')
           );
@@ -548,13 +549,19 @@ function settingsSheet(msg = '') {
       settingsFold(
         'warn',
         'The app’s own warnings',
-        state.warn.ice && state.warn.air ? 'Both' : state.warn.ice ? 'Ice' : state.warn.air ? 'Air' : 'Off',
-        `<p>Official warnings always show, and always come first. These two are the app’s own, worked out from the forecast.</p>` +
+        (on => (on.length == 3 ? 'All on' : on.join(', ') || 'Off'))(
+          [state.warn.ice && 'Ice', state.warn.air && 'Air', state.warn.lake && 'Lake ice'].filter(Boolean)
+        ),
+        `<p>Official warnings always show, and always come first. These are the app’s own, worked out from the forecast.</p>` +
           switchButton('w:ice', state.warn.ice, 'Possible ice') +
           (`<p>For the next 2 days: rain, or a thaw with snow around, and then ${degreesText(32)} or colder ` +
             `within 12 hours. It can’t see the ground, so no ice warning doesn’t mean the ground is clear.</p>`) +
           switchButton('w:air', state.warn.air, 'Unhealthy air') +
-          `<p>When the air quality index is over 100 in the next ${HOURS_AHEAD} hours.</p>`
+          `<p>When the air quality index is over 100 in the next ${HOURS_AHEAD} hours.</p>` +
+          switchButton('w:lake', state.warn.lake, 'Lake ice estimate') +
+          (`<p>Under Best times outside in the cold months: how thick the ice on a small to average lake has grown, ` +
+            `estimated from the last ${LAKE_ICE.daysBack} days of temperatures. It says stay off, or thick enough by ` +
+            `estimate, never safe. It can’t see one lake’s springs, current or depth, so measure before you go.</p>`)
       ) +
       `
  `) +
