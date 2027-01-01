@@ -57,7 +57,7 @@ def page(snap,head):
 def write(p,s):open(p,'w',encoding='utf-8',newline='').write(s)
 os.makedirs('dist/site',exist_ok=True)
 site='''<meta name="description" content="A 24-hour weather wheel, 5 days and 7 days by time of day, from weather.gov."><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#121417" media="(prefers-color-scheme:dark)">
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-title" content="Weather"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="32x32" href="icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-title" content="Weather"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 '''
 if '--publish' in ARGS and without_version(page('',site))!=without_version(text('index.html') if os.path.exists('index.html') else ''):
     new=next_version(VERSION.search(js).group(1))
@@ -67,7 +67,7 @@ if '--publish' in ARGS and without_version(page('',site))!=without_version(text(
 write('dist/site/index.html',page('',site))
 # the version by itself, in a small file the offline helper does not keep: Check for update reads it to learn what the site serves now
 write('dist/site/version.json',json.dumps({'version':VERSION.search(js).group(1)}))
-write('dist/site/manifest.webmanifest',json.dumps({"name":"Weather","short_name":"Weather","description":"A 24-hour weather wheel, 5 days and 7 days by time of day","start_url":"./","scope":"./","display":"fullscreen","background_color":"#ffffff","theme_color":"#ffffff","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}))
+write('dist/site/manifest.webmanifest',json.dumps({"name":"Weather","short_name":"Weather","description":"A 24-hour weather wheel, 5 days and 7 days by time of day","start_url":"./","scope":"./","display":"fullscreen","background_color":"#ffffff","theme_color":"#ffffff","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}))
 shutil.copy('src/assets/sw.js','dist/site/sw.js')
 shutil.copy('src/assets/tour-radar.webp','dist/site/tour-radar.webp')
 sizes={'site':os.path.getsize('dist/site/index.html')}
@@ -79,7 +79,7 @@ if os.path.exists('test/snap.json'):
     write('dist/preview/index.html',page('window.SNAP='+json.dumps(snap,separators=(',',':'))+';\n',pre))
     sizes['preview']=os.path.getsize('dist/preview/index.html')
 print(sizes)
-# what GitHub Pages serves from the top of the repo. The icons and zips/ are kept there by hand and are not built
+# what GitHub Pages serves from the top of the repo. The icon pictures there are made by tools/icon.py, and zips/ is kept by hand: neither is built here
 LIVE=('index.html','manifest.webmanifest','sw.js','tour-radar.webp','version.json')
 same=lambda f:os.path.exists(f) and open(f,'rb').read()==open('dist/site/'+f,'rb').read()
 if '--publish' in ARGS:

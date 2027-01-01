@@ -31,6 +31,7 @@ What is checked:
  16. in the UV chart the band names stand clear of the line, the highest number and the "now" line, and no tall band
      loses its name, on five kinds of day
 """
+import base64
 import contextlib
 import datetime as dt, gzip, json, math, os, re, shutil, socket, subprocess, sys, tempfile, time, zoneinfo
 from urllib.parse import urlparse, parse_qs
@@ -1773,6 +1774,39 @@ class Checks:
                 pg.context.close()
         self.ok('tides and surf and the tides by day fit every screen shape in light and dark, on My page', not bad, '; '.join(bad[:3]))
 
+    def app_icon(self):
+        """The icon: the page and its manifest point at picture files that are there and are the size they say, and the
+        one Android may crop to a circle keeps its wheel inside the part Android promises to show."""
+        top = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        html = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
+        manifest = json.load(open(os.path.join(ROOT, 'manifest.webmanifest'), encoding='utf-8'))
+        linked = re.findall(r'<link rel="(icon|apple-touch-icon)"[^>]*?(?:sizes="(\d+)x\d+")?[^>]*?href="([^"]+)"', html)
+        wanted = {(src, int(size)) for _, size, src in linked if size} | {(i['src'], int(i['sizes'].split('x')[0])) for i in manifest['icons']}
+        maskable = [i['src'] for i in manifest['icons'] if i.get('purpose') == 'maskable']
+        plain = [i['src'] for i in manifest['icons'] if i.get('purpose') != 'maskable']
+        missing = sorted(src for src, _ in wanted | {(src, 0) for _, _, src in linked} if not os.path.exists(os.path.join(top, src)))
+        pg = self.page(Net(), fixed=NOW + dt.timedelta(minutes=20))
+        self.settle(pg)
+        data = lambda name: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(top, name), 'rb').read()).decode()
+        # how many of 720 points on a circle just past Android's promise (0.42 of the width out) are not plain sky: the sky is
+        # the same colour all along a row, so each point is compared with the left edge of its own row
+        probe = """async src=>{const im=new Image();im.src=src;await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
+            const x=c.getContext('2d');x.drawImage(im,0,0);const w=c.width,px=(a,b)=>x.getImageData(Math.round(a),Math.round(b),1,1).data;let off=0;
+            for(let i=0;i<720;i++){const t=i*Math.PI/360,a=px(w/2+0.42*w*Math.cos(t),w/2+0.42*w*Math.sin(t)),b=px(2,w/2+0.42*w*Math.sin(t));
+              if(Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]),Math.abs(a[2]-b[2]))>12)off++}
+            return{w,h:c.height,off}}"""
+        seen = {} if missing else {name: pg.evaluate(probe, data(name)) for name in sorted({src for src, _ in wanted})}
+        sizes_wrong = [f'{src} is {seen[src]["w"]}x{seen[src]["h"]}, not {size}' for src, size in sorted(wanted) if not missing and (seen[src]['w'], seen[src]['h']) != (size, size)]
+        worker = open(os.path.join(ROOT, 'sw.js'), encoding='utf-8').read()
+        kept = re.findall(r"'([\w.-]+\.png)'", worker)
+        good = (not missing and not sizes_wrong and len(maskable) == 1 and maskable[0] not in plain and {s for _, _, s in linked} >= {'icon-32.png', 'icon-192.png'}
+                and any(rel == 'apple-touch-icon' for rel, _, _ in linked) and seen[maskable[0]]['off'] == 0 and seen['icon-512.png']['off'] > 0
+                and all(os.path.exists(os.path.join(top, k)) for k in kept))
+        self.ok('the icon: every picture the page, the manifest and the offline helper name is there at its size, and the Android one keeps its wheel inside the circle',
+                good, f'missing {missing}; {sizes_wrong}; maskable {maskable}; linked {sorted({s for _, _, s in linked})}; '
+                      f'points off the sky on the circle: {({k: v["off"] for k, v in seen.items()})}; kept offline {kept}')
+        pg.context.close()
+
     def my_page_follows_the_tabs(self):
         """My page starts in the order of the tabs: 24 hours, 5 days, 7 days, radar, sky. Someone whose saved order is
         still the old starting order, with the radar before the 7 days, is moved to the new one. An order someone made is kept."""
@@ -1956,6 +1990,7 @@ def main():
             c.share_this_app()
             c.local_statuses()
             c.tides_and_surf()
+            c.app_icon()
             c.my_page_follows_the_tabs()
             c.taps()
             c.fourteen_days()
