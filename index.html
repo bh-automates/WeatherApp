@@ -4998,6 +4998,120 @@ main:not(.v2) .grid.g14.far thead th[scope] span {
   overflow-wrap: anywhere;
   text-align: center;
 }
+/* the local statuses under Best times outside (On the water, Heat, Dry ground): their charts, the ladder with
+   three columns, the scale of Dry ground, and the small "Turn this off" at the bottom of each, lake ice included */
+.rg.rg3 {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+}
+.rg.rg3 u {
+  white-space: nowrap;
+}
+.stc {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.desk .stc {
+  max-width: 460px;
+}
+.stc text {
+  font-size: 11.5px;
+  fill: var(--mid);
+}
+.stc .en {
+  text-anchor: end;
+}
+.stc .md {
+  text-anchor: middle;
+}
+.stc .hl {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+.stc .gd {
+  stroke: var(--mid);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.7;
+}
+.stc .wi {
+  fill: var(--wind);
+}
+.stc .gu {
+  fill: var(--wind);
+  opacity: 0.3;
+}
+.stc .thun {
+  fill: var(--stay);
+  opacity: 0.14;
+}
+.stc .rn {
+  fill: var(--r2);
+}
+.stc .ev {
+  fill: var(--t7);
+  opacity: 0.75;
+}
+.stc .h-1 {
+  fill: var(--mid);
+  opacity: 0.45;
+}
+.stc .h0 {
+  fill: #e3b505;
+}
+.stc .h1 {
+  fill: #ee8a1d;
+}
+.stc .h2 {
+  fill: #d3441c;
+}
+.stc .h3 {
+  fill: #8a1717;
+}
+.dark .stc .h3 {
+  fill: #b3261e;
+}
+.stsc {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+  margin: 12px 0 2px;
+}
+.stsc span {
+  padding: 7px 2px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  text-align: center;
+  color: var(--mid);
+}
+.stsc span.on {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+  font-weight: 700;
+}
+.sto {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--mid);
+}
+.sto .lnk {
+  font-size: 14px;
+  min-height: 34px;
+}
+.sto span {
+  display: inline-flex;
+  gap: 18px;
+  margin-left: 6px;
+}
+.sto .lnk {
+  padding: 0;
+  margin: 0;
+  font-weight: 400;
+}
 </style></head>
 <body><div id="app"></div><dialog id="set" aria-label="Settings"></dialog>
 <script>
@@ -5160,14 +5274,15 @@ async function fetchForecast(place) {
   };
 }
 
-// the daily temperatures and snowfall of the last three months and the week ahead, for the lake ice estimate.
+// the daily temperatures, snowfall, rain and evaporation of the last three months and the week ahead: for the
+// lake ice estimate, the water temperature of On the water, and Dry ground.
 // From Open-Meteo, which the app already asks for pressure, cloud and snow depth. One small answer, in
 // Fahrenheit and inches, by the place's own days
 async function fetchLakeDays(place) {
   return cleanLakeDays(
     await getJson(
       `https://api.open-meteo.com/v1/forecast?latitude=${roundToTenth(place.lat)}&longitude=${roundToTenth(place.lon)}` +
-        `&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,snowfall_sum&past_days=${LAKE_ICE.daysBack}` +
+        `&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,snowfall_sum,precipitation_sum,et0_fao_evapotranspiration&past_days=${LAKE_ICE.daysBack}` +
         `&forecast_days=7&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=auto`
     )
   );
@@ -5732,7 +5847,16 @@ function cleanLakeDays(j) {
       if (days.length) break;
       continue;
     }
-    days.push({ d: d.time[i], t: +t.toFixed(1), snow: Math.max(0, number((d.snowfall_sum || [])[i]) || 0) });
+    const rain = number((d.precipitation_sum || [])[i]),
+      et0 = number((d.et0_fao_evapotranspiration || [])[i]);
+    days.push({
+      d: d.time[i],
+      t: +t.toFixed(1),
+      snow: Math.max(0, number((d.snowfall_sum || [])[i]) || 0),
+      // rain and snow as water, and the day's evaporation, in inches. null where the service gave none
+      rain: rain == null || rain < 0 ? null : rain,
+      et0: et0 == null || et0 < 0 ? null : et0
+    });
   }
   if (days.length < 30) throw new Error('too few lake days');
   return { days };
@@ -6309,6 +6433,34 @@ const ACTIVITIES = [
       '<path d="M3 20.500c5 .9 12 .9 18-.4M10 20.300 14.300 3c3.700 3.700 5.200 8 4.600 ' +
       '12.600l-7.500-1.900"/><circle cx="6.900" cy="8.300" r="1.600"/><path d="M7 11l.4 4.700 1.400 ' +
       '4.300M7 11.700l4.900.4"/>'
+  },
+  {
+    k: 'paddle',
+    n: 'Paddling',
+    s: 'Paddle',
+    f: [50, 95],
+    w: [0, 10],
+    g: 15,
+    p: 30,
+    r: 2,
+    water: true,
+    when: 'Only while the lakes are free of ice by the app’s estimate. Never in an hour with thunder.',
+    no: WATER_CAVEAT,
+    i: '<path d="M2.500 14.500c3-1.300 6.200-2 9.500-2s6.500.700 9.500 2c-3 2.300-6.200 3.500-9.500 3.500s-6.500-1.200-9.500-3.500ZM6.500 4.500l11 15M5.200 3.200l2.600 2.600M16.200 18.200l2.600 2.600"/>'
+  },
+  {
+    k: 'boat',
+    n: 'Boating',
+    s: 'Boat',
+    f: [50, 98],
+    w: [0, 15],
+    g: 20,
+    p: 30,
+    r: 2,
+    water: true,
+    when: 'Only while the lakes are free of ice by the app’s estimate. Never in an hour with thunder.',
+    no: WATER_CAVEAT,
+    i: '<path d="M3 13.500h18l-2.800 4.500H5.800ZM8 13.500V9h5l3.200 4.500M11 9V5.500M2.500 21c1.600-1 3.200-1 4.800 0s3.200 1 4.700 0 3.200-1 4.800 0 3.100 1 4.700 0"/>'
   },
   {
     k: 'ski',
@@ -7466,6 +7618,9 @@ const PARTS_CORRECTED_BY_READINGS = ['wheel', 'today', 'five', 'seven', 'temp', 
 const PARTS = [
   ['doing', 'Best times outside', 0],
   ['lake', 'Lake ice', 0],
+  ['water', 'On the water', 0],
+  ['hot', 'Heat', 0],
+  ['dry', 'Dry ground', 0],
   ['jobs', 'Around the house', 0],
   ['wheel', '24-hour wheel', 0],
   ['today', 'Today in four parts', 0],
@@ -7481,9 +7636,9 @@ const PARTS = [
   ['uv', 'UV curve', 1],
   ['air', 'Air quality', 1],
   ['press', 'Air pressure curve', 1],
-  ['radar', 'Radar', 3],
   ['seven', '7 days by time of day', 2],
   ['heat', 'Heatmaps', 2],
+  ['radar', 'Radar', 3],
   ['clouds', 'Clouds now', 4],
   ['moon', 'Moon tonight', 4],
   ['orbit', 'Why the Moon looks that way', 4],
@@ -7506,6 +7661,9 @@ const PART_HEIGHTS = {
   press: 130,
   doing: 260,
   lake: 60,
+  water: 60,
+  hot: 60,
+  dry: 60,
   jobs: 230,
   wheel: 480,
   today: 330,
@@ -8367,10 +8525,110 @@ const CONSTELLATION_NICKNAMES = {
   Pisces: 'the fish'
 };
 
+// ---- local statuses: the lines under Best times outside that show only where and when they apply. Lake ice
+// is one (3-tables/lake-ice.js). These are the other three. Every number they use is here, with its reason ----
+// key, name, and the words beside its switch in Settings. The order is the order they stand in
+const LOCAL_STATUSES = [
+  ['lake', 'Lake ice', 'Lake ice estimate'],
+  ['water', 'On the water', 'On the water'],
+  ['hot', 'Heat', 'Heat'],
+  ['dry', 'Dry ground', 'Dry ground']
+];
+const statusName = k => LOCAL_STATUSES.find(s => s[0] == k)[1];
+
+// ---- on the water: what the wind allows on a small to average lake. The wind limits are the app's own
+// cautious choices, not an official table ----
+const ON_WATER = {
+  from: 6, // the hours of the day it looks at: 6 AM to 9 PM
+  to: 21,
+  waterDays: 14, // the water is taken to be near the average air temperature of this many days
+  cold: 60, // water colder than this takes your breath if you fall in
+  warmEnough: 40 // with no past days to go by, it speaks only if every forecast hour is warmer than this
+};
+// the ladder, easiest upset first: wind and gusts must both stay under these, in mph
+const ON_WATER_RUNGS = [
+  {
+    k: 'paddle',
+    name: 'Paddle',
+    also: 'canoe, kayak, paddleboard',
+    wind: 10,
+    gust: 15,
+    good: 'Good for paddling',
+    line: 'paddling'
+  },
+  {
+    k: 'small',
+    name: 'Small boat',
+    also: 'fishing boat, small sailboat',
+    wind: 15,
+    gust: 20,
+    good: 'Fine for a small boat',
+    line: 'small boats'
+  },
+  {
+    k: 'big',
+    name: 'Pontoon or bigger',
+    also: 'wind',
+    wind: 20,
+    gust: 30,
+    good: 'Fine for a pontoon or bigger',
+    line: 'bigger boats'
+  }
+];
+const ON_WATER_SMALL_PRINT =
+  'The app’s own reading of the wind forecast, for a small to average lake. Big lakes build bigger waves in ' +
+  'the same wind. The wind limits are the app’s own cautious choices.';
+
+// ---- heat: the National Weather Service's heat index levels, which are measured in shade ----
+const HEAT = {
+  showsFrom: 90, // it speaks when some hour of the next day feels this hot
+  hours: 24,
+  warmNight: 80, // a night that stays this warm gives little relief
+  sunAdds: 15, // the weather service's own note: full sun can add up to this many degrees
+  wakeFrom: 5, // the best hours outside are looked for between these hours
+  wakeTo: 22
+};
+const HEAT_LEVELS = [
+  { from: 80, name: 'Caution', says: 'tiring with long effort' },
+  { from: 90, name: 'Extreme caution', says: 'cramps, exhaustion possible' },
+  { from: 103, name: 'Danger', says: 'heat stroke possible' },
+  { from: 125, name: 'Extreme danger', says: 'heat stroke likely' }
+];
+const HEAT_SMALL_PRINT = 'Levels are the National Weather Service’s heat index, which is measured in shade.';
+
+// ---- dry ground: the top foot of soil as a bucket. Rain fills it, up to what it holds. Each day's drying
+// takes some out, and takes less as it empties. How full it is gives the step ----
+const DRY_GROUND = {
+  holds: 2, // inches of water the top foot of soil holds for plants. The app's own round number for loam
+  soaking: 0.5, // a day with this much rain counts as a soaking
+  warmWeek: 40, // it speaks only when the last week averaged this warm, and no day of the last two froze
+  lookBack: 21, // "rain in the last 3 weeks"
+  shown: 30 // days in its chart
+};
+// how full the bucket is, from fullest. It shows under Best times only at the steps marked `tell`
+const DRY_GROUND_STEPS = [
+  { k: 'soaked', name: 'Soaked', from: 0.85, tell: true, title: 'Ground is soaked' },
+  { k: 'moist', name: 'Moist', from: 0.6, title: 'Ground is moist' },
+  { k: 'drying', name: 'Drying', from: 0.4, title: 'Ground is drying' },
+  { k: 'dry', name: 'Dry', from: 0.2, tell: true, title: 'Ground is dry' },
+  { k: 'hard', name: 'Hard, dry', from: 0, tell: true, title: 'Ground is hard and dry' }
+];
+const DRY_GROUND_SMALL_PRINT =
+  'The app’s own estimate from rain and evaporation, for open ground. Shade, soil and watering change it.';
+
+const STATUS_ICONS = {
+  water:
+    'M12 3v11M12 4l6 9h-6M12 6l-5 7h5M4 16h16l-2.500 3.500h-11zM2 22c1.700-1.200 3.300-1.200 5 0s3.300 1.200 5 0 3.300-1.200 5 0 3.300 1.200 5 0',
+  hot: 'M10 14.200V5a2 2 0 0 1 4 0v9.200a4 4 0 1 1-4 0zM12 9v8M17.500 5h3M17.500 8.500h2M17.500 12h3',
+  dry: 'M12 2.500c2.600 3.300 4 5.500 4 7.500a4 4 0 0 1-8 0c0-2 1.400-4.200 4-7.500zM2 17h20M6 17l1.500 2.500L6.500 22M12 17l-1 2 1.500 3M18 17l-1.500 2.500 1 2.500'
+};
+const statusIcon = (k, size = 26) =>
+  `<svg class="aci" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STATUS_ICONS[k]}"/></svg>`;
+
 // ---- the app's version: the day it was published and a letter for each publish that day. Settings shows it,
 // and Check for update compares it with the one the site serves now.
 // This line is never edited by hand: `python3 build.py --publish` writes it whenever the page has changed ----
-const APP_VERSION = '2026-12-31 a';
+const APP_VERSION = '2027-01-01 a';
 
 const COMPASS_POINTS = [
   'N',
@@ -8513,6 +8771,8 @@ function hourFits(model, a, x, air = 100) {
     const g = model.gnd && groundAt(model.gnd, x.ms, a.back);
     if (!g || g.now < a.snow || g.now < g.top * (1 - a.melt / 100)) return false;
   }
+  // on open water: not while the lakes are iced, and only as far as the wind ladder of On the water allows
+  if (a.water && !(model.water && model.water.rungs)) return false;
   // on the ice: only once the lake ice estimate has reached the inches asked for, with no thaw holding it back,
   // and never on a day from a forecast thaw on, because the estimate is today's and a thaw will set it back
   if (
@@ -10753,6 +11013,142 @@ const snowSay = (g, ms, back) => {
         `days${g.s ? `, measured at ${g.s.n} weather station${g.s.n > 1 ? 's' : ''}` : ', by a computer estimate'}.`;
 };
 
+// ---- the three local statuses worked out from the forecast and the past days: on the water, heat, dry ground.
+// Each gives null when it has nothing to say for this place today ----
+
+// stretches of a list where a test holds, as [first index, index after the last]
+const stretchesOf = (list, test) => {
+  const out = [];
+  list.forEach((x, i) => {
+    if (!test(x, i)) return;
+    if (out.length && out[out.length - 1][1] == i) out[out.length - 1][1] = i + 1;
+    else out.push([i, i + 1]);
+  });
+  return out;
+};
+
+// on the water: for each rung of the ladder, whether the wind allows it now and until when. `record` is the
+// past days kept for the lake ice estimate, `today` the place's date
+function onWaterOf(model, record, today) {
+  const known = !!(record && Array.isArray(record.days) && record.days.some(x => x.d == today));
+  // while the lake ice estimate has something to say, it speaks instead. With no past days to go by, any
+  // cold hour in the forecast keeps this quiet
+  const ice = known ? lakeIceOf(record, today) : null;
+  if (known ? ice && ice.season : model.H.some(x => x.t <= ON_WATER.warmEnough)) return null;
+  const dayOf = d =>
+    model.H.filter(x => x.d == d && x.h >= ON_WATER.from && x.h < ON_WATER.to && x.wind != null);
+  let hours = dayOf(today),
+    tomorrow = false;
+  if (hours.length < 2) {
+    hours = dayOf(nextDate(today));
+    tomorrow = true;
+  }
+  if (hours.length < 2) return null;
+  const storm = x => x.kind == 'storms',
+    gustOf = x => x.gust ?? x.wind,
+    rungs = ON_WATER_RUNGS.map(r => {
+      const ok = hours.map(x => !storm(x) && x.wind < r.wind && gustOf(x) < r.gust),
+        first = stretchesOf(ok, v => v)[0];
+      return {
+        ...r,
+        now: ok[0],
+        from: first ? hours[first[0]].h : null,
+        until: first && first[1] < hours.length ? hours[first[1]].h : null
+      };
+    }),
+    storms = stretchesOf(hours, storm)[0],
+    peak = hours.reduce((a, x) => (gustOf(x) > gustOf(a) ? x : a)),
+    past = known ? record.days.filter(x => x.d <= today).slice(-ON_WATER.waterDays) : [],
+    water =
+      past.length == ON_WATER.waterDays ? Math.round(past.reduce((s, x) => s + x.t, 0) / past.length) : null;
+  return {
+    tomorrow,
+    hours: hours.map(x => ({ h: x.h, wind: x.wind, gust: gustOf(x), storm: storm(x) })),
+    rungs,
+    easiest: rungs.findIndex(r => r.now),
+    storm: storms && {
+      from: hours[storms[0]].h,
+      to: hours[storms[1] - 1].h + 1,
+      pop: highest(hours.slice(storms[0], storms[1]).map(x => x.pop))
+    },
+    peak: { h: peak.h, gust: gustOf(peak), dir: peak.dir || '' },
+    water,
+    cold: water != null && water < ON_WATER.cold
+  };
+}
+
+// heat: the next day hour by hour against the weather service's heat index levels. It uses the weather
+// service's own "feels like", which is the heat index when it is hot, and the temperature where that is missing
+function heatOf(model) {
+  const feel = x => x.gov ?? x.t,
+    hours = model.H.slice(0, HEAT.hours)
+      .filter(x => feel(x) != null)
+      .map(x => ({ h: x.h, d: x.d, f: feel(x) }));
+  if (hours.length < 12) return null;
+  const top = highest(hours.map(x => x.f));
+  if (top < HEAT.showsFrom) return null;
+  const levelOf = f => HEAT_LEVELS.reduce((a, L, i) => (f >= L.from ? i : a), -1),
+    at = levelOf(top),
+    peak = hours.find(x => x.f == top),
+    awake = stretchesOf(hours, x => x.f < HEAT.showsFrom && x.h >= HEAT.wakeFrom && x.h < HEAT.wakeTo),
+    // the next stretch of waking hours under the heat, which is the one to plan around
+    cool = awake[0] || null,
+    night = hours.filter(x => x.h >= 21 || x.h < 7).map(x => x.f),
+    next = model.H.slice(HEAT.hours, 2 * HEAT.hours)
+      .map(feel)
+      .filter(v => v != null);
+  return {
+    hours,
+    top,
+    peak,
+    at,
+    bad: at >= 2,
+    // the hours at the day's own level or above, as one stretch: "dangerous heat, 10 AM to 9 PM"
+    worst: stretchesOf(hours, x => levelOf(x.f) >= Math.max(at, 1))[0],
+    levels: HEAT_LEVELS.map((L, i) => ({ ...L, spans: stretchesOf(hours, x => levelOf(x.f) == i) })),
+    cool,
+    night: night.length ? lowest(night) : null,
+    next: next.length >= 12 ? highest(next) : null
+  };
+}
+
+// dry ground: the bucket run over every past day on record, then what the last weeks and the days ahead hold
+function dryGroundOf(record, today) {
+  const days = record && Array.isArray(record.days) ? record.days : [],
+    at = days.findIndex(x => x.d == today);
+  if (at < DRY_GROUND.shown - 1) return null;
+  const past = days.slice(0, at + 1),
+    shown = past.slice(-DRY_GROUND.shown),
+    mean = a => a.reduce((s, x) => s + x.t, 0) / a.length,
+    total = (a, k) => a.reduce((s, x) => s + (x[k] || 0), 0);
+  if (shown.some(x => x.rain == null || x.et0 == null)) return null;
+  // frozen or cold ground is not the growing season
+  if (mean(past.slice(-7)) < DRY_GROUND.warmWeek || past.slice(-14).some(x => x.t <= 32)) return null;
+  let held = DRY_GROUND.holds / 2;
+  for (const x of past) {
+    if (x.rain == null || x.et0 == null) continue;
+    held = Math.min(DRY_GROUND.holds, held + x.rain);
+    held -= x.et0 * (held / DRY_GROUND.holds);
+  }
+  const full = held / DRY_GROUND.holds,
+    step = DRY_GROUND_STEPS.find(s => full >= s.from),
+    soak = past.map(x => x.rain >= DRY_GROUND.soaking).lastIndexOf(true),
+    ahead = days.slice(at + 1).find(x => x.rain >= DRY_GROUND.soaking);
+  return {
+    step: step.k,
+    tell: !!step.tell,
+    full,
+    held,
+    rainBack: total(past.slice(-DRY_GROUND.lookBack), 'rain'),
+    rainWeek: total(past.slice(-7), 'rain'),
+    dryingWeek: total(past.slice(-7), 'et0'),
+    rain3: total(past.slice(-3), 'rain'),
+    soakAgo: soak < 0 ? null : past.length - 1 - soak,
+    ahead: ahead ? { d: ahead.d, rain: ahead.rain } : null,
+    shown: shown.map(x => ({ d: x.d, rain: x.rain, et0: x.et0 }))
+  };
+}
+
 const activityIcon = (a, z = 24) =>
   `<svg class="aci" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${a.i}</svg>`;
 // one icon to tap for its name and hours. A dashed edge: it fits as far as anyone can tell, but a forecast
@@ -12328,7 +12724,7 @@ function drawLakeIce(model) {
       lakeLadder(L) +
       `</div><div><p class="lil">Daily average temperature, last ${L.shown.length} days</p>${lakeDaysChart(L.shown)}` +
       `<ul class="liw">${say.why.map(w => `<li>${w}</li>`).join('')}</ul></div></div>` +
-      `<p class="cap">${LAKE_ICE_SMALL_PRINT}</p>`,
+      `<p class="cap">${LAKE_ICE_SMALL_PRINT}</p>${statusOff('lake')}`,
     say.bad ? `<b class="bad">${say.head}</b>` : say.head
   );
 }
@@ -13638,6 +14034,324 @@ function skyRows(model, ms, at, tz, o, on, all) {
   };
 }
 
+// ---- the local statuses under Best times outside: On the water, Heat, Dry ground. Each is a fold with one
+// line when shut, and opened: what it says, a ladder or scale, one chart, the reasons, and a way to turn it
+// off. Lake ice is drawn the same way in lake-ice.js ----
+const hourShort = h => (h % 24 == 12 ? 'noon' : h % 24 == 0 ? 'midnight' : hourLabel(h % 24, 1)),
+  hourLong = h => (h % 24 == 12 ? 'noon' : h % 24 == 0 ? 'midnight' : hourLabel(h % 24)),
+  inchesOfRain = v => (v < 0.05 ? 'no rain' : `${v.toFixed(1)} in of rain`),
+  TICK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.500l3.200 3.200L13 4.800"/></svg>';
+const statusHead = (k, title, strong, small, bad) =>
+  `<div class="jb icj">${statusIcon(k)}<span><b>${title}</b><strong${bad ? ' class="bad"' : ''}>${strong}</strong>` +
+  `${small ? `<small>${small}</small>` : ''}</span></div>`;
+const statusRung = (ok, name, also, right) =>
+  `<div class="rg rg3 ${ok ? 'ok' : 'no'}"><i>${ok ? TICK : ''}</i><span><b>${name}</b><small>${also}</small></span><u>${right}</u></div>`;
+// the way to turn a status off from where it shows. Two taps: the first says where it comes back
+const statusOff = k =>
+  `<p class="sto"><button type="button" class="lnk" data-do="statusoff" data-k="${k}">Turn this off</button></p>`;
+function askStatusOff(button) {
+  const k = button.dataset.k;
+  button.parentElement.innerHTML =
+    `Turn off ${statusName(k)}? It comes back in Settings, under The app’s own warnings. ` +
+    `<span><button type="button" class="lnk" data-do="statusoff2" data-k="${k}">Turn off</button>` +
+    `<button type="button" class="lnk" data-do="statuskeep" data-k="${k}">Keep it</button></span>`;
+}
+// a stretch of hours in words: "until 2p", "from 9p", "10a to 9p", "all day"
+const stretchWords = (hours, s, say, all = 'all day') => {
+  const from = hours[s[0]].h,
+    to = hours[s[1] - 1].h + 1;
+  return s[0] == 0 && s[1] == hours.length
+    ? all
+    : s[0] == 0
+      ? `until ${say(to)}`
+      : s[1] == hours.length
+        ? `from ${say(from)}`
+        : `${say(from)} to ${say(to)}`;
+};
+
+// ---- on the water ----
+function onWaterWords(W) {
+  const r = W.rungs[W.easiest],
+    big = W.rungs[W.rungs.length - 1],
+    day = W.tomorrow ? 'Tomorrow: ' : '',
+    stormNow = W.hours[0].storm;
+  return {
+    bad: !r,
+    title: r
+      ? `${day}${r.good}${r.until == null ? ' all day' : ` until ${hourLong(r.until)}`}`
+      : `${day}${stormNow ? 'Thunder: off the water' : 'Too windy for boats'}`,
+    strong: r
+      ? `Wind ${W.hours[0].wind} mph${W.tomorrow ? ' at first' : ' now'}, gusts to ${W.peak.gust} around ${hourLong(W.peak.h)}`
+      : big.from != null
+        ? `Calmer from ${hourLong(big.from)}`
+        : `No calm stretch ${W.tomorrow ? 'tomorrow' : 'today'}`,
+    small:
+      W.storm && !stormNow
+        ? `Thunder possible from ${hourLong(W.storm.from)}.`
+        : W.cold
+          ? `Cold water: about ${degreesText(W.water)} by estimate.`
+          : '',
+    line: r
+      ? `${W.tomorrow ? 'tomorrow, ' : ''}${r.line} ${r.until == null ? 'all day' : `until ${hourShort(r.until)}`}`
+      : `<b class="bad">${stormNow ? 'thunder, off the water' : `too windy${big.from != null ? ` until ${hourShort(big.from)}` : ''}`}</b>`
+  };
+}
+function onWaterChart(W) {
+  const wide = 332,
+    tall = 104,
+    step = (wide - 22) / W.hours.length,
+    base = tall - 20,
+    top = Math.max(24, ...W.hours.map(x => x.gust)),
+    Y = v => base - (v / top) * (base - 18),
+    storms = stretchesOf(W.hours, x => x.storm),
+    at = h => W.hours.findIndex(x => x.h == h);
+  return (
+    `<svg class="stc" viewBox="0 0 ${wide} ${tall}" role="img" aria-label="Wind and gusts by the hour, ` +
+    `${hourLong(W.hours[0].h)} to ${hourLong(W.hours[W.hours.length - 1].h + 1)}">` +
+    storms
+      .map(
+        s =>
+          `<rect class="thun" x="${(s[0] * step).toFixed(1)}" y="2" width="${((s[1] - s[0]) * step).toFixed(1)}" height="${base - 2}"/>`
+      )
+      .join('') +
+    (storms.length
+      ? `<text class="md" x="${(((storms[0][0] + storms[0][1]) / 2) * step).toFixed(1)}" y="13">thunder</text>`
+      : '') +
+    W.hours
+      .map((x, i) => {
+        const left = (i * step + 1.5).toFixed(1),
+          across = (step - 3).toFixed(1);
+        return (
+          `<rect class="gu" x="${left}" y="${Y(x.gust).toFixed(1)}" width="${across}" height="${(base - Y(x.gust)).toFixed(1)}" rx="2"/>` +
+          `<rect class="wi" x="${left}" y="${Y(x.wind).toFixed(1)}" width="${across}" height="${(base - Y(x.wind)).toFixed(1)}" rx="2"/>`
+        );
+      })
+      .join('') +
+    // the ladder's wind limits as lines. In a gale they crowd together, so only the highest is drawn
+    ON_WATER_RUNGS.filter((r, n) => top <= 36 || n == ON_WATER_RUNGS.length - 1)
+      .map(
+        r =>
+          `<path class="gd" d="M0 ${Y(r.wind).toFixed(1)}H${wide - 20}"/><text class="en" x="${wide}" y="${(Y(r.wind) + 4).toFixed(1)}">${r.wind}</text>`
+      )
+      .join('') +
+    [W.hours[0].h, 12, 18]
+      .filter((h, i) => !i || at(h) > 1)
+      .map(
+        (h, i) =>
+          `<text class="${i ? 'md' : ''}" x="${(Math.max(0, at(h)) * step).toFixed(1)}" y="${tall - 5}">${hourShort(h)}</text>`
+      )
+      .join('') +
+    `<text class="en" x="${wide - 20}" y="${tall - 5}">${hourShort(W.hours[W.hours.length - 1].h + 1)}</text></svg>`
+  );
+}
+function drawOnWater(model) {
+  const W = model.water;
+  if (!W) return '';
+  const say = onWaterWords(W),
+    why = [
+      `Gusts reach ${W.peak.gust} mph${W.peak.dir ? ` from the ${W.peak.dir}` : ''} around ${hourLong(W.peak.h)}.`,
+      W.storm &&
+        `Thunder${W.storm.pop != null ? `, ${W.storm.pop}% chance,` : ''} from ${hourLong(W.storm.from)} to ${hourLong(W.storm.to)}. Off the water at the first thunder.`,
+      W.water != null &&
+        (W.cold
+          ? `Water is about ${degreesText(W.water)} by estimate: cold enough to take your breath. Wear the life jacket.`
+          : `Water is about ${degreesText(W.water)} by estimate.`)
+    ].filter(Boolean);
+  return foldSec(
+    'water',
+    'On the water',
+    `<div class="lig"><div>${statusHead('water', say.title, say.strong, say.small, say.bad)}<div class="lad">` +
+      W.rungs
+        .map(r =>
+          statusRung(
+            r.now,
+            r.name,
+            r.k == 'big' ? `wind under ${r.wind}, gusts under ${r.gust}` : `${r.also}: wind under ${r.wind}`,
+            r.now
+              ? r.until == null
+                ? 'all day'
+                : `until ${hourShort(r.until)}`
+              : r.from != null
+                ? `from ${hourShort(r.from)}`
+                : W.tomorrow
+                  ? 'not tomorrow'
+                  : 'not today'
+          )
+        )
+        .join('') +
+      `</div></div><div><p class="lil">Wind (solid) and gusts (light)${W.tomorrow ? ' tomorrow' : ''}, in mph</p>${onWaterChart(W)}` +
+      `<ul class="liw">${why.map(w => `<li>${w}</li>`).join('')}</ul></div></div>` +
+      `<p class="cap">${ON_WATER_SMALL_PRINT}</p>${statusOff('water')}`,
+    say.line
+  );
+}
+
+// ---- heat ----
+function heatWords(T) {
+  const long = stretchWords(T.hours, T.worst, hourLong, 'all day and night'),
+    short = stretchWords(T.hours, T.worst, hourShort, 'all day'),
+    c = T.cool;
+  return {
+    title: `${T.bad ? 'Dangerous heat' : 'Hot'}, ${long}`,
+    strong: `Feels like ${degreesText(T.top)} at ${hourLong(T.peak.h)}`,
+    small: c
+      ? `Best hours outside: ${c[0] == 0 ? `before ${hourLong(T.hours[c[1] - 1].h + 1)}` : c[1] == T.hours.length || T.hours[c[1] - 1].h + 1 == HEAT.wakeTo ? `after ${hourLong(T.hours[c[0]].h)}` : `${hourLong(T.hours[c[0]].h)} to ${hourLong(T.hours[c[1] - 1].h + 1)}`}.`
+      : 'No cool hours in the next day.',
+    line: T.bad ? `<b class="bad">dangerous ${short}</b>` : `hot ${short}`
+  };
+}
+function heatChart(T) {
+  const wide = 332,
+    tall = 96,
+    step = wide / T.hours.length,
+    base = tall - 20,
+    low = Math.min(70, lowest(T.hours.map(x => x.f)) - 4),
+    Y = v => base - ((v - low) / (Math.max(T.top, 100) + 4 - low)) * (base - 14),
+    levelOf = f => HEAT_LEVELS.reduce((a, L, i) => (f >= L.from ? i : a), -1),
+    line = HEAT_LEVELS[Math.max(T.at, 1)].from,
+    peak = T.hours.indexOf(T.peak);
+  return (
+    `<svg class="stc" viewBox="0 0 ${wide} ${tall}" role="img" aria-label="Feels like, hour by hour, next ${T.hours.length} hours">` +
+    T.hours
+      .map(
+        (x, i) =>
+          `<rect class="h${levelOf(x.f)}" x="${(i * step + 1).toFixed(1)}" y="${Y(x.f).toFixed(1)}" width="${(step - 2).toFixed(1)}" height="${(base - Y(x.f)).toFixed(1)}" rx="2"/>`
+      )
+      .join('') +
+    `<path class="gd" d="M0 ${Y(line).toFixed(1)}H${wide}"/><text class="${peak < 3 ? '' : 'md'}" x="${peak < 3 ? 2 : Math.min(wide - 14, (peak + 0.5) * step).toFixed(1)}" ` +
+    `y="${(Y(T.top) - 4).toFixed(1)}"><tspan class="hl">${degreesText(T.top)}</tspan></text>` +
+    (peak > 5 ? `<text x="2" y="${(Y(line) - 4).toFixed(1)}">${degreesText(line)}</text>` : '') +
+    T.hours
+      .map((x, i) =>
+        x.h % 6 == 0 && i > 0 && i < T.hours.length - 1
+          ? `<text class="md" x="${(i * step).toFixed(1)}" y="${tall - 5}">${hourShort(x.h)}</text>`
+          : ''
+      )
+      .join('') +
+    `<text x="0" y="${tall - 5}">${T.hours[1].h % 6 == 0 || T.hours[0].h % 6 == 0 ? '' : 'now'}</text></svg>`
+  );
+}
+function drawHeat(model) {
+  const T = model.hot;
+  if (!T) return '';
+  const say = heatWords(T),
+    sun = SHOW_CELSIUS ? Math.round(HEAT.sunAdds / 1.8) : HEAT.sunAdds,
+    why = [
+      T.night != null &&
+        (T.night >= HEAT.warmNight
+          ? `The night only cools to ${degreesText(T.night)}, so there is little relief.`
+          : `It cools to ${degreesText(T.night)} overnight.`),
+      `In full sun it can feel up to ${sun}° hotter than these numbers.`,
+      T.next != null && `Tomorrow peaks at ${degreesText(T.next)}.`
+    ].filter(Boolean);
+  return foldSec(
+    'hot',
+    'Heat',
+    `<div class="lig"><div>${statusHead('hot', say.title, say.strong, say.small, T.bad)}<div class="lad">` +
+      T.levels
+        .map((L, i) =>
+          statusRung(
+            L.spans.length > 0,
+            L.name,
+            `${i == HEAT_LEVELS.length - 1 ? `over ${degreesText(L.from)}` : `${i ? '' : 'feels like '}${degreesText(L.from).replace('°', '')} to ${degreesText(HEAT_LEVELS[i + 1].from)}`}: ${L.says}`,
+            L.spans.length
+              ? L.spans
+                  .slice(0, 2)
+                  .map(s => stretchWords(T.hours, s, hourShort))
+                  .join(', ')
+              : 'not today'
+          )
+        )
+        .join('') +
+      `</div></div><div><p class="lil">Feels like, hour by hour from now</p>${heatChart(T)}` +
+      `<ul class="liw">${why.map(w => `<li>${w}</li>`).join('')}</ul></div></div>` +
+      `<p class="cap">${HEAT_SMALL_PRINT}</p>${statusOff('hot')}`,
+    say.line
+  );
+}
+
+// ---- dry ground ----
+function dryGroundWords(G) {
+  const step = DRY_GROUND_STEPS.find(s => s.k == G.step),
+    wet = G.step == 'soaked',
+    since =
+      G.soakAgo == null
+        ? 'no soaking rain lately'
+        : `${G.soakAgo} day${G.soakAgo == 1 ? '' : 's'} since a soaking`;
+  return {
+    title: step.title,
+    strong: wet
+      ? `${capitalizeFirst(inchesOfRain(G.rain3))} in the last 3 days`
+      : `${capitalizeFirst(inchesOfRain(G.rainBack))} in the last 3 weeks`,
+    small: wet
+      ? 'It can take little more: new rain runs off or stands.'
+      : `A lawn would use about ${G.dryingWeek.toFixed(1)} in this week. ${capitalizeFirst(inchesOfRain(G.rainWeek)).replace(' of rain', '')} fell.`,
+    line: wet
+      ? `soaked after ${G.rain3.toFixed(1)} in of rain`
+      : `${G.step == 'hard' ? 'hard' : step.name.toLowerCase()}, ${since}`
+  };
+}
+function dryGroundChart(G) {
+  const wide = 332,
+    tall = 96,
+    step = wide / G.shown.length,
+    zero = 50,
+    up = 34 / Math.max(0.6, ...G.shown.map(x => x.rain)),
+    down = 24 / Math.max(0.25, ...G.shown.map(x => x.et0)),
+    most = G.shown.reduce((a, x) => (x.rain > a.rain ? x : a)),
+    at = G.shown.indexOf(most),
+    mid = G.shown[G.shown.length >> 1];
+  return (
+    `<svg class="stc" viewBox="0 0 ${wide} ${tall}" role="img" aria-label="Rain and drying, last ${G.shown.length} days">` +
+    G.shown
+      .map((x, i) => {
+        const left = (i * step + 1).toFixed(1),
+          across = (step - 2).toFixed(1);
+        return (
+          (x.rain >= 0.005
+            ? `<rect class="rn" x="${left}" y="${(zero - Math.max(1.5, x.rain * up)).toFixed(1)}" width="${across}" height="${Math.max(1.5, x.rain * up).toFixed(1)}" rx="1.5"/>`
+            : '') +
+          (x.et0 >= 0.005
+            ? `<rect class="ev" x="${left}" y="${zero + 1}" width="${across}" height="${Math.max(1, x.et0 * down).toFixed(1)}" rx="1.5"/>`
+            : '')
+        );
+      })
+      .join('') +
+    `<path class="gd" d="M0 ${zero}H${wide}"/>` +
+    (most.rain >= 0.1
+      ? `<text class="${at < 4 ? '' : at > G.shown.length - 5 ? 'en' : 'md'}" x="${at < 4 ? 0 : at > G.shown.length - 5 ? wide : ((at + 0.5) * step).toFixed(1)}" y="${(zero - most.rain * up - 4).toFixed(1)}"><tspan class="hl">${most.rain.toFixed(1)} in</tspan></text>`
+      : '') +
+    `<text x="0" y="${tall - 4}">${lakeDate(G.shown[0].d)}</text><text class="md" x="${wide / 2}" y="${tall - 4}">${lakeDate(mid.d)}</text>` +
+    `<text class="en" x="${wide}" y="${tall - 4}">today</text></svg>`
+  );
+}
+function drawDryGround(model) {
+  const G = model.dry;
+  if (!G || !G.tell) return '';
+  const say = dryGroundWords(G),
+    dry = G.step != 'soaked',
+    why = [
+      G.soakAgo == null
+        ? `No soaking rain (half an inch or more in a day) in the last ${LAKE_ICE.daysBack} days.`
+        : `Last soaking rain (half an inch or more in a day): ${G.soakAgo == 0 ? 'today' : `${G.soakAgo} day${G.soakAgo == 1 ? '' : 's'} ago`}.`,
+      dry &&
+        G.ahead &&
+        `${dayNameOf(G.ahead.d)}: about ${G.ahead.rain.toFixed(1)} in of rain. On ground this dry, the first of it tends to run off.`,
+      dry && !G.ahead && 'No soaking rain in the week ahead.',
+      dry && 'Lawns and gardens want about an inch a week.'
+    ].filter(Boolean);
+  return foldSec(
+    'dry',
+    'Dry ground',
+    `<div class="lig"><div>${statusHead('dry', say.title, say.strong, say.small)}<div class="stsc">` +
+      DRY_GROUND_STEPS.map(s => `<span${s.k == G.step ? ' class="on"' : ''}>${s.name}</span>`).join('') +
+      `</div></div><div><p class="lil">Rain (blue, up) and drying (orange, down), last ${G.shown.length} days</p>${dryGroundChart(G)}` +
+      `<ul class="liw">${why.map(w => `<li>${w}</li>`).join('')}</ul></div></div>` +
+      `<p class="cap">${DRY_GROUND_SMALL_PRINT}</p>${statusOff('dry')}`,
+    say.line
+  );
+}
+
 function drawHeatmaps(model) {
   const D = model.days.map((d, i) => [i ? shortDay(d ? d.d : model.nd) : 'Today', d]).filter(x => x[1]);
   const tell = (i, j) => {
@@ -14652,6 +15366,29 @@ function aboutOf(model, k, o) {
         `limits. ${o.icons ? 'The icons are everything that fits at some point that day. ' + icon + ' ' : ''}Change ` +
         `the limits in Settings, under Activities.`
     ],
+    water: () => [
+      'On the water',
+      `What the wind allows on a small to average lake today, from 6 AM to 9 PM: paddling with wind under ` +
+        `${ON_WATER_RUNGS[0].wind} mph and gusts under ${ON_WATER_RUNGS[0].gust}, a small boat under ${ON_WATER_RUNGS[1].wind} and ` +
+        `${ON_WATER_RUNGS[1].gust}, a pontoon or bigger under ${ON_WATER_RUNGS[2].wind} and ${ON_WATER_RUNGS[2].gust}. Those limits are ` +
+        `the app’s own cautious choices. An hour with thunder in the forecast takes everyone off. The water ` +
+        `temperature is an estimate: the average air temperature of the last ${ON_WATER.waterDays} days. It shows only ` +
+        `while the lake ice estimate has nothing to say.`
+    ],
+    hot: () => [
+      'Heat',
+      `Shows when some hour of the next day feels like ${degreesText(HEAT.showsFrom)} or hotter. The levels are the ` +
+        `National Weather Service’s heat index: caution from ${degreesText(HEAT_LEVELS[0].from)}, extreme caution from ` +
+        `${degreesText(HEAT_LEVELS[1].from)}, danger from ${degreesText(HEAT_LEVELS[2].from)}, extreme danger from ` +
+        `${degreesText(HEAT_LEVELS[3].from)}. The numbers are the weather service’s own “feels like”, measured in shade.`
+    ],
+    dry: () => [
+      'Dry ground',
+      `The app’s own estimate of how much water the top foot of open ground holds, from the rain and evaporation ` +
+        `of the last ${LAKE_ICE.daysBack} days. Think of a bucket that holds ${DRY_GROUND.holds} inches: rain fills it, and each ` +
+        `day’s drying takes some out, less as it empties. It shows when the bucket is under 40% full (dry), under ` +
+        `20% (hard and dry) or over 85% (soaked), in the growing season only.`
+    ],
     lake: () => [
       'Lake ice',
       `The app’s own estimate of how thick the ice on a small to average lake has grown, from the daily ` +
@@ -14897,7 +15634,7 @@ function sourcesOf(model, K, o) {
           [
             [
               on('lake') && model.lake,
-              'daily temperatures and snowfall of the last three months, for lake ice'
+              'daily temperatures, snowfall, rain and evaporation of the last three months, for lake ice, on the water and dry ground'
             ]
           ],
           `Computer weather models, through ${A('om')} (${A('by')}).`
@@ -16219,8 +16956,17 @@ function settingsSheet(msg = '') {
       settingsFold(
         'warn',
         'The app’s own warnings',
-        (on => (on.length == 3 ? 'All on' : on.join(', ') || 'Off'))(
-          [state.warn.ice && 'Ice', state.warn.air && 'Air', state.warn.lake && 'Lake ice'].filter(Boolean)
+        (on =>
+          on.length == 2 + LOCAL_STATUSES.length
+            ? 'All on'
+            : on.length > 3
+              ? `${on.length} on`
+              : on.join(', ') || 'Off')(
+          [
+            state.warn.ice && 'Ice',
+            state.warn.air && 'Air',
+            ...LOCAL_STATUSES.map(s => state.warn[s[0]] && s[1])
+          ].filter(Boolean)
         ),
         `<p>Official warnings always show, and always come first. These are the app’s own, worked out from the forecast.</p>` +
           switchButton('w:ice', state.warn.ice, 'Possible ice') +
@@ -16231,7 +16977,18 @@ function settingsSheet(msg = '') {
           switchButton('w:lake', state.warn.lake, 'Lake ice estimate') +
           (`<p>Under Best times outside in the cold months: how thick the ice on a small to average lake has grown, ` +
             `estimated from the last ${LAKE_ICE.daysBack} days of temperatures. It says stay off, or thick enough by ` +
-            `estimate, never safe. It can’t see one lake’s springs, current or depth, so measure before you go.</p>`)
+            `estimate, never safe. It can’t see one lake’s springs, current or depth, so measure before you go.</p>`) +
+          switchButton('w:water', state.warn.water, 'On the water') +
+          (`<p>Under Best times outside while the lakes are free of ice: what the wind allows today for paddling, a ` +
+            `small boat or a pontoon, and until when. Thunder takes everyone off. The wind limits are the app’s own ` +
+            `cautious choices, for a small to average lake.</p>`) +
+          switchButton('w:hot', state.warn.hot, 'Heat') +
+          (`<p>When some hour of the next day feels like ${degreesText(HEAT.showsFrom)} or hotter: the hours at each of ` +
+            `the weather service’s heat levels, and the best hours to be outside.</p>`) +
+          switchButton('w:dry', state.warn.dry, 'Dry ground') +
+          (`<p>In the growing season, when the ground is dry or soaked: the app’s own estimate from the rain and ` +
+            `evaporation of the last ${LAKE_ICE.daysBack} days, and whether rain that is coming will soak in.</p>` +
+            `<p>Each of these can also be turned off where it shows, at the bottom when it is opened.</p>`)
       ) +
       `
  `) +
@@ -16361,6 +17118,18 @@ function myPage(L, o) {
       const g = lakeIceShown() ? drawLakeIce(shownModel) : '';
       return g && `<section class="gds">${g}</section>`;
     },
+    water: () => {
+      const g = state.warn.water ? drawOnWater(shownModel) : '';
+      return g && `<section class="gds">${g}</section>`;
+    },
+    hot: () => {
+      const g = state.warn.hot ? drawHeat(shownModel) : '';
+      return g && `<section class="gds">${g}</section>`;
+    },
+    dry: () => {
+      const g = state.warn.dry ? drawDryGround(shownModel) : '';
+      return g && `<section class="gds">${g}</section>`;
+    },
     jobs: () => {
       const g = houseNow();
       return g && `<section class="gds">${g}</section>`;
@@ -16433,6 +17202,21 @@ function prepareModel(place, src) {
       ? lakeIceOf(state.lake[placeKey(place)], inTimeZone(src.tz)(nowMs()).d)
       : null;
     shownModel.lakeErr = !shownModel.lake && lakeIceWanted() && !!(state.lake[placeKey(place)] || {}).err;
+    // the other local statuses. One that fails to work out says nothing: it never takes the tab with it
+    const quietly = f => {
+      try {
+        return f();
+      } catch {
+        return null;
+      }
+    };
+    shownModel.water = onWaterWanted()
+      ? quietly(() => onWaterOf(shownModel, state.lake[placeKey(place)], inTimeZone(src.tz)(nowMs()).d))
+      : null;
+    shownModel.hot = state.warn.hot ? quietly(() => heatOf(shownModel)) : null;
+    shownModel.dry = state.warn.dry
+      ? quietly(() => dryGroundOf(state.lake[placeKey(place)], inTimeZone(src.tz)(nowMs()).d))
+      : null;
     shownModel.airErr = !airForPlace() && !!(state.air[placeKey(place)] || {}).err;
     shownModel.gndErr = !shownModel.gnd && skiable(place) && !!(state.gnd[placeKey(place)] || {}).err;
     sideDataFor(place);
@@ -16579,10 +17363,13 @@ function tabPieces(kit) {
     say = some ? sayI(state.tab) : sayI(state.tab).replace(/<button[^]*<\/button>/, ''),
     inf = h => withInfo(h, state.tab, L != 'phone'),
     only = h => (some ? h : emptyPageNote(state.tab));
-  // lake ice sits right under Best times outside on every shape of screen, so it travels with it
+  // the local statuses sit right under Best times outside on every shape of screen, so they travel with it
   const gd =
       (partOn('doing') ? drawSafely(drawBestTimesAhead, shownModel, state.act) : '') +
-      (partOn('lake') && lakeIceShown() ? drawSafely(drawLakeIce, shownModel) : ''),
+      (partOn('lake') && lakeIceShown() ? drawSafely(drawLakeIce, shownModel) : '') +
+      (partOn('water') && state.warn.water ? drawSafely(drawOnWater, shownModel) : '') +
+      (partOn('hot') && state.warn.hot ? drawSafely(drawHeat, shownModel) : '') +
+      (partOn('dry') && state.warn.dry ? drawSafely(drawDryGround, shownModel) : ''),
     jb = partOn('jobs') ? drawSafely(houseNow) : '',
     wh = partOn('wheel') ? W : '',
     td =
@@ -16996,6 +17783,9 @@ const savedRaw = deviceStore.get(),
       ? [
           'best',
           'lake',
+          'water',
+          'hot',
+          'dry',
           'jobs',
           'uvd',
           'baro',
@@ -17014,10 +17804,19 @@ const savedRaw = deviceStore.get(),
             (k == 'nums' && !(savedRaw.fk > 1)) ||
             (!(savedRaw.fk > 2) && GROUPS_SHUT_AT_FIRST.includes(k)) ||
             (!(savedRaw.fk > 3) && SKY_ROW_KEYS.includes(k)) ||
-            // lake ice starts as one line: it opens when someone wants the detail
-            (!(savedRaw.fk > 4) && k == 'lake')
+            // a local status starts as one line: it opens when someone wants the detail
+            (!(savedRaw.fk > 4) && k == 'lake') ||
+            (!(savedRaw.fk > 5) && ['water', 'hot', 'dry'].includes(k))
         )
-      : (savedRaw.icons === false ? ['good'] : []).concat('nums', 'lake', GROUPS_SHUT_AT_FIRST, SKY_ROW_KEYS),
+      : (savedRaw.icons === false ? ['good'] : []).concat(
+          'nums',
+          'lake',
+          'water',
+          'hot',
+          'dry',
+          GROUPS_SHUT_AT_FIRST,
+          SKY_ROW_KEYS
+        ),
     act7: savedRaw.act7 !== false,
     job: cleanJob(savedRaw.job),
     done: savedRaw.done && typeof savedRaw.done == 'object' ? savedRaw.done : {},
@@ -17035,7 +17834,10 @@ const savedRaw = deviceStore.get(),
     warn: {
       ice: !savedRaw.warn || savedRaw.warn.ice !== false,
       air: !savedRaw.warn || savedRaw.warn.air !== false,
-      lake: !savedRaw.warn || savedRaw.warn.lake !== false
+      lake: !savedRaw.warn || savedRaw.warn.lake !== false,
+      water: !savedRaw.warn || savedRaw.warn.water !== false,
+      hot: !savedRaw.warn || savedRaw.warn.hot !== false,
+      dry: !savedRaw.warn || savedRaw.warn.dry !== false
     },
     rv: 'radar',
     wide: false,
@@ -17063,6 +17865,8 @@ if (Array.isArray(savedRaw.ord)) {
   if (!(savedRaw.fk > 2)) mv(['air', 'uv', 'amt', 'pop', 'temp', 'wind', 'press'], CHART_KEYS);
   if (!(savedRaw.fk > 3))
     mv(['moon', 'orbit', 'clouds', 'cal', 'sky'], ['clouds', 'moon', 'orbit', 'cal', 'sky']);
+  // My page follows the order of the tabs: the 7 days, then the radar. It used to start the other way round
+  if (!(savedRaw.fk > 5)) mv(['radar', 'seven', 'heat'], ['seven', 'heat', 'radar']);
 }
 state.ord = Array.isArray(savedRaw.ord)
   ? [...new Set(savedRaw.ord.filter(x => ALL_PART_KEYS.includes(x)))]
@@ -17122,7 +17926,7 @@ const placeNow = () => state.places[state.at],
       week2: state.week2,
       grid: state.grid,
       warn: state.warn,
-      fk: 5
+      fk: 6
     });
 const nowMs = () => (PREVIEW_SNAPSHOT ? PREVIEW_SNAPSHOT.now : Date.now());
 const pastNow = () => (PREVIEW_SNAPSHOT ? null : state.past[placeKey(placeNow())]);
@@ -17133,6 +17937,10 @@ const airForPlace = () => {
   // the lake ice estimate is wanted when its switch is on, or when an activity that is switched on needs the ice
   lakeIceShown = () => state.warn.lake,
   lakeIceWanted = () => state.warn.lake || activitiesShown(state.act).some(a => a.ice != null),
+  // on the water is worked out when its switch is on, or when an activity that is switched on goes by it
+  onWaterWanted = () => state.warn.water || activitiesShown(state.act).some(a => a.water),
+  // the past days are asked for by the lake ice estimate, on the water and dry ground
+  pastDaysWanted = () => lakeIceWanted() || onWaterWanted() || state.warn.dry,
   groundForPlace = () => {
     const g = state.gnd[placeKey(placeNow())];
     return g && (g.v || g.s) && nowMs() - g.at < 36 * 36e5 ? g : null;
@@ -17330,9 +18138,12 @@ function checkSides() {
       );
   }
   if (skiable(place) || thaws(place)) refreshSide(state.gnd, place, 6 * 36e5, fetchSnow);
-  // the days for the lake ice estimate, twice a day, and only while the forecast has a freezing hour in it
-  if (lakeIceWanted() && D0 && D0.hours.some(x => x.t <= 32))
-    refreshSide(state.lake, place, 12 * 36e5, fetchLakeDays);
+  // the past days, twice a day: for the lake ice estimate while the forecast has a freezing hour in it, and
+  // for on the water and dry ground all year. Days kept from before rain was asked for are asked for again
+  const kept = state.lake[placeKey(place)],
+    noRain = !!(kept && kept.days && kept.days.length && kept.days[0].et0 === undefined);
+  if ((lakeIceWanted() && D0 && D0.hours.some(x => x.t <= 32)) || onWaterWanted() || state.warn.dry)
+    refreshSide(state.lake, place, noRain ? 0 : 12 * 36e5, fetchLakeDays);
 }
 
 // the pictures come a few at a time, the one on screen first, and any that fails is asked for again. A gap
@@ -18084,6 +18895,24 @@ const BUTTON_TAPS = [
     d => d.do == 'update',
     (d, b, e) => {
       checkForUpdate(b.parentElement.querySelector('.msg'));
+    }
+  ],
+  [
+    d => d.do == 'statusoff',
+    (d, b, e) => {
+      askStatusOff(b);
+    }
+  ],
+  [
+    d => d.do == 'statusoff2',
+    (d, b, e) => {
+      if (state.warn[d.k]) flipSetting('w:' + d.k);
+    }
+  ],
+  [
+    d => d.do == 'statuskeep',
+    (d, b, e) => {
+      b.closest('.sto').innerHTML = statusOff(d.k).replace(/^<p class="sto">|<\/p>$/g, '');
     }
   ],
   [

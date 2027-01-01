@@ -356,6 +356,24 @@ const BUTTON_TAPS = [
     }
   ],
   [
+    d => d.do == 'statusoff',
+    (d, b, e) => {
+      askStatusOff(b);
+    }
+  ],
+  [
+    d => d.do == 'statusoff2',
+    (d, b, e) => {
+      if (state.warn[d.k]) flipSetting('w:' + d.k);
+    }
+  ],
+  [
+    d => d.do == 'statuskeep',
+    (d, b, e) => {
+      b.closest('.sto').innerHTML = statusOff(d.k).replace(/^<p class="sto">|<\/p>$/g, '');
+    }
+  ],
+  [
     d => d.do == 'sharelink',
     (d, b, e) => {
       shareAppLink(b.parentElement.querySelector('.msg'));

@@ -142,6 +142,34 @@ const ACTIVITIES = [
       '4.300M7 11.700l4.900.4"/>'
   },
   {
+    k: 'paddle',
+    n: 'Paddling',
+    s: 'Paddle',
+    f: [50, 95],
+    w: [0, 10],
+    g: 15,
+    p: 30,
+    r: 2,
+    water: true,
+    when: 'Only while the lakes are free of ice by the app’s estimate. Never in an hour with thunder.',
+    no: WATER_CAVEAT,
+    i: '<path d="M2.500 14.500c3-1.300 6.200-2 9.500-2s6.500.700 9.500 2c-3 2.300-6.200 3.500-9.500 3.500s-6.500-1.200-9.500-3.500ZM6.500 4.500l11 15M5.200 3.200l2.600 2.600M16.200 18.200l2.600 2.600"/>'
+  },
+  {
+    k: 'boat',
+    n: 'Boating',
+    s: 'Boat',
+    f: [50, 98],
+    w: [0, 15],
+    g: 20,
+    p: 30,
+    r: 2,
+    water: true,
+    when: 'Only while the lakes are free of ice by the app’s estimate. Never in an hour with thunder.',
+    no: WATER_CAVEAT,
+    i: '<path d="M3 13.500h18l-2.800 4.500H5.800ZM8 13.500V9h5l3.200 4.500M11 9V5.500M2.500 21c1.600-1 3.200-1 4.800 0s3.200 1 4.700 0 3.200-1 4.800 0 3.100 1 4.700 0"/>'
+  },
+  {
     k: 'ski',
     n: 'Skiing',
     s: 'Ski',

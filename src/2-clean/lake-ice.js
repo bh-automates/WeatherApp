@@ -15,7 +15,16 @@ function cleanLakeDays(j) {
       if (days.length) break;
       continue;
     }
-    days.push({ d: d.time[i], t: +t.toFixed(1), snow: Math.max(0, number((d.snowfall_sum || [])[i]) || 0) });
+    const rain = number((d.precipitation_sum || [])[i]),
+      et0 = number((d.et0_fao_evapotranspiration || [])[i]);
+    days.push({
+      d: d.time[i],
+      t: +t.toFixed(1),
+      snow: Math.max(0, number((d.snowfall_sum || [])[i]) || 0),
+      // rain and snow as water, and the day's evaporation, in inches. null where the service gave none
+      rain: rain == null || rain < 0 ? null : rain,
+      et0: et0 == null || et0 < 0 ? null : et0
+    });
   }
   if (days.length < 30) throw new Error('too few lake days');
   return { days };

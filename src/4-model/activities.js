@@ -96,6 +96,8 @@ function hourFits(model, a, x, air = 100) {
     const g = model.gnd && groundAt(model.gnd, x.ms, a.back);
     if (!g || g.now < a.snow || g.now < g.top * (1 - a.melt / 100)) return false;
   }
+  // on open water: not while the lakes are iced, and only as far as the wind ladder of On the water allows
+  if (a.water && !(model.water && model.water.rungs)) return false;
   // on the ice: only once the lake ice estimate has reached the inches asked for, with no thaw holding it back,
   // and never on a day from a forecast thaw on, because the estimate is today's and a thaw will set it back
   if (

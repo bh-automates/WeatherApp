@@ -549,8 +549,17 @@ function settingsSheet(msg = '') {
       settingsFold(
         'warn',
         'The app’s own warnings',
-        (on => (on.length == 3 ? 'All on' : on.join(', ') || 'Off'))(
-          [state.warn.ice && 'Ice', state.warn.air && 'Air', state.warn.lake && 'Lake ice'].filter(Boolean)
+        (on =>
+          on.length == 2 + LOCAL_STATUSES.length
+            ? 'All on'
+            : on.length > 3
+              ? `${on.length} on`
+              : on.join(', ') || 'Off')(
+          [
+            state.warn.ice && 'Ice',
+            state.warn.air && 'Air',
+            ...LOCAL_STATUSES.map(s => state.warn[s[0]] && s[1])
+          ].filter(Boolean)
         ),
         `<p>Official warnings always show, and always come first. These are the app’s own, worked out from the forecast.</p>` +
           switchButton('w:ice', state.warn.ice, 'Possible ice') +
@@ -561,7 +570,18 @@ function settingsSheet(msg = '') {
           switchButton('w:lake', state.warn.lake, 'Lake ice estimate') +
           (`<p>Under Best times outside in the cold months: how thick the ice on a small to average lake has grown, ` +
             `estimated from the last ${LAKE_ICE.daysBack} days of temperatures. It says stay off, or thick enough by ` +
-            `estimate, never safe. It can’t see one lake’s springs, current or depth, so measure before you go.</p>`)
+            `estimate, never safe. It can’t see one lake’s springs, current or depth, so measure before you go.</p>`) +
+          switchButton('w:water', state.warn.water, 'On the water') +
+          (`<p>Under Best times outside while the lakes are free of ice: what the wind allows today for paddling, a ` +
+            `small boat or a pontoon, and until when. Thunder takes everyone off. The wind limits are the app’s own ` +
+            `cautious choices, for a small to average lake.</p>`) +
+          switchButton('w:hot', state.warn.hot, 'Heat') +
+          (`<p>When some hour of the next day feels like ${degreesText(HEAT.showsFrom)} or hotter: the hours at each of ` +
+            `the weather service’s heat levels, and the best hours to be outside.</p>`) +
+          switchButton('w:dry', state.warn.dry, 'Dry ground') +
+          (`<p>In the growing season, when the ground is dry or soaked: the app’s own estimate from the rain and ` +
+            `evaporation of the last ${LAKE_ICE.daysBack} days, and whether rain that is coming will soak in.</p>` +
+            `<p>Each of these can also be turned off where it shows, at the bottom when it is opened.</p>`)
       ) +
       `
  `) +

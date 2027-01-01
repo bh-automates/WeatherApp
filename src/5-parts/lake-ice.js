@@ -141,7 +141,7 @@ function drawLakeIce(model) {
       lakeLadder(L) +
       `</div><div><p class="lil">Daily average temperature, last ${L.shown.length} days</p>${lakeDaysChart(L.shown)}` +
       `<ul class="liw">${say.why.map(w => `<li>${w}</li>`).join('')}</ul></div></div>` +
-      `<p class="cap">${LAKE_ICE_SMALL_PRINT}</p>`,
+      `<p class="cap">${LAKE_ICE_SMALL_PRINT}</p>${statusOff('lake')}`,
     say.bad ? `<b class="bad">${say.head}</b>` : say.head
   );
 }

@@ -142,7 +142,10 @@ function checkSides() {
       );
   }
   if (skiable(place) || thaws(place)) refreshSide(state.gnd, place, 6 * 36e5, fetchSnow);
-  // the days for the lake ice estimate, twice a day, and only while the forecast has a freezing hour in it
-  if (lakeIceWanted() && D0 && D0.hours.some(x => x.t <= 32))
-    refreshSide(state.lake, place, 12 * 36e5, fetchLakeDays);
+  // the past days, twice a day: for the lake ice estimate while the forecast has a freezing hour in it, and
+  // for on the water and dry ground all year. Days kept from before rain was asked for are asked for again
+  const kept = state.lake[placeKey(place)],
+    noRain = !!(kept && kept.days && kept.days.length && kept.days[0].et0 === undefined);
+  if ((lakeIceWanted() && D0 && D0.hours.some(x => x.t <= 32)) || onWaterWanted() || state.warn.dry)
+    refreshSide(state.lake, place, noRain ? 0 : 12 * 36e5, fetchLakeDays);
 }

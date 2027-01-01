@@ -49,6 +49,29 @@ function aboutOf(model, k, o) {
         `limits. ${o.icons ? 'The icons are everything that fits at some point that day. ' + icon + ' ' : ''}Change ` +
         `the limits in Settings, under Activities.`
     ],
+    water: () => [
+      'On the water',
+      `What the wind allows on a small to average lake today, from 6 AM to 9 PM: paddling with wind under ` +
+        `${ON_WATER_RUNGS[0].wind} mph and gusts under ${ON_WATER_RUNGS[0].gust}, a small boat under ${ON_WATER_RUNGS[1].wind} and ` +
+        `${ON_WATER_RUNGS[1].gust}, a pontoon or bigger under ${ON_WATER_RUNGS[2].wind} and ${ON_WATER_RUNGS[2].gust}. Those limits are ` +
+        `the app’s own cautious choices. An hour with thunder in the forecast takes everyone off. The water ` +
+        `temperature is an estimate: the average air temperature of the last ${ON_WATER.waterDays} days. It shows only ` +
+        `while the lake ice estimate has nothing to say.`
+    ],
+    hot: () => [
+      'Heat',
+      `Shows when some hour of the next day feels like ${degreesText(HEAT.showsFrom)} or hotter. The levels are the ` +
+        `National Weather Service’s heat index: caution from ${degreesText(HEAT_LEVELS[0].from)}, extreme caution from ` +
+        `${degreesText(HEAT_LEVELS[1].from)}, danger from ${degreesText(HEAT_LEVELS[2].from)}, extreme danger from ` +
+        `${degreesText(HEAT_LEVELS[3].from)}. The numbers are the weather service’s own “feels like”, measured in shade.`
+    ],
+    dry: () => [
+      'Dry ground',
+      `The app’s own estimate of how much water the top foot of open ground holds, from the rain and evaporation ` +
+        `of the last ${LAKE_ICE.daysBack} days. Think of a bucket that holds ${DRY_GROUND.holds} inches: rain fills it, and each ` +
+        `day’s drying takes some out, less as it empties. It shows when the bucket is under 40% full (dry), under ` +
+        `20% (hard and dry) or over 85% (soaked), in the growing season only.`
+    ],
     lake: () => [
       'Lake ice',
       `The app’s own estimate of how thick the ice on a small to average lake has grown, from the daily ` +
@@ -294,7 +317,7 @@ function sourcesOf(model, K, o) {
           [
             [
               on('lake') && model.lake,
-              'daily temperatures and snowfall of the last three months, for lake ice'
+              'daily temperatures, snowfall, rain and evaporation of the last three months, for lake ice, on the water and dry ground'
             ]
           ],
           `Computer weather models, through ${A('om')} (${A('by')}).`

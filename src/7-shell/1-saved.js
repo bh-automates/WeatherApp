@@ -52,6 +52,9 @@ const savedRaw = deviceStore.get(),
       ? [
           'best',
           'lake',
+          'water',
+          'hot',
+          'dry',
           'jobs',
           'uvd',
           'baro',
@@ -70,10 +73,19 @@ const savedRaw = deviceStore.get(),
             (k == 'nums' && !(savedRaw.fk > 1)) ||
             (!(savedRaw.fk > 2) && GROUPS_SHUT_AT_FIRST.includes(k)) ||
             (!(savedRaw.fk > 3) && SKY_ROW_KEYS.includes(k)) ||
-            // lake ice starts as one line: it opens when someone wants the detail
-            (!(savedRaw.fk > 4) && k == 'lake')
+            // a local status starts as one line: it opens when someone wants the detail
+            (!(savedRaw.fk > 4) && k == 'lake') ||
+            (!(savedRaw.fk > 5) && ['water', 'hot', 'dry'].includes(k))
         )
-      : (savedRaw.icons === false ? ['good'] : []).concat('nums', 'lake', GROUPS_SHUT_AT_FIRST, SKY_ROW_KEYS),
+      : (savedRaw.icons === false ? ['good'] : []).concat(
+          'nums',
+          'lake',
+          'water',
+          'hot',
+          'dry',
+          GROUPS_SHUT_AT_FIRST,
+          SKY_ROW_KEYS
+        ),
     act7: savedRaw.act7 !== false,
     job: cleanJob(savedRaw.job),
     done: savedRaw.done && typeof savedRaw.done == 'object' ? savedRaw.done : {},
@@ -91,7 +103,10 @@ const savedRaw = deviceStore.get(),
     warn: {
       ice: !savedRaw.warn || savedRaw.warn.ice !== false,
       air: !savedRaw.warn || savedRaw.warn.air !== false,
-      lake: !savedRaw.warn || savedRaw.warn.lake !== false
+      lake: !savedRaw.warn || savedRaw.warn.lake !== false,
+      water: !savedRaw.warn || savedRaw.warn.water !== false,
+      hot: !savedRaw.warn || savedRaw.warn.hot !== false,
+      dry: !savedRaw.warn || savedRaw.warn.dry !== false
     },
     rv: 'radar',
     wide: false,
@@ -119,6 +134,8 @@ if (Array.isArray(savedRaw.ord)) {
   if (!(savedRaw.fk > 2)) mv(['air', 'uv', 'amt', 'pop', 'temp', 'wind', 'press'], CHART_KEYS);
   if (!(savedRaw.fk > 3))
     mv(['moon', 'orbit', 'clouds', 'cal', 'sky'], ['clouds', 'moon', 'orbit', 'cal', 'sky']);
+  // My page follows the order of the tabs: the 7 days, then the radar. It used to start the other way round
+  if (!(savedRaw.fk > 5)) mv(['radar', 'seven', 'heat'], ['seven', 'heat', 'radar']);
 }
 state.ord = Array.isArray(savedRaw.ord)
   ? [...new Set(savedRaw.ord.filter(x => ALL_PART_KEYS.includes(x)))]
@@ -178,7 +195,7 @@ const placeNow = () => state.places[state.at],
       week2: state.week2,
       grid: state.grid,
       warn: state.warn,
-      fk: 5
+      fk: 6
     });
 const nowMs = () => (PREVIEW_SNAPSHOT ? PREVIEW_SNAPSHOT.now : Date.now());
 const pastNow = () => (PREVIEW_SNAPSHOT ? null : state.past[placeKey(placeNow())]);
@@ -189,6 +206,10 @@ const airForPlace = () => {
   // the lake ice estimate is wanted when its switch is on, or when an activity that is switched on needs the ice
   lakeIceShown = () => state.warn.lake,
   lakeIceWanted = () => state.warn.lake || activitiesShown(state.act).some(a => a.ice != null),
+  // on the water is worked out when its switch is on, or when an activity that is switched on goes by it
+  onWaterWanted = () => state.warn.water || activitiesShown(state.act).some(a => a.water),
+  // the past days are asked for by the lake ice estimate, on the water and dry ground
+  pastDaysWanted = () => lakeIceWanted() || onWaterWanted() || state.warn.dry,
   groundForPlace = () => {
     const g = state.gnd[placeKey(placeNow())];
     return g && (g.v || g.s) && nowMs() - g.at < 36 * 36e5 ? g : null;

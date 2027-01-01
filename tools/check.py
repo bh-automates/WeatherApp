@@ -97,8 +97,9 @@ UV_BY_HOUR = None                          # None: the UV index is 2 all day. Or
 
 def lake_days(url, weather=None):
     """Open-Meteo's answer to the lake ice request: one average temperature and one snowfall a day, for 92 days back and
-    7 ahead, in the place's own days. `weather` gives a day's average in Fahrenheit, or (average, inches of snow), from
-    how many days ago it was (0 is today, below 0 is ahead). With none: mild until two weeks ago, then 20 degrees, which
+    7 ahead, in the place's own days, with each day's rain and evaporation. `weather` gives a day's average in Fahrenheit,
+    or (average, inches of snow), or (average, snow, inches of rain, inches of evaporation), from how many days ago it
+    was (0 is today, below 0 is ahead). With none: mild until two weeks ago, then 20 degrees, which
     by the app's estimate is about 5 inches of ice."""
     weather = weather or (lambda ago: 45 if ago > 40 else 34 if ago > 14 else 20)
     query = parse_qs(urlparse(url).query)
@@ -108,11 +109,12 @@ def lake_days(url, weather=None):
         today = (NOW - dt.timedelta(hours=6)).date()
     back = int(query.get('past_days', ['92'])[0])
     days = [weather(ago) for ago in range(back, -7, -1)]
-    days = [d if isinstance(d, tuple) else (d, 0) for d in days]
+    days = [tuple(d) + (0, 0, 0.02)[len(d) - 1:] if isinstance(d, tuple) else (d, 0, 0, 0.02) for d in days]   # average, snow, rain, evaporation
     return {'timezone': 'America/Chicago', 'daily_units': {'temperature_2m_mean': '°F', 'snowfall_sum': 'inch'},
             'daily': {'time': [(today - dt.timedelta(days=ago)).isoformat() for ago in range(back, -7, -1)],
-                      'temperature_2m_max': [t + 6 for t, _ in days], 'temperature_2m_min': [t - 6 for t, _ in days],
-                      'temperature_2m_mean': [t for t, _ in days], 'snowfall_sum': [snow for _, snow in days]}}
+                      'temperature_2m_max': [d[0] + 6 for d in days], 'temperature_2m_min': [d[0] - 6 for d in days],
+                      'temperature_2m_mean': [d[0] for d in days], 'snowfall_sum': [d[1] for d in days],
+                      'precipitation_sum': [d[2] for d in days], 'et0_fao_evapotranspiration': [d[3] for d in days]}}
 
 
 def open_meteo(url):
@@ -1318,8 +1320,9 @@ class Checks:
         kept = pg.evaluate(read)
         pg.click('[data-do=settings]')
         pg.wait_for_timeout(300)
-        pg.evaluate(flip, 'Ice fishing')
-        pg.wait_for_timeout(300)
+        for other in ('Ice fishing', 'Paddling', 'Boating', 'On the water', 'Dry ground'):     # everything else that goes by the past days
+            pg.evaluate(flip, other)
+            pg.wait_for_timeout(200)
         pg.evaluate("settingsDialog().close()")
         pg.evaluate("localStorage.setItem('%s',JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('%s')),{lake:{}})))" % (KEY, KEY))
         before = net.lake_asks()
@@ -1327,7 +1330,7 @@ class Checks:
         self.settle(pg)
         unasked = net.lake_asks() - before
         gone = pg.evaluate("({fold:!!document.querySelector('[data-fold=lake]'),lake:shownModel.lake})")
-        self.ok('lake ice: its switch in Settings hides it and stays off, ice fishing still gets its estimate, and with both off the days are not asked for',
+        self.ok('lake ice: its switch in Settings hides it and stays off, ice fishing still gets its estimate, and with everything that uses the past days off they are not asked for',
                 (first, again, was, now) == (1, 0, 'true', 'false') and hidden['line'] is None and kept['line'] is None and kept['weather'] and kept['fishing'] and kept['inches'] == 5
                 and unasked == 0 and not gone['fold'] and gone['lake'] is None and not pg.errors,
                 f'asked {first} time(s) at first and {again} more on opening again; switch {was}>{now}; line after switching off "{hidden["line"]}", after opening again '
@@ -1465,6 +1468,184 @@ class Checks:
         self.ok('share this app: its button hands the link to the phone\'s share list, copies it where there is none, and writes it out when it can do neither', good,
                 f'{ {how: (g["label"], [x.get("url") for x in g["sent"]], g["copied"], g["said"]) for how, g in got.items()} }, errors {pg.errors[:1]}')
         pg.context.close()
+
+    def local_statuses(self):
+        """On the water, Heat and Dry ground: the lines under Best times outside that show only when they apply. Every
+        made-up day here can be worked out by hand from the tables in src/3-tables/statuses.js."""
+        zone = zoneinfo.ZoneInfo('America/Chicago')
+        real = globals()['NOW']
+        to_c = lambda f: (f - 32) / 1.8
+        kmh = lambda mph: mph * 1.609344
+
+        def hour_there(i):                                            # the hour of the day in Minnesota, i hours from now
+            return (NOW.astimezone(zone).hour + i) % 24
+
+        def summer(wind, feels=lambda h: 76, thunder=()):
+            """A warm week: `wind` gives (wind, gusts) in mph for an hour of the day, `feels` the weather service's feels-like."""
+            g = forecast()
+            g.update(temperature=series(lambda i: to_c(feels(hour_there(i)) - 1)), apparentTemperature=series(lambda i: to_c(feels(hour_there(i)))),
+                     dewpoint=series(lambda i: to_c(55)), skyCover=series(lambda i: 20), probabilityOfPrecipitation=series(lambda i: 40 if hour_there(i) in thunder else 5),
+                     windSpeed=series(lambda i: kmh(wind(hour_there(i))[0]), uom='wmoUnit:km_h-1'), windGust=series(lambda i: kmh(wind(hour_there(i))[1]), uom='wmoUnit:km_h-1'),
+                     weather=series(lambda i: [{'coverage': 'chance', 'weather': 'thunderstorms'}] if hour_there(i) in thunder else []),
+                     quantitativePrecipitation=series(lambda i: 0, step=6, uom='wmoUnit:mm'))
+            g.pop('snowfallAmount')
+            return g
+        steps = lambda h: (6, 9) if h < 12 else (12, 18) if h < 16 else (18, 26)          # calm morning, breezy afternoon, windy evening
+        mild = lambda ago: (74, 0, 0.3 if ago % 4 == 0 else 0, 0.18)                       # a summer with rain every fourth day: the ground stays moist
+        read = r"""(()=>{const line=k=>{const b=document.querySelector('[data-fold='+k+']');return b?b.innerText.replace(/\s+/g,' ').replace(/^(On the water|Heat|Dry ground|Lake ice) /,''):null},
+            M=shownModel,paddle=ACTIVITIES.find(a=>a.k=='paddle'),fits=a=>M.H.some(x=>hourFits(M,a,x));
+            return{water:line('water'),hot:line('hot'),dry:line('dry'),lake:line('lake'),
+              rungs:M.water?M.water.rungs.map(r=>[r.now,r.from,r.until]):null,temp:M.water?M.water.water:null,
+              levels:M.hot?M.hot.levels.map(L=>L.spans.map(s=>[M.hot.hours[s[0]].h,(M.hot.hours[s[1]-1].h+1)%24])):null,top:M.hot?[M.hot.top,M.hot.peak.h]:null,
+              full:M.dry?Math.round(M.dry.full*1000)/1000:null,paddling:fits(paddle),paddlingWeather:fits({...paddle,water:false})}})()"""
+
+        def look(net, hour, saved=None):
+            """Open the 24 hours tab as if it were `hour` o'clock in Minnesota. `net` makes the services once the clock is
+            set, because a made-up forecast is written in hours from now."""
+            globals()['NOW'] = real.astimezone(zone).replace(hour=hour).astimezone(dt.timezone.utc)
+            pg = self.page(net(), saved=saved or {'places': [PLACE], 'at': 0}, fixed=NOW + dt.timedelta(minutes=20), touch=True)
+            self.settle(pg)
+            return pg
+        try:
+            # ---- on the water
+            wrong = []
+            days = {'calm morning, breezy afternoon, windy evening, at 9 AM': (lambda: summer(steps), mild, 9, 'paddling until noon', [[True, 9, 12], [True, 9, 16], [True, 9, None]], 74, True),
+                    'the same day with thunder from 5 to 7 PM': (lambda: summer(steps, thunder=(17, 18)), mild, 9, 'paddling until noon', [[True, 9, 12], [True, 9, 16], [True, 9, 17]], 74, True),
+                    'the same day at 1 PM': (lambda: summer(steps), mild, 13, 'small boats until 4p', [[False, None, None], [True, 13, 16], [True, 13, None]], 74, True),
+                    'a steady 12 mph with gusts of 13, where the wind alone rules out paddling': (lambda: summer(lambda h: (12, 13)), mild, 9, 'small boats all day', [[False, None, None], [True, 9, None], [True, 9, None]], 74, False),
+                    '8 mph with gusts of 17, where the gusts alone rule it out': (lambda: summer(lambda h: (8, 17)), mild, 9, 'small boats all day', [[False, None, None], [True, 9, None], [True, 9, None]], 74, False),
+                    'a gale all day': (lambda: summer(lambda h: (25, 40)), mild, 9, 'too windy', [[False, None, None]] * 3, 74, False),
+                    'the same calm day at 9 PM, when the day is over': (lambda: summer(steps), mild, 21, 'tomorrow, paddling until noon', [[True, 6, 12], [True, 6, 16], [True, 6, None]], 74, True),
+                    'a warm week three weeks after the ice went out': (lambda: summer(steps), lambda ago: (30 if ago > 20 else 56, 0, 0, 0.1), 9, None, None, None, False),
+                    'a warm week whose past days did not come': (lambda: summer(steps), 'down', 9, 'paddling until noon', [[True, 9, 12], [True, 9, 16], [True, 9, None]], None, True)}
+            for name, (grid, past, hour, line, rungs, temp, paddling) in days.items():
+                pg = look(lambda: Net(grid=grid(), lake=past), hour)
+                got = pg.evaluate(read)
+                # paddling's own weather limits must suit some hour, or "not offered" proves nothing. In the gale they can't
+                if (got['water'], got['rungs'], got['temp'], got['paddling']) != (line, rungs, temp, paddling) or got['paddlingWeather'] != ('rule' not in name and 'gale' not in name) or pg.errors:
+                    wrong.append(f'{name}: says "{got["water"]}", rungs {got["rungs"]}, water {got["temp"]}, paddling offered {got["paddling"]} '
+                                 f'(an hour of weather for it: {got["paddlingWeather"]}), errors {pg.errors[:1]}')
+                pg.context.close()
+            pg = look(lambda: Net(), 9)                                       # the usual cold week: lake ice speaks, the water does not
+            cold = pg.evaluate(read)
+            pg.context.close()
+            self.ok('on the water: nine made-up days give the windows worked out by hand, thunder ends them, it waits a month after ice-out, and it is quiet in the cold',
+                    not wrong and cold['water'] is None and cold['lake'] is not None and not cold['paddling'], '; '.join(wrong[:2]) or f'cold week: {cold}')
+
+            # ---- heat: feels like 91 at 5 AM, 103 or more from 10 AM to 9 PM, 112 at 2 PM
+            hot = [96, 95, 94, 93, 92, 91, 92, 95, 99, 102, 105, 108, 110, 111, 112, 112, 112, 111, 109, 107, 104, 102, 100, 98]
+            calm = lambda h: (5, 8)
+            wrong = []
+            for name, feels, hour, line, levels, top in (
+                    ('a desert day at 8 AM', lambda h: hot[h], 8, 'dangerous 10a to 9p', [[], [[8, 10], [21, 8]], [[10, 21]], []], [112, 14]),
+                    ('the same day at 3 PM', lambda h: hot[h], 15, 'dangerous until 9p', [[], [[21, 10]], [[15, 21], [10, 15]], []], [112, 15]),
+                    ('93 in the afternoon', lambda h: 93 if 12 <= h < 18 else 84, 9, 'hot noon to 6p', [[[9, 12], [18, 9]], [[12, 18]], [], []], [93, 12]),
+                    ('89 at most', lambda h: 89 if 12 <= h < 18 else 70, 9, None, None, None)):
+                pg = look(lambda: Net(grid=summer(calm, feels), lake=mild), hour)
+                got = pg.evaluate(read)
+                if (got['hot'], got['levels'], got['top']) != (line, levels, top) or pg.errors:
+                    wrong.append(f'{name}: says "{got["hot"]}", hours at each level {got["levels"]}, top {got["top"]}, errors {pg.errors[:1]}')
+                pg.context.close()
+            self.ok('heat: the hours at each of the weather service\'s levels come out as on the made-up days, and it says nothing under 90 degrees', not wrong, '; '.join(wrong[:2]))
+
+            # ---- dry ground: 2 inches of rain fill the bucket, each later day at 0.2 inches of drying leaves nine tenths: 1.8 x 0.9^days, out of 2
+            wrong = []
+            for name, past, line, full in (
+                    ('2 in of rain 10 days ago, none since: 1.8 x 0.9^10 = 0.63 in, 31% full', lambda ago: (75, 0, 2 if ago == 10 else 0, 0.2), 'dry, 10 days since a soaking', round(1.8 * 0.9 ** 10 / 2, 3)),
+                    ('16 days ago: 1.8 x 0.9^16 = 0.33 in, 17% full', lambda ago: (75, 0, 2 if ago == 16 else 0, 0.2), 'hard, 16 days since a soaking', round(1.8 * 0.9 ** 16 / 2, 3)),
+                    ('6 days ago: 48% full is only drying, so it says nothing', lambda ago: (75, 0, 2 if ago == 6 else 0, 0.2), None, round(1.8 * 0.9 ** 6 / 2, 3)),
+                    ('1.2 in yesterday and today: full, less a day of drying, 90%', lambda ago: (70, 0, 1.2 if ago in (0, 1) else 0, 0.2), 'soaked after 2.4 in of rain', 0.9),
+                    ('the same dry spell with a frost last week', lambda ago: (30 if ago == 5 else 75, 0, 2 if ago == 10 else 0, 0.2), None, None),
+                    ('days that came without rain or evaporation', lambda ago: (75, 0, None, None), None, None)):
+                pg = look(lambda: Net(grid=summer(calm), lake=past), 9)
+                got = pg.evaluate(read)
+                if (got['dry'], got['full']) != (line, full) or pg.errors:
+                    wrong.append(f'{name}: says "{got["dry"]}", {got["full"]} full, expected "{line}", {full}; errors {pg.errors[:1]}')
+                pg.context.close()
+            self.ok('dry ground: the bucket is as full as worked out by hand, it speaks when dry, hard or soaked, and not in the cold or without rain figures', not wrong, '; '.join(wrong[:2]))
+
+            # ---- each can be turned off where it shows, in two taps, and Settings says the same
+            pg = look(lambda: Net(grid=summer(steps, lambda h: hot[h]), lake=lambda ago: (80, 0, 2 if ago == 10 else 0, 0.2)), 9)
+            first = pg.evaluate(read)
+            steps_taken = []
+            tap = "sel=>{const e=document.querySelector(sel);if(e)e.click();return !!e}"      # a tap that says when there was nothing to tap
+            for k, name in (('water', 'On the water'), ('hot', 'Heat'), ('dry', 'Dry ground')):
+                pg.evaluate(tap, f'[data-fold={k}]')
+                pg.wait_for_timeout(200)
+                pg.evaluate(tap, f'.sto [data-do=statusoff][data-k={k}]')
+                pg.wait_for_timeout(150)
+                asked = pg.evaluate(f"(()=>{{const b=document.querySelector('[data-fold={k}]');return b&&state.warn.{k}?b.closest('.fs').querySelector('.sto').innerText:''}})()")
+                pg.evaluate(tap, f'.sto [data-do=statuskeep][data-k={k}]')
+                kept = pg.evaluate(f"!!document.querySelector('[data-fold={k}]')&&state.warn.{k}&&!!document.querySelector('.sto [data-do=statusoff][data-k={k}]')")
+                pg.evaluate(tap, f'.sto [data-do=statusoff][data-k={k}]')
+                pg.evaluate(tap, f'.sto [data-do=statusoff2][data-k={k}]')
+                pg.wait_for_timeout(300)
+                gone = pg.evaluate(f"!document.querySelector('[data-fold={k}]')&&state.warn.{k}===false&&JSON.parse(localStorage.getItem('{KEY}')).warn.{k}===false")
+                steps_taken.append((name, f'Turn off {name}?' in asked and 'Settings' in asked, kept, gone))
+            pg.click('[data-do=settings]')
+            pg.wait_for_timeout(300)
+            switches = pg.evaluate("Object.fromEntries([...settingsDialog().querySelectorAll('button[data-sw^=\"w:\"]')].map(b=>[b.querySelector('span').textContent,b.getAttribute('aria-checked')]))")
+            pg.evaluate("[...settingsDialog().querySelectorAll('button[data-sw]')].find(b=>b.dataset.sw=='w:hot').click()")
+            pg.wait_for_timeout(300)
+            pg.evaluate("settingsDialog().close()")
+            pg.wait_for_timeout(300)
+            back = pg.evaluate(read)
+            self.ok('a local status is turned off where it shows in two taps, the first saying where it comes back, and its switch in Settings turns it on again',
+                    all(v is not None for v in (first['water'], first['hot'], first['dry'])) and all(a and b and c for _, a, b, c in steps_taken)
+                    and [switches.get(n) for n in ('On the water', 'Heat', 'Dry ground', 'Lake ice estimate')] == ['false', 'false', 'false', 'true']
+                    and back['hot'] is not None and back['water'] is None and not pg.errors,
+                    f'at first {first["water"]} | {first["hot"]} | {first["dry"]}; asked, kept, gone: {steps_taken}; switches {switches}; heat back on: {back["hot"]}; errors {pg.errors[:1]}')
+            pg.context.close()
+
+            # ---- they fit: all three opened, on each screen shape, light and dark
+            fits = r"""(()=>{const out=[];for(const b of document.querySelectorAll('[data-fold=water],[data-fold=hot],[data-fold=dry]')){const f=b.closest('.fs'),box=f.getBoundingClientRect();
+                for(const e of f.querySelectorAll('.rg > *, .jb span > *, .liw li, .cap, .lil, .stsc span, h3 span'))if(e.scrollWidth>e.clientWidth+1)out.push('"'+e.textContent.slice(0,24)+'" is cut off');
+                for(const e of f.querySelectorAll('.stc, .lad, .stsc, .stc text')){const r=e.getBoundingClientRect();if(r.right>box.right+1||r.left<box.left-1)out.push(b.dataset.fold+': '+e.tagName+' "'+e.textContent.slice(0,12)+'" runs outside')}
+                const c=f.querySelector('.stc');if(c&&c.getBoundingClientRect().width>560)out.push(b.dataset.fold+': its chart is stretched')}
+                return{out,folds:document.querySelectorAll('[data-fold=water] ~ .fb, .fs .stc').length,wide:document.documentElement.scrollWidth-innerWidth}})()"""
+            bad = []
+            for w, h in ((390, 844), (844, 390), (1440, 900), (320, 568)):
+                for dark in ('light', 'dark'):
+                    pg = look(lambda: Net(grid=summer(steps, lambda h: hot[h], thunder=(17, 18)), lake=lambda ago: (80, 0, 2 if ago == 10 else 0.8 if ago == -2 else 0, 0.2)), 9,
+                              saved={'places': [PLACE], 'at': 0, 'look': dark})
+                    pg.set_viewport_size({'width': w, 'height': h})
+                    pg.reload()
+                    self.settle(pg, 1800)
+                    for k in ('water', 'hot', 'dry'):
+                        pg.evaluate(f"document.querySelector('[data-fold={k}]').click()")
+                        pg.wait_for_timeout(200)
+                    m = pg.evaluate(fits)
+                    if m['out'] or m['wide'] > 0 or m['folds'] != 3 or pg.errors:
+                        bad.append(f'{w}x{h} {dark}: {m["out"][:2]}, page {m["wide"]}px too wide, {m["folds"]} charts drawn, errors {pg.errors[:1]}')
+                    pg.context.close()
+            self.ok('the local statuses, all three opened, fit every screen shape in light and dark', not bad, '; '.join(bad[:3]))
+        finally:
+            globals()['NOW'] = real
+
+    def my_page_follows_the_tabs(self):
+        """My page starts in the order of the tabs: 24 hours, 5 days, 7 days, radar, sky. Someone whose saved order is
+        still the old starting order, with the radar before the 7 days, is moved to the new one. An order someone made is kept."""
+        order = "(()=>({ord:state.ord,tabs:state.ord.map(k=>PARTS.find(p=>p[0]==k)[2])}))()"
+        pg = self.page(Net(), fixed=NOW + dt.timedelta(minutes=20), touch=True)
+        self.settle(pg)
+        new = pg.evaluate(order)
+        keys = pg.evaluate("ALL_PART_KEYS")
+        pg.context.close()
+        before = [k for k in keys if k not in ('water', 'hot', 'dry', 'radar')]
+        before.insert(before.index('seven'), 'radar')                                       # how it started until now
+        pg = self.page(Net(), saved={'places': [PLACE], 'at': 0, 'fk': 5, 'ord': before}, fixed=NOW + dt.timedelta(minutes=20), touch=True)
+        self.settle(pg)
+        moved = pg.evaluate(order)
+        pg.context.close()
+        own = ['radar'] + [k for k in before if k != 'radar']                                 # someone put the radar first
+        pg = self.page(Net(), saved={'places': [PLACE], 'at': 0, 'fk': 5, 'ord': own}, fixed=NOW + dt.timedelta(minutes=20), touch=True)
+        self.settle(pg)
+        kept = pg.evaluate(order)
+        pg.context.close()
+        self.ok('My page starts in the order of the tabs, an old starting order is moved to it, and an order someone made is kept',
+                new['tabs'] == sorted(new['tabs']) and moved['ord'] == new['ord'] and kept['ord'][0] == 'radar'
+                and [k for k in kept['ord'] if k not in ('water', 'hot', 'dry')] == own,
+                f'new: tabs {new["tabs"]}; moved: {moved["ord"][:22]}; kept starts {kept["ord"][:3]}')
 
     def chart_scales_and_marks(self):
         """The 96-hour charts on 5 days. Each has a strip down its left for a scale, so a reader can tell what the top and
@@ -1622,6 +1803,8 @@ def main():
             c.lake_ice()
             c.winter_activities()
             c.share_this_app()
+            c.local_statuses()
+            c.my_page_follows_the_tabs()
             c.taps()
             c.fourteen_days()
             c.seven_days_on_my_page()

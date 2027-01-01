@@ -20,6 +20,7 @@ The share picture and the tour are built from these same parts. Each part's look
 | `activities.js` | Best times outside |
 | `app-link.js` | Settings, Share this app: the QR code on its white tile, the address, the one button and the install steps |
 | `lake-ice.js` | Lake ice: its one line, the ladder, the last 30 days and the reasons |
+| `statuses.js` | On the water, Heat and Dry ground: each one's line, ladder or scale, chart and reasons, and the two-tap "Turn this off" that lake ice uses too |
 | `house-jobs.js` | Around the house |
 | `air.js` | Air quality |
 | `uv.js` | UV |

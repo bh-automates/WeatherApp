@@ -44,6 +44,18 @@ function myPage(L, o) {
       const g = lakeIceShown() ? drawLakeIce(shownModel) : '';
       return g && `<section class="gds">${g}</section>`;
     },
+    water: () => {
+      const g = state.warn.water ? drawOnWater(shownModel) : '';
+      return g && `<section class="gds">${g}</section>`;
+    },
+    hot: () => {
+      const g = state.warn.hot ? drawHeat(shownModel) : '';
+      return g && `<section class="gds">${g}</section>`;
+    },
+    dry: () => {
+      const g = state.warn.dry ? drawDryGround(shownModel) : '';
+      return g && `<section class="gds">${g}</section>`;
+    },
     jobs: () => {
       const g = houseNow();
       return g && `<section class="gds">${g}</section>`;
@@ -116,6 +128,21 @@ function prepareModel(place, src) {
       ? lakeIceOf(state.lake[placeKey(place)], inTimeZone(src.tz)(nowMs()).d)
       : null;
     shownModel.lakeErr = !shownModel.lake && lakeIceWanted() && !!(state.lake[placeKey(place)] || {}).err;
+    // the other local statuses. One that fails to work out says nothing: it never takes the tab with it
+    const quietly = f => {
+      try {
+        return f();
+      } catch {
+        return null;
+      }
+    };
+    shownModel.water = onWaterWanted()
+      ? quietly(() => onWaterOf(shownModel, state.lake[placeKey(place)], inTimeZone(src.tz)(nowMs()).d))
+      : null;
+    shownModel.hot = state.warn.hot ? quietly(() => heatOf(shownModel)) : null;
+    shownModel.dry = state.warn.dry
+      ? quietly(() => dryGroundOf(state.lake[placeKey(place)], inTimeZone(src.tz)(nowMs()).d))
+      : null;
     shownModel.airErr = !airForPlace() && !!(state.air[placeKey(place)] || {}).err;
     shownModel.gndErr = !shownModel.gnd && skiable(place) && !!(state.gnd[placeKey(place)] || {}).err;
     sideDataFor(place);
@@ -262,10 +289,13 @@ function tabPieces(kit) {
     say = some ? sayI(state.tab) : sayI(state.tab).replace(/<button[^]*<\/button>/, ''),
     inf = h => withInfo(h, state.tab, L != 'phone'),
     only = h => (some ? h : emptyPageNote(state.tab));
-  // lake ice sits right under Best times outside on every shape of screen, so it travels with it
+  // the local statuses sit right under Best times outside on every shape of screen, so they travel with it
   const gd =
       (partOn('doing') ? drawSafely(drawBestTimesAhead, shownModel, state.act) : '') +
-      (partOn('lake') && lakeIceShown() ? drawSafely(drawLakeIce, shownModel) : ''),
+      (partOn('lake') && lakeIceShown() ? drawSafely(drawLakeIce, shownModel) : '') +
+      (partOn('water') && state.warn.water ? drawSafely(drawOnWater, shownModel) : '') +
+      (partOn('hot') && state.warn.hot ? drawSafely(drawHeat, shownModel) : '') +
+      (partOn('dry') && state.warn.dry ? drawSafely(drawDryGround, shownModel) : ''),
     jb = partOn('jobs') ? drawSafely(houseNow) : '',
     wh = partOn('wheel') ? W : '',
     td =
