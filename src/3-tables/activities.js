@@ -142,6 +142,36 @@ const ACTIVITIES = [
       '4.300M7 11.700l4.900.4"/>'
   },
   {
+    k: 'surfing',
+    n: 'Surfing',
+    s: 'Surfing',
+    f: [45, 100],
+    w: [0, 18],
+    g: 28,
+    p: 50,
+    r: 2,
+    coast: true,
+    wave: [2, 8],
+    when: 'Only on a coast, with waves from 2 to 8 ft and no surf or rip current warning.',
+    no: WATER_CAVEAT,
+    i: '<path d="M4.500 19.500C9 19 15.500 13.500 19.500 4.500 12 6.500 5.500 12.500 4.500 19.500ZM9 15l6.500-6.500M2 21.500c1.700-1 3.300-1 5 0s3.300 1 5 0"/>'
+  },
+  {
+    k: 'beach',
+    n: 'Beach day',
+    s: 'Beach',
+    f: [70, 98],
+    w: [0, 15],
+    g: 22,
+    p: 20,
+    r: 2,
+    coast: true,
+    wave: [0, 6],
+    when: 'Only on a coast, with waves under 6 ft and no surf or rip current warning.',
+    no: WATER_CAVEAT,
+    i: '<path d="M12 21V9M3.500 11C4.500 6 8 3 12 3s7.500 3 8.500 8c-1.500-1.500-3-1.500-4.200 0-1.300-1.500-2.900-1.500-4.300 0-1.400-1.500-3-1.500-4.300 0-1.200-1.500-2.700-1.500-4.200 0ZM5 21h14"/>'
+  },
+  {
     k: 'paddle',
     n: 'Paddling',
     s: 'Paddle',

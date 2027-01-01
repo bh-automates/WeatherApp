@@ -13,6 +13,7 @@ Nothing here draws. A formula belongs here, not in a part.
 | `astronomy.js` | Where the Sun, Moon, planets and stars are |
 | `activities.js` | Which hours suit each activity |
 | `lake-ice.js` | How thick the lake ice has grown by estimate, whether a thaw holds it back, and which rung of the ladder it has reached |
+| `coast.js` | Tides and surf for now: the next high and low, the waves and water, beach warnings in force, and each day for the 5 days tab |
 | `statuses.js` | On the water (what the wind allows, and until when), Heat (the hours at each level), Dry ground (how full the bucket is) |
 | `house-jobs.js` | Which house and yard jobs are due, and when |
 | `own-items.js` | The same for a reader's own activities and jobs, and the sentences that describe them |

@@ -44,6 +44,14 @@ function myPage(L, o) {
       const g = lakeIceShown() ? drawLakeIce(shownModel) : '';
       return g && `<section class="gds">${g}</section>`;
     },
+    coast: () => {
+      const g = state.warn.coast ? drawCoast(shownModel) : '';
+      return g && `<section class="gds">${g}</section>`;
+    },
+    tides: () => {
+      const g = state.warn.coast ? drawTideDays(shownModel) : '';
+      return g && `<section class="gds">${g}</section>`;
+    },
     water: () => {
       const g = state.warn.water ? drawOnWater(shownModel) : '';
       return g && `<section class="gds">${g}</section>`;
@@ -140,6 +148,9 @@ function prepareModel(place, src) {
       ? quietly(() => onWaterOf(shownModel, state.lake[placeKey(place)], inTimeZone(src.tz)(nowMs()).d))
       : null;
     shownModel.hot = state.warn.hot ? quietly(() => heatOf(shownModel)) : null;
+    shownModel.coast = coastWanted()
+      ? quietly(() => coastOf(state.coast[placeKey(place)], nowMs(), src.tz, alertsNow()))
+      : null;
     shownModel.dry = state.warn.dry
       ? quietly(() => dryGroundOf(state.lake[placeKey(place)], inTimeZone(src.tz)(nowMs()).d))
       : null;
@@ -293,6 +304,7 @@ function tabPieces(kit) {
   const gd =
       (partOn('doing') ? drawSafely(drawBestTimesAhead, shownModel, state.act) : '') +
       (partOn('lake') && lakeIceShown() ? drawSafely(drawLakeIce, shownModel) : '') +
+      (partOn('coast') && state.warn.coast ? drawSafely(drawCoast, shownModel) : '') +
       (partOn('water') && state.warn.water ? drawSafely(drawOnWater, shownModel) : '') +
       (partOn('hot') && state.warn.hot ? drawSafely(drawHeat, shownModel) : '') +
       (partOn('dry') && state.warn.dry ? drawSafely(drawDryGround, shownModel) : ''),
@@ -311,9 +323,11 @@ function tabPieces(kit) {
           .map(x => drawSafely(x[1], shownModel))
           .join('')
       ),
-    fv = partOn('five')
-      ? drawSafely(drawFiveDays, shownModel, drawSafely(dayIcons, shownModel, state.act))
-      : '',
+    // the tides by day stand right under the five days on every shape of screen
+    fv =
+      (partOn('five')
+        ? drawSafely(drawFiveDays, shownModel, drawSafely(dayIcons, shownModel, state.act))
+        : '') + (partOn('tides') && state.warn.coast ? drawSafely(drawTideDays, shownModel) : ''),
     cv = (w, h, s) => drawSafely(drawCurves, shownModel, w, h, s, CHART_KEYS.filter(partOn), 1),
     sv = (x => (x && L != 'desk' ? inf(x) : x))(
       (partOn('seven')

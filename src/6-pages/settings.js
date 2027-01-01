@@ -571,6 +571,9 @@ function settingsSheet(msg = '') {
           (`<p>Under Best times outside in the cold months: how thick the ice on a small to average lake has grown, ` +
             `estimated from the last ${LAKE_ICE.daysBack} days of temperatures. It says stay off, or thick enough by ` +
             `estimate, never safe. It can’t see one lake’s springs, current or depth, so measure before you go.</p>`) +
+          switchButton('w:coast', state.warn.coast, 'Tides and surf') +
+          (`<p>For a place within ${COAST.within} miles of a NOAA tide station: the next high and low tide, the waves and the ` +
+            `water temperature under Best times outside, and each day’s tides on the 5 days tab.</p>`) +
           switchButton('w:water', state.warn.water, 'On the water') +
           (`<p>Under Best times outside while the lakes are free of ice: what the wind allows today for paddling, a ` +
             `small boat or a pontoon, and until when. Thunder takes everyone off. The wind limits are the app’s own ` +

@@ -96,6 +96,12 @@ function hourFits(model, a, x, air = 100) {
     const g = model.gnd && groundAt(model.gnd, x.ms, a.back);
     if (!g || g.now < a.snow || g.now < g.top * (1 - a.melt / 100)) return false;
   }
+  // on a coast: only where tides and surf has something to say, within the activity's own wave heights, and
+  // never while the weather service has a beach warning out
+  if (a.coast) {
+    const wave = model.coast ? model.coast.waveAt[x.ms] : null;
+    if (wave == null || model.coast.beach.length || wave < a.wave[0] || wave > a.wave[1]) return false;
+  }
   // on open water: not while the lakes are iced, and only as far as the wind ladder of On the water allows
   if (a.water && !(model.water && model.water.rungs)) return false;
   // on the ice: only once the lake ice estimate has reached the inches asked for, with no thaw holding it back,

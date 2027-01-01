@@ -26,6 +26,7 @@ async function refresh() {
       state.air,
       state.gnd,
       state.lake,
+      state.coast,
       state.obs,
       state.past,
       state.met,
@@ -77,7 +78,9 @@ async function refreshSide(o, place, age, f) {
                       ? 'p'
                       : o == state.lake
                         ? 'l'
-                        : 'o') + key,
+                        : o == state.coast
+                          ? 'k'
+                          : 'o') + key,
     c = o[key];
   if (asked[n] || (c && nowMs() - Math.max(c.at || 0, c.err || 0) < (c.err > (c.at || 0) ? 5 * 6e4 : age)))
     return;
@@ -144,6 +147,14 @@ function checkSides() {
   if (skiable(place) || thaws(place)) refreshSide(state.gnd, place, 6 * 36e5, fetchSnow);
   // the past days, twice a day: for the lake ice estimate while the forecast has a freezing hour in it, and
   // for on the water and dry ground all year. Days kept from before rain was asked for are asked for again
+  // tides and surf every three hours for a coast place. A place with no sea near it is asked about once a week
+  if (coastWanted())
+    refreshSide(
+      state.coast,
+      place,
+      (state.coast[placeKey(place)] || {}).none ? 7 * 864e5 : 3 * 36e5,
+      fetchCoast
+    );
   const kept = state.lake[placeKey(place)],
     noRain = !!(kept && kept.days && kept.days.length && kept.days[0].et0 === undefined);
   if ((lakeIceWanted() && D0 && D0.hours.some(x => x.t <= 32)) || onWaterWanted() || state.warn.dry)

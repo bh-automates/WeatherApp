@@ -5112,6 +5112,80 @@ main:not(.v2) .grid.g14.far thead th[scope] span {
   margin: 0;
   font-weight: 400;
 }
+/* tides and surf: the tide curve, the three facts under it, and the tides by day on the 5 days tab */
+.stc .tdl {
+  fill: none;
+  stroke: var(--r3);
+  stroke-width: 2.2;
+}
+.stc .tdf {
+  fill: var(--r2);
+  opacity: 0.18;
+}
+.stc .nw {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+.stf {
+  margin: 10px 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.stf div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 8px 10px;
+  font-size: 15px;
+}
+.stf div + div {
+  border-top: 1px solid var(--line);
+}
+.stf u {
+  text-decoration: none;
+  color: var(--mid);
+  text-align: right;
+}
+.stf .bad span,
+.stf .bad u {
+  color: var(--stay);
+  font-weight: 700;
+}
+.tdr {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px 6px;
+  padding: 9px 0;
+  font-size: 14px;
+}
+.tdr + .tdr {
+  border-top: 1px solid var(--line);
+}
+.tdr b {
+  grid-column: 1 / 3;
+}
+.tdr u {
+  grid-column: 3 / 5;
+  text-align: right;
+  text-decoration: none;
+  color: var(--mid);
+}
+.tdr span {
+  font-weight: 700;
+}
+.tdr i,
+.tdr small {
+  display: block;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 12.5px;
+  color: var(--mid);
+}
+.desk .tdd {
+  max-width: 520px;
+}
 </style></head>
 <body><div id="app"></div><dialog id="set" aria-label="Settings"></dialog>
 <script>
@@ -5203,6 +5277,42 @@ const stationLookups = {},
         delete stationLookups[placeKey(place)];
         throw e;
       }));
+
+// ---- tides and surf for a coast place, in one go: Open-Meteo's marine forecast, then NOAA's tide predictions.
+// A place with no waves near it is not on a coast and is not asked about again for a week. The list of tide
+// stations is 2 MB, so it is asked for once for a place, and only for a place that has waves ----
+async function fetchCoast(place, now) {
+  const kept = state.coast[placeKey(place)] || {},
+    surf = cleanSurf(
+      await getJson(
+        `https://marine-api.open-meteo.com/v1/marine?latitude=${place.lat.toFixed(2)}&longitude=${place.lon.toFixed(2)}` +
+          `&hourly=wave_height,wave_period,wave_direction,sea_surface_temperature&length_unit=imperial` +
+          `&temperature_unit=fahrenheit&forecast_days=${COAST.surfDays}&timeformat=unixtime`
+      )
+    );
+  if (!surf.length) return { none: true };
+  const station =
+    kept.station ||
+    nearestTideStation(
+      await getJson(
+        'https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=tidepredictions'
+      ),
+      place
+    );
+  if (!station) return { none: true };
+  const from = new Date(now - 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+  return {
+    station,
+    surf,
+    tides: cleanTides(
+      await getJson(
+        `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&application=WeatherApp` +
+          `&begin_date=${from}&range=${24 * COAST.tideDays}&datum=MLLW&station=${station.id}&time_zone=gmt&units=english` +
+          `&interval=hilo&format=json`
+      )
+    )
+  };
+}
 
 // weather.gov gives each place the address of its forecast. That address is asked for once and kept for a
 // week, which halves the requests for a forecast.
@@ -5686,6 +5796,55 @@ const alertList = j => {
     (a, b) => r(b) - r(a) || (a.sev < 0 ? 9 : a.sev) - (b.sev < 0 ? 9 : b.sev) || a.ends - b.ends
   );
 };
+
+// ---- tidy the marine forecast, the list of tide stations and the tide predictions ----
+// a number, or null for anything else. NOAA writes its numbers as text
+const coastNumber = v => (v == null || v === '' || !isFinite(+v) ? null : +v);
+// one record an hour: wave height in feet, seconds between waves, where they come from, water temperature.
+// Hours with no wave height are dropped, so a place far from the sea gives an empty list
+function cleanSurf(j) {
+  const h = (j && j.hourly) || {},
+    time = Array.isArray(h.time) ? h.time : [],
+    of = (k, i) => coastNumber((h[k] || [])[i]);
+  return time
+    .map((t, i) => ({
+      ms: t * 1000,
+      wave: of('wave_height', i),
+      period: of('wave_period', i),
+      dir: of('wave_direction', i),
+      sea: of('sea_surface_temperature', i)
+    }))
+    .filter(x => x.ms > 0 && x.wave != null && x.wave >= 0);
+}
+// the tide station nearest the place, when one is within reach: its number, name and distance in miles
+function nearestTideStation(j, place) {
+  const miles = s => {
+    const across = (s.lng - place.lon) * Math.cos((((s.lat + place.lat) / 2) * Math.PI) / 180),
+      up = s.lat - place.lat;
+    return Math.sqrt(across * across + up * up) * 69.09;
+  };
+  let best = null;
+  for (const s of (j && Array.isArray(j.stations) ? j.stations : []).filter(
+    s => s && s.id && coastNumber(s.lat) != null && coastNumber(s.lng) != null
+  )) {
+    const mi = miles(s);
+    if (!best || mi < best.mi) best = { id: String(s.id), name: String(s.name || 'tide station'), mi };
+  }
+  return best && best.mi <= COAST.within ? { ...best, mi: +best.mi.toFixed(1) } : null;
+}
+// each high and low: when (NOAA gives Greenwich time here), how high in feet above the average low, and which
+function cleanTides(j) {
+  const out = (j && Array.isArray(j.predictions) ? j.predictions : [])
+    .map(p => {
+      const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/.exec((p && p.t) || '');
+      return (
+        m && { ms: Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]), v: coastNumber(p.v), hi: p.type == 'H' }
+      );
+    })
+    .filter(t => t && t.v != null);
+  if (out.length < 4) throw new Error('tides: no predictions');
+  return out;
+}
 
 // ---- weather.gov: turn a grid forecast into one record per hour, in the place's own time ----
 const timeSpanOf = v => {
@@ -6435,6 +6594,36 @@ const ACTIVITIES = [
       '4.300M7 11.700l4.900.4"/>'
   },
   {
+    k: 'surfing',
+    n: 'Surfing',
+    s: 'Surfing',
+    f: [45, 100],
+    w: [0, 18],
+    g: 28,
+    p: 50,
+    r: 2,
+    coast: true,
+    wave: [2, 8],
+    when: 'Only on a coast, with waves from 2 to 8 ft and no surf or rip current warning.',
+    no: WATER_CAVEAT,
+    i: '<path d="M4.500 19.500C9 19 15.500 13.500 19.500 4.500 12 6.500 5.500 12.500 4.500 19.500ZM9 15l6.500-6.500M2 21.500c1.700-1 3.300-1 5 0s3.300 1 5 0"/>'
+  },
+  {
+    k: 'beach',
+    n: 'Beach day',
+    s: 'Beach',
+    f: [70, 98],
+    w: [0, 15],
+    g: 22,
+    p: 20,
+    r: 2,
+    coast: true,
+    wave: [0, 6],
+    when: 'Only on a coast, with waves under 6 ft and no surf or rip current warning.',
+    no: WATER_CAVEAT,
+    i: '<path d="M12 21V9M3.500 11C4.500 6 8 3 12 3s7.500 3 8.500 8c-1.500-1.500-3-1.500-4.200 0-1.300-1.500-2.900-1.500-4.300 0-1.400-1.500-3-1.500-4.300 0-1.200-1.500-2.700-1.500-4.200 0ZM5 21h14"/>'
+  },
+  {
     k: 'paddle',
     n: 'Paddling',
     s: 'Paddle',
@@ -6891,6 +7080,30 @@ const CLOUD_KIND_WORDS = {
   cb: 'A thunderstorm cloud',
   fg: 'Cloud at the ground'
 };
+
+// ---- tides and surf: the local status for a place on an ocean coast. Tide times are NOAA's predictions for the
+// nearest tide station. Waves and water temperature are Open-Meteo's marine forecast for open water off the coast ----
+const COAST = {
+  within: 10, // miles: a tide station this near makes the place a coast place
+  tideDays: 8, // days of tide predictions asked for, from yesterday
+  surfDays: 5,
+  chartHours: 36, // the tide curve runs from the start of today to noon tomorrow
+  rough: 8, // waves this high, in feet, get the note about rocks and jetties
+  cold: 60, // water colder than this is wetsuit water
+  warm: 75,
+  // the weather service's warnings that belong to a beach
+  alerts: /rip current|surf|beach hazard|coastal flood|tsunami|storm surge|hazardous seas/i
+};
+// how big the waves are, in words, from the smallest. The app's own words
+const SURF_SIZES = [
+  { from: 0, name: 'calm' },
+  { from: 1, name: 'small' },
+  { from: 3, name: 'moderate' },
+  { from: 6, name: 'big' },
+  { from: 10, name: 'very big', bad: true }
+];
+const COAST_ICON =
+  'M2 9c2.200-2.400 4.400-2.400 6.600 0s4.400 2.400 6.700 0 4.500-2.400 6.700 0M2 14.500c2.200-2.400 4.400-2.400 6.600 0s4.400 2.400 6.700 0 4.500-2.400 6.700 0M2 20c2.200-2.400 4.400-2.400 6.600 0s4.400 2.400 6.700 0 4.500-2.400 6.700 0';
 
 // ---- jobs around the house: only the ones the weather calls for, each with when and why ----
 const HOUSE_JOBS = [
@@ -7618,6 +7831,7 @@ const PARTS_CORRECTED_BY_READINGS = ['wheel', 'today', 'five', 'seven', 'temp', 
 const PARTS = [
   ['doing', 'Best times outside', 0],
   ['lake', 'Lake ice', 0],
+  ['coast', 'Tides and surf', 0],
   ['water', 'On the water', 0],
   ['hot', 'Heat', 0],
   ['dry', 'Dry ground', 0],
@@ -7629,6 +7843,7 @@ const PARTS = [
   ['norm', 'How today compares', 0],
   ['nums', 'More numbers', 0],
   ['five', 'Next 5 days', 1],
+  ['tides', 'Tides by day', 1],
   ['temp', 'Temperature curve', 1],
   ['amt', 'Rain and snow bars', 1],
   ['pop', 'Rain chance and cloud', 1],
@@ -7661,6 +7876,8 @@ const PART_HEIGHTS = {
   press: 130,
   doing: 260,
   lake: 60,
+  coast: 60,
+  tides: 120,
   water: 60,
   hot: 60,
   dry: 60,
@@ -7692,6 +7909,7 @@ const SERVICES = {
   rcc: ['Regional Climate Centers', 'https://www.rcc-acis.org/'],
   cams: ['Copernicus (CAMS)', 'https://atmosphere.copernicus.eu/'],
   om: ['Open-Meteo', 'https://open-meteo.com/'],
+  tides: ['NOAA Tides and Currents', 'https://tidesandcurrents.noaa.gov/'],
   by: ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'],
   wpc: ['Weather Prediction Center', 'https://www.wpc.ncep.noaa.gov/'],
   spc: ['Storm Prediction Center', 'https://www.spc.noaa.gov/'],
@@ -8530,6 +8748,7 @@ const CONSTELLATION_NICKNAMES = {
 // key, name, and the words beside its switch in Settings. The order is the order they stand in
 const LOCAL_STATUSES = [
   ['lake', 'Lake ice', 'Lake ice estimate'],
+  ['coast', 'Tides and surf', 'Tides and surf'],
   ['water', 'On the water', 'On the water'],
   ['hot', 'Heat', 'Heat'],
   ['dry', 'Dry ground', 'Dry ground']
@@ -8628,7 +8847,7 @@ const statusIcon = (k, size = 26) =>
 // ---- the app's version: the day it was published and a letter for each publish that day. Settings shows it,
 // and Check for update compares it with the one the site serves now.
 // This line is never edited by hand: `python3 build.py --publish` writes it whenever the page has changed ----
-const APP_VERSION = '2027-01-01 a';
+const APP_VERSION = '2027-01-01 b';
 
 const COMPASS_POINTS = [
   'N',
@@ -8770,6 +8989,12 @@ function hourFits(model, a, x, air = 100) {
   if (a.snow != null) {
     const g = model.gnd && groundAt(model.gnd, x.ms, a.back);
     if (!g || g.now < a.snow || g.now < g.top * (1 - a.melt / 100)) return false;
+  }
+  // on a coast: only where tides and surf has something to say, within the activity's own wave heights, and
+  // never while the weather service has a beach warning out
+  if (a.coast) {
+    const wave = model.coast ? model.coast.waveAt[x.ms] : null;
+    if (wave == null || model.coast.beach.length || wave < a.wave[0] || wave > a.wave[1]) return false;
   }
   // on open water: not while the lakes are iced, and only as far as the wind ladder of On the water allows
   if (a.water && !(model.water && model.water.rungs)) return false;
@@ -9323,6 +9548,61 @@ function cloudNow(model) {
   R.sn = /SN/.test(s ? s.raw || '' : '') || model.cur.t <= 33;
   R.cov = R.S.length ? Math.round(highest(R.S.map(x => x.c))) : 0;
   return (model.cln = R);
+}
+
+// ---- tides and surf worked out for now: which way the tide is going, the next high and low, the waves and the
+// water, the beach warnings in force, and each of the next days for the 5 days tab. null for a place that is
+// not on a coast, or whose tides have run out ----
+function coastOf(record, now, tz, alerts) {
+  if (
+    !record ||
+    record.none ||
+    !record.station ||
+    !Array.isArray(record.tides) ||
+    !Array.isArray(record.surf)
+  )
+    return null;
+  const there = inTimeZone(tz),
+    tides = record.tides
+      .filter(t => t && t.ms > 0 && t.v != null)
+      .map(t => ({
+        ms: t.ms,
+        v: t.v,
+        hi: !!t.hi,
+        d: there(t.ms).d,
+        h: there(t.ms).h,
+        m: new Date(t.ms).getUTCMinutes()
+      })),
+    at = tides.findIndex(t => t.ms > now),
+    surf = record.surf.filter(x => x && x.ms > 0 && x.wave != null);
+  if (at < 1 || !surf.length) return null;
+  const today = there(now).d,
+    hour = surf.filter(x => x.ms <= now).pop() || surf[0],
+    size = w => SURF_SIZES.reduce((a, s) => (w >= s.from ? s : a)),
+    beach = (alerts || []).filter(a => COAST.alerts.test(a.event)),
+    days = [];
+  for (let d = today; days.length < COAST.surfDays; d = nextDate(d)) {
+    const waves = surf.filter(x => there(x.ms).d == d && x.ms + 36e5 > now).map(x => x.wave);
+    days.push({ d, tides: tides.filter(t => t.d == d), wave: waves.length ? highest(waves) : null });
+  }
+  return {
+    station: record.station,
+    tides,
+    prev: tides[at - 1],
+    next: tides[at],
+    after: tides[at + 1] || null,
+    start: now - (there(now).h * 60 + new Date(now).getUTCMinutes()) * 6e4 - (now % 6e4), // the start of today there
+    wave: hour.wave,
+    period: hour.period,
+    from: hour.dir == null ? '' : COMPASS_POINTS[Math.round(hour.dir / 22.5) % 16],
+    sea: hour.sea,
+    size: size(hour.wave),
+    beach,
+    bad: beach.length > 0 || !!size(hour.wave).bad,
+    days,
+    // the waves hour by hour, for the activities that go by them
+    waveAt: Object.fromEntries(surf.map(x => [x.ms, x.wave]))
+  };
 }
 
 const partsFor = d => {
@@ -12346,6 +12626,137 @@ function cloudCard(model, ahead, all) {
   });
 }
 
+// ---- tides and surf: the fold under Best times outside for a coast place, and the tides day by day for the
+// 5 days tab. Both are drawn from the same worked-out record, model.coast ----
+const tideClock = (t, short) =>
+  `${t.h % 12 || 12}:${String(t.m).padStart(2, '0')}${short ? (t.h < 12 ? 'a' : 'p') : t.h < 12 ? ' AM' : ' PM'}`;
+const coastIcon = (size = 26) =>
+  `<svg class="aci" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${COAST_ICON}"/></svg>`;
+// the tide as a curve from the start of today to noon tomorrow. Between a high and a low the water is taken to
+// move as a smooth wave, which is close to how it really moves
+function tideChart(C, now) {
+  const wide = 332,
+    tall = 132,
+    span = COAST.chartHours * 36e5,
+    t0 = C.start,
+    t1 = t0 + span,
+    X = ms => ((ms - t0) / span) * wide,
+    near = C.tides.filter(t => t.ms > t0 - 9 * 36e5 && t.ms < t1 + 9 * 36e5),
+    lo = lowest(near.map(t => t.v)) - 0.6,
+    hi = highest(near.map(t => t.v)) + 0.6,
+    base = tall - 22,
+    Y = v => 24 + (1 - (v - lo) / (hi - lo)) * (base - 52),
+    heightAt = ms => {
+      const i = C.tides.findIndex((t, k) => k < C.tides.length - 1 && ms >= t.ms && ms <= C.tides[k + 1].ms);
+      if (i < 0) return null;
+      const a = C.tides[i],
+        b = C.tides[i + 1];
+      return a.v + ((b.v - a.v) * (1 - Math.cos((Math.PI * (ms - a.ms)) / (b.ms - a.ms)))) / 2;
+    },
+    nowX = X(now);
+  let line = '';
+  for (let ms = t0; ms <= t1 + 1; ms += 9e5) {
+    const v = heightAt(ms);
+    if (v != null) line += `${line ? 'L' : 'M'}${X(ms).toFixed(1)} ${Y(v).toFixed(1)}`;
+  }
+  const marks = C.tides
+    .filter(t => t.ms >= t0 && t.ms <= t1)
+    .map(t => {
+      // the label stands over a high and under a low, clear of the "now" line and inside the chart
+      const half = 36;
+      let x = X(t.ms);
+      if (Math.abs(x - nowX) < half + 4) x = nowX + (x >= nowX ? half + 6 : -half - 6);
+      x = Math.max(half, Math.min(wide - half, x));
+      const y = t.hi ? Y(t.v) - 18 : Y(t.v) + 15;
+      return (
+        `<text class="md" x="${x.toFixed(1)}" y="${y.toFixed(1)}"><tspan class="hl">${t.hi ? 'High' : 'Low'} ${tideClock(t, 1)}</tspan></text>` +
+        `<text class="md" x="${x.toFixed(1)}" y="${(y + 12).toFixed(1)}">${t.v.toFixed(1)} ft</text>`
+      );
+    })
+    .join('');
+  return (
+    `<svg class="stc" viewBox="0 0 ${wide} ${tall}" role="img" aria-label="The tide from the start of today to noon tomorrow">` +
+    (line
+      ? `<path class="tdf" d="${line}L${wide} ${base}L0 ${base}Z"/><path class="tdl" d="${line}"/>`
+      : '') +
+    `<path class="nw" d="M${nowX.toFixed(1)} 10V${base}"/><text class="md" x="${Math.max(10, Math.min(wide - 10, nowX)).toFixed(1)}" y="8">now</text>` +
+    marks +
+    `<text x="0" y="${tall - 6}">${dayNameOf(C.days[0].d)}</text><text class="md" x="${X(t0 + 12 * 36e5)}" y="${tall - 6}">noon</text>` +
+    `<text class="md" x="${X(t0 + 24 * 36e5)}" y="${tall - 6}">${dayNameOf(C.days[1].d)}</text><text class="en" x="${wide}" y="${tall - 6}">noon</text></svg>`
+  );
+}
+function coastWords(C) {
+  const n = C.next,
+    waves = `waves ${Math.round(C.wave)} ft`;
+  return {
+    title: n.hi ? 'Tide is rising' : 'Tide is falling',
+    strong: `${n.hi ? 'High' : 'Low'} at ${tideClock(n)}, ${n.v.toFixed(1)} ft`,
+    small: C.after
+      ? `Then ${C.after.hi ? 'rising' : 'falling'} to ${C.after.v.toFixed(1)} ft by ${tideClock(C.after)}.`
+      : '',
+    line: `${n.hi ? 'high' : 'low'} ${tideClock(n, 1)} · ${C.bad ? `<b class="bad">${waves}</b>` : waves}`
+  };
+}
+function drawCoast(model) {
+  const C = model.coast;
+  if (!C) return '';
+  const say = coastWords(C),
+    rough = C.wave >= COAST.rough,
+    facts =
+      `<div${C.size.bad || rough ? ' class="bad"' : ''}><b>Waves</b><span>${Math.round(C.wave)} ft` +
+      `${C.period ? ` every ${Math.round(C.period)} s` : ''}${C.from ? `, from ${C.from}` : ''}</span><u>${C.size.name}</u></div>` +
+      (C.sea != null
+        ? `<div><b>Water</b><span>${degreesText(C.sea)}</span><u>${C.sea < COAST.cold ? 'cold: wetsuit water' : C.sea < COAST.warm ? 'cool' : 'warm'}</u></div>`
+        : '') +
+      C.beach
+        .map(a => `<div class="bad"><b>Warning</b><span>${escapeHtml(a.event)}</span><u></u></div>`)
+        .join(''),
+    today = C.days[0].tides.map(t => t.v),
+    why = [
+      rough && `Waves over ${COAST.rough} ft: stay well back from rocks and jetties.`,
+      C.beach.length > 0 && 'The weather service’s warning is at the top of this tab, with its details.',
+      today.length > 1 &&
+        `Today’s tides run between ${lowest(today).toFixed(1)} and ${highest(today).toFixed(1)} ft.`
+    ].filter(Boolean);
+  return foldSec(
+    'coast',
+    'Tides and surf',
+    `<div class="lig"><div>${`<div class="jb icj">${coastIcon()}<span><b>${say.title}</b><strong>${say.strong}</strong>` + `${say.small ? `<small>${say.small}</small>` : ''}</span></div>`}` +
+      `<div class="stf">${facts}</div></div><div><p class="lil">The tide today and tomorrow morning</p>${tideChart(C, nowMs())}` +
+      `<ul class="liw">${why.map(w => `<li>${w}</li>`).join('')}</ul></div></div>` +
+      `<p class="cap">Tide times are NOAA’s predictions for ${escapeHtml(C.station.name)}, ${C.station.mi} miles away. Wind and storms ` +
+      `shift them. Waves are a forecast for open water off this coast, not for one beach.</p>${statusOff('coast')}`,
+    say.line
+  );
+}
+// the 5 days tab: each day's highs and lows, and how high the waves get
+function drawTideDays(model) {
+  const C = model.coast;
+  if (!C) return '';
+  return foldSec(
+    'tides',
+    'Tides',
+    `<div class="tdd">` +
+      C.days
+        .filter(x => x.tides.length)
+        .map(
+          x =>
+            `<div class="tdr"><b>${dayNameOf(x.d)}</b><u>${x.wave != null ? `waves to ${Math.round(x.wave)} ft` : ''}</u>` +
+            x.tides
+              .slice(0, 4)
+              .map(
+                t =>
+                  `<span><i>${t.hi ? 'High' : 'Low'}</i>${tideClock(t, 1)}<small>${t.v.toFixed(1)} ft</small></span>`
+              )
+              .join('') +
+            `</div>`
+        )
+        .join('') +
+      `</div><p class="cap">NOAA’s predictions for ${escapeHtml(C.station.name)}. Wind and storms shift them.</p>`,
+    `next ${C.next.hi ? 'high' : 'low'} ${tideClock(C.next, 1)}`
+  );
+}
+
 const amountRow = (k, s) => {
   const A = AMOUNT_KINDS[k],
     on = s && s.v >= A.min,
@@ -15366,6 +15777,18 @@ function aboutOf(model, k, o) {
         `limits. ${o.icons ? 'The icons are everything that fits at some point that day. ' + icon + ' ' : ''}Change ` +
         `the limits in Settings, under Activities.`
     ],
+    coast: () => [
+      'Tides and surf',
+      `Shows for a place within ${COAST.within} miles of a NOAA tide station. The tide times and heights are NOAA’s ` +
+        `predictions for that station, in feet above the average low tide; wind and storms shift the real water. ` +
+        `Between a high and a low the curve is drawn as a smooth wave. The waves and the water temperature are a ` +
+        `forecast for open water off the coast, not for one beach. Waves of ${SURF_SIZES[4].from} ft or more, or a beach ` +
+        `warning from the weather service, turn it red.`
+    ],
+    tides: () => [
+      'Tides by day',
+      `Each day’s high and low tides from NOAA’s predictions, and the highest waves forecast that day.`
+    ],
     water: () => [
       'On the water',
       `What the wind allows on a small to average lake today, from 6 AM to 9 PM: paddling with wind under ` +
@@ -15630,6 +16053,14 @@ function sourcesOf(model, K, o) {
           `Computer weather models, through ${A('om')} (${A('by')}).`
         ),
         row([[on('nums'), 'severe storm risk']], `NOAA’s ${A('spc')}.`),
+        row(
+          [[(on('coast') || on('tides')) && model.coast, 'tide times and heights']],
+          `Predictions from ${A('tides')}.`
+        ),
+        row(
+          [[(on('coast') || on('tides')) && model.coast, 'waves and water temperature']],
+          `The marine forecast, through ${A('om')} (${A('by')}).`
+        ),
         row(
           [
             [
@@ -16978,6 +17409,9 @@ function settingsSheet(msg = '') {
           (`<p>Under Best times outside in the cold months: how thick the ice on a small to average lake has grown, ` +
             `estimated from the last ${LAKE_ICE.daysBack} days of temperatures. It says stay off, or thick enough by ` +
             `estimate, never safe. It can’t see one lake’s springs, current or depth, so measure before you go.</p>`) +
+          switchButton('w:coast', state.warn.coast, 'Tides and surf') +
+          (`<p>For a place within ${COAST.within} miles of a NOAA tide station: the next high and low tide, the waves and the ` +
+            `water temperature under Best times outside, and each day’s tides on the 5 days tab.</p>`) +
           switchButton('w:water', state.warn.water, 'On the water') +
           (`<p>Under Best times outside while the lakes are free of ice: what the wind allows today for paddling, a ` +
             `small boat or a pontoon, and until when. Thunder takes everyone off. The wind limits are the app’s own ` +
@@ -17118,6 +17552,14 @@ function myPage(L, o) {
       const g = lakeIceShown() ? drawLakeIce(shownModel) : '';
       return g && `<section class="gds">${g}</section>`;
     },
+    coast: () => {
+      const g = state.warn.coast ? drawCoast(shownModel) : '';
+      return g && `<section class="gds">${g}</section>`;
+    },
+    tides: () => {
+      const g = state.warn.coast ? drawTideDays(shownModel) : '';
+      return g && `<section class="gds">${g}</section>`;
+    },
     water: () => {
       const g = state.warn.water ? drawOnWater(shownModel) : '';
       return g && `<section class="gds">${g}</section>`;
@@ -17214,6 +17656,9 @@ function prepareModel(place, src) {
       ? quietly(() => onWaterOf(shownModel, state.lake[placeKey(place)], inTimeZone(src.tz)(nowMs()).d))
       : null;
     shownModel.hot = state.warn.hot ? quietly(() => heatOf(shownModel)) : null;
+    shownModel.coast = coastWanted()
+      ? quietly(() => coastOf(state.coast[placeKey(place)], nowMs(), src.tz, alertsNow()))
+      : null;
     shownModel.dry = state.warn.dry
       ? quietly(() => dryGroundOf(state.lake[placeKey(place)], inTimeZone(src.tz)(nowMs()).d))
       : null;
@@ -17367,6 +17812,7 @@ function tabPieces(kit) {
   const gd =
       (partOn('doing') ? drawSafely(drawBestTimesAhead, shownModel, state.act) : '') +
       (partOn('lake') && lakeIceShown() ? drawSafely(drawLakeIce, shownModel) : '') +
+      (partOn('coast') && state.warn.coast ? drawSafely(drawCoast, shownModel) : '') +
       (partOn('water') && state.warn.water ? drawSafely(drawOnWater, shownModel) : '') +
       (partOn('hot') && state.warn.hot ? drawSafely(drawHeat, shownModel) : '') +
       (partOn('dry') && state.warn.dry ? drawSafely(drawDryGround, shownModel) : ''),
@@ -17385,9 +17831,11 @@ function tabPieces(kit) {
           .map(x => drawSafely(x[1], shownModel))
           .join('')
       ),
-    fv = partOn('five')
-      ? drawSafely(drawFiveDays, shownModel, drawSafely(dayIcons, shownModel, state.act))
-      : '',
+    // the tides by day stand right under the five days on every shape of screen
+    fv =
+      (partOn('five')
+        ? drawSafely(drawFiveDays, shownModel, drawSafely(dayIcons, shownModel, state.act))
+        : '') + (partOn('tides') && state.warn.coast ? drawSafely(drawTideDays, shownModel) : ''),
     cv = (w, h, s) => drawSafely(drawCurves, shownModel, w, h, s, CHART_KEYS.filter(partOn), 1),
     sv = (x => (x && L != 'desk' ? inf(x) : x))(
       (partOn('seven')
@@ -17783,6 +18231,8 @@ const savedRaw = deviceStore.get(),
       ? [
           'best',
           'lake',
+          'coast',
+          'tides',
           'water',
           'hot',
           'dry',
@@ -17806,11 +18256,13 @@ const savedRaw = deviceStore.get(),
             (!(savedRaw.fk > 3) && SKY_ROW_KEYS.includes(k)) ||
             // a local status starts as one line: it opens when someone wants the detail
             (!(savedRaw.fk > 4) && k == 'lake') ||
-            (!(savedRaw.fk > 5) && ['water', 'hot', 'dry'].includes(k))
+            (!(savedRaw.fk > 5) && ['water', 'hot', 'dry'].includes(k)) ||
+            (!(savedRaw.fk > 6) && k == 'coast')
         )
       : (savedRaw.icons === false ? ['good'] : []).concat(
           'nums',
           'lake',
+          'coast',
           'water',
           'hot',
           'dry',
@@ -17824,6 +18276,8 @@ const savedRaw = deviceStore.get(),
     air: savedRaw.air || {},
     gnd: savedRaw.gnd || {},
     lake: savedRaw.lake && typeof savedRaw.lake == 'object' ? savedRaw.lake : {},
+    // tides and surf kept for each coast place, and "not on a coast" for the others
+    coast: savedRaw.coast && typeof savedRaw.coast == 'object' ? savedRaw.coast : {},
     obs: savedRaw.obs || {},
     past: savedRaw.past || {},
     met: savedRaw.met || {},
@@ -17836,6 +18290,7 @@ const savedRaw = deviceStore.get(),
       air: !savedRaw.warn || savedRaw.warn.air !== false,
       lake: !savedRaw.warn || savedRaw.warn.lake !== false,
       water: !savedRaw.warn || savedRaw.warn.water !== false,
+      coast: !savedRaw.warn || savedRaw.warn.coast !== false,
       hot: !savedRaw.warn || savedRaw.warn.hot !== false,
       dry: !savedRaw.warn || savedRaw.warn.dry !== false
     },
@@ -17917,6 +18372,7 @@ const placeNow = () => state.places[state.at],
       air: state.air,
       gnd: state.gnd,
       lake: state.lake,
+      coast: state.coast,
       obs: state.obs,
       past: state.past,
       met: state.met,
@@ -17926,7 +18382,7 @@ const placeNow = () => state.places[state.at],
       week2: state.week2,
       grid: state.grid,
       warn: state.warn,
-      fk: 6
+      fk: 7
     });
 const nowMs = () => (PREVIEW_SNAPSHOT ? PREVIEW_SNAPSHOT.now : Date.now());
 const pastNow = () => (PREVIEW_SNAPSHOT ? null : state.past[placeKey(placeNow())]);
@@ -17939,6 +18395,8 @@ const airForPlace = () => {
   lakeIceWanted = () => state.warn.lake || activitiesShown(state.act).some(a => a.ice != null),
   // on the water is worked out when its switch is on, or when an activity that is switched on goes by it
   onWaterWanted = () => state.warn.water || activitiesShown(state.act).some(a => a.water),
+  // tides and surf are asked for when their switch is on, or when an activity that is switched on goes by them
+  coastWanted = () => state.warn.coast || activitiesShown(state.act).some(a => a.coast),
   // the past days are asked for by the lake ice estimate, on the water and dry ground
   pastDaysWanted = () => lakeIceWanted() || onWaterWanted() || state.warn.dry,
   groundForPlace = () => {
@@ -18022,6 +18480,7 @@ async function refresh() {
       state.air,
       state.gnd,
       state.lake,
+      state.coast,
       state.obs,
       state.past,
       state.met,
@@ -18073,7 +18532,9 @@ async function refreshSide(o, place, age, f) {
                       ? 'p'
                       : o == state.lake
                         ? 'l'
-                        : 'o') + key,
+                        : o == state.coast
+                          ? 'k'
+                          : 'o') + key,
     c = o[key];
   if (asked[n] || (c && nowMs() - Math.max(c.at || 0, c.err || 0) < (c.err > (c.at || 0) ? 5 * 6e4 : age)))
     return;
@@ -18140,6 +18601,14 @@ function checkSides() {
   if (skiable(place) || thaws(place)) refreshSide(state.gnd, place, 6 * 36e5, fetchSnow);
   // the past days, twice a day: for the lake ice estimate while the forecast has a freezing hour in it, and
   // for on the water and dry ground all year. Days kept from before rain was asked for are asked for again
+  // tides and surf every three hours for a coast place. A place with no sea near it is asked about once a week
+  if (coastWanted())
+    refreshSide(
+      state.coast,
+      place,
+      (state.coast[placeKey(place)] || {}).none ? 7 * 864e5 : 3 * 36e5,
+      fetchCoast
+    );
   const kept = state.lake[placeKey(place)],
     noRain = !!(kept && kept.days && kept.days.length && kept.days[0].et0 === undefined);
   if ((lakeIceWanted() && D0 && D0.hours.some(x => x.t <= 32)) || onWaterWanted() || state.warn.dry)
@@ -18380,6 +18849,7 @@ function draw() {
       state.air,
       state.gnd,
       state.lake,
+      state.coast,
       state.obs,
       state.past,
       state.met,

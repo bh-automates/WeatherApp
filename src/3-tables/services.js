@@ -7,6 +7,7 @@ const SERVICES = {
   rcc: ['Regional Climate Centers', 'https://www.rcc-acis.org/'],
   cams: ['Copernicus (CAMS)', 'https://atmosphere.copernicus.eu/'],
   om: ['Open-Meteo', 'https://open-meteo.com/'],
+  tides: ['NOAA Tides and Currents', 'https://tidesandcurrents.noaa.gov/'],
   by: ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'],
   wpc: ['Weather Prediction Center', 'https://www.wpc.ncep.noaa.gov/'],
   spc: ['Storm Prediction Center', 'https://www.spc.noaa.gov/'],

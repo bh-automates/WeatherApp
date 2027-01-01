@@ -3,6 +3,7 @@
 // key, name, and the words beside its switch in Settings. The order is the order they stand in
 const LOCAL_STATUSES = [
   ['lake', 'Lake ice', 'Lake ice estimate'],
+  ['coast', 'Tides and surf', 'Tides and surf'],
   ['water', 'On the water', 'On the water'],
   ['hot', 'Heat', 'Heat'],
   ['dry', 'Dry ground', 'Dry ground']

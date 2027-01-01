@@ -15,6 +15,7 @@
 | `pressure-and-cloud.js` | Pressure, cloud at three heights and precipitation by the hour |
 | `second-week.js` | One record per day after the week: its date, high, low and chance of rain or snow |
 | `lake-ice.js` | One record per day: its date, average temperature and snowfall. Fewer than 30 days is treated as no answer |
+| `coast.js` | The waves hour by hour, the nearest tide station within reach, and each high and low tide |
 | `storm-outlook.js` | The highest storm risk over the place |
 | `normals.js` | Long-record stations nearby, and a station's normals and records for the date |
 | `places.js` | Towns from the place search |

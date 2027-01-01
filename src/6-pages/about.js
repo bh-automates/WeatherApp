@@ -49,6 +49,18 @@ function aboutOf(model, k, o) {
         `limits. ${o.icons ? 'The icons are everything that fits at some point that day. ' + icon + ' ' : ''}Change ` +
         `the limits in Settings, under Activities.`
     ],
+    coast: () => [
+      'Tides and surf',
+      `Shows for a place within ${COAST.within} miles of a NOAA tide station. The tide times and heights are NOAA’s ` +
+        `predictions for that station, in feet above the average low tide; wind and storms shift the real water. ` +
+        `Between a high and a low the curve is drawn as a smooth wave. The waves and the water temperature are a ` +
+        `forecast for open water off the coast, not for one beach. Waves of ${SURF_SIZES[4].from} ft or more, or a beach ` +
+        `warning from the weather service, turn it red.`
+    ],
+    tides: () => [
+      'Tides by day',
+      `Each day’s high and low tides from NOAA’s predictions, and the highest waves forecast that day.`
+    ],
     water: () => [
       'On the water',
       `What the wind allows on a small to average lake today, from 6 AM to 9 PM: paddling with wind under ` +
@@ -313,6 +325,14 @@ function sourcesOf(model, K, o) {
           `Computer weather models, through ${A('om')} (${A('by')}).`
         ),
         row([[on('nums'), 'severe storm risk']], `NOAA’s ${A('spc')}.`),
+        row(
+          [[(on('coast') || on('tides')) && model.coast, 'tide times and heights']],
+          `Predictions from ${A('tides')}.`
+        ),
+        row(
+          [[(on('coast') || on('tides')) && model.coast, 'waves and water temperature']],
+          `The marine forecast, through ${A('om')} (${A('by')}).`
+        ),
         row(
           [
             [

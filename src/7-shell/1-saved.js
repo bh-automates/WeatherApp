@@ -52,6 +52,8 @@ const savedRaw = deviceStore.get(),
       ? [
           'best',
           'lake',
+          'coast',
+          'tides',
           'water',
           'hot',
           'dry',
@@ -75,11 +77,13 @@ const savedRaw = deviceStore.get(),
             (!(savedRaw.fk > 3) && SKY_ROW_KEYS.includes(k)) ||
             // a local status starts as one line: it opens when someone wants the detail
             (!(savedRaw.fk > 4) && k == 'lake') ||
-            (!(savedRaw.fk > 5) && ['water', 'hot', 'dry'].includes(k))
+            (!(savedRaw.fk > 5) && ['water', 'hot', 'dry'].includes(k)) ||
+            (!(savedRaw.fk > 6) && k == 'coast')
         )
       : (savedRaw.icons === false ? ['good'] : []).concat(
           'nums',
           'lake',
+          'coast',
           'water',
           'hot',
           'dry',
@@ -93,6 +97,8 @@ const savedRaw = deviceStore.get(),
     air: savedRaw.air || {},
     gnd: savedRaw.gnd || {},
     lake: savedRaw.lake && typeof savedRaw.lake == 'object' ? savedRaw.lake : {},
+    // tides and surf kept for each coast place, and "not on a coast" for the others
+    coast: savedRaw.coast && typeof savedRaw.coast == 'object' ? savedRaw.coast : {},
     obs: savedRaw.obs || {},
     past: savedRaw.past || {},
     met: savedRaw.met || {},
@@ -105,6 +111,7 @@ const savedRaw = deviceStore.get(),
       air: !savedRaw.warn || savedRaw.warn.air !== false,
       lake: !savedRaw.warn || savedRaw.warn.lake !== false,
       water: !savedRaw.warn || savedRaw.warn.water !== false,
+      coast: !savedRaw.warn || savedRaw.warn.coast !== false,
       hot: !savedRaw.warn || savedRaw.warn.hot !== false,
       dry: !savedRaw.warn || savedRaw.warn.dry !== false
     },
@@ -186,6 +193,7 @@ const placeNow = () => state.places[state.at],
       air: state.air,
       gnd: state.gnd,
       lake: state.lake,
+      coast: state.coast,
       obs: state.obs,
       past: state.past,
       met: state.met,
@@ -195,7 +203,7 @@ const placeNow = () => state.places[state.at],
       week2: state.week2,
       grid: state.grid,
       warn: state.warn,
-      fk: 6
+      fk: 7
     });
 const nowMs = () => (PREVIEW_SNAPSHOT ? PREVIEW_SNAPSHOT.now : Date.now());
 const pastNow = () => (PREVIEW_SNAPSHOT ? null : state.past[placeKey(placeNow())]);
@@ -208,6 +216,8 @@ const airForPlace = () => {
   lakeIceWanted = () => state.warn.lake || activitiesShown(state.act).some(a => a.ice != null),
   // on the water is worked out when its switch is on, or when an activity that is switched on goes by it
   onWaterWanted = () => state.warn.water || activitiesShown(state.act).some(a => a.water),
+  // tides and surf are asked for when their switch is on, or when an activity that is switched on goes by them
+  coastWanted = () => state.warn.coast || activitiesShown(state.act).some(a => a.coast),
   // the past days are asked for by the lake ice estimate, on the water and dry ground
   pastDaysWanted = () => lakeIceWanted() || onWaterWanted() || state.warn.dry,
   groundForPlace = () => {

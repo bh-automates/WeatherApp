@@ -44,7 +44,7 @@ MAX_GZIP_KB = 260                          # the page was 190 KB over the wire i
 
 # Every service the app may contact. A new one belongs here, in the README's privacy paragraph and in the app's
 # "About this app", and its terms should allow calls straight from a browser (MET Norway's do not).
-ALLOWED = {'api.weather.gov', 'api.open-meteo.com', 'air-quality-api.open-meteo.com', 'geocoding-api.open-meteo.com',
+ALLOWED = {'api.weather.gov', 'api.open-meteo.com', 'marine-api.open-meteo.com', 'api.tidesandcurrents.noaa.gov', 'air-quality-api.open-meteo.com', 'geocoding-api.open-meteo.com',
            'data.rcc-acis.org', 'mesonet.agron.iastate.edu', 'mapservices.weather.noaa.gov', 'nowcoast.noaa.gov'}
 
 NOW = dt.datetime.now(dt.timezone.utc).replace(minute=0, second=0, microsecond=0)
@@ -217,13 +217,17 @@ def read_qr(rows):
 class Net:
     """Answers every request the page makes. `mode` says how the services behave."""
 
-    def __init__(self, mode='ok', grid=None, others=None, radar=False, alerts=None, second_week=True, lake=None):
+    def __init__(self, mode='ok', grid=None, others=None, radar=False, alerts=None, second_week=True, lake=None, coast=None):
         self.mode = mode                   # ok | down | 503 | junk
         self.grid = grid or forecast()     # what weather.gov's forecast holds
         self.others = others               # None: sensible answers. Anything else: every service but the forecast answers this
         self.alerts = alerts or {'features': []}   # what weather.gov says about warnings for the place
         self.second_week = second_week     # False: the request for days 8 to 14 fails, as when Open-Meteo has none to give
         self.radar = radar                 # True: the radar service says when its pictures were made, so the radar has frames to step through
+        # the sea: None for a place far from it (no waves, so the tides are never asked for), 'down' when the marine forecast
+        # fails, or {'miles': to the nearest tide station, 'tides': [(hours from now, feet, 'H' or 'L'), ...],
+        # 'waves': feet, or a function of the hours from now, 'sea': water temperature, 'tides_down': True when NOAA fails}
+        self.coast = coast
         self.lake = lake                   # the days for the lake ice estimate: None for the usual cold spell, 'down' when the request fails, or a function (see lake_days)
         self.cell = '114,76'               # the address weather.gov gives for the place
         self.retired = set()               # addresses weather.gov no longer knows
@@ -261,13 +265,37 @@ class Net:
         if self.radar and host == 'mesonet.agron.iastate.edu' and u.split('?')[0].endswith('.json'):
             when = NOW.strftime('%Y-%m-%dT%H:%M:%SZ')
             return route.fulfill(json={'model_init_utc': when, 'meta': {'valid': when}})
+        if host == 'api.tidesandcurrents.noaa.gov':
+            c = self.coast if isinstance(self.coast, dict) else {}
+            if c.get('tides_down'):
+                return route.fulfill(status=503, body='x')
+            if 'stations.json' in u:
+                return route.fulfill(json={'stations': [
+                    {'id': '9999001', 'name': 'Made-up Harbor', 'lat': PLACE['lat'] + c.get('miles', 2) / 69.09, 'lng': PLACE['lon'], 'type': 'R'},
+                    {'id': '9999002', 'name': 'Far Away Point', 'lat': PLACE['lat'] + 3, 'lng': PLACE['lon'] + 3, 'type': 'S'}]})
+            when = lambda h: (NOW + dt.timedelta(hours=h)).strftime('%Y-%m-%d %H:%M')
+            return route.fulfill(json={'predictions': [{'t': when(h), 'v': f'{ft:.3f}', 'type': kind} for h, ft, kind in c.get('tides', [])]})
         if host and host.endswith('open-meteo.com'):
+            if host == 'marine-api.open-meteo.com':
+                if self.coast == 'down':
+                    return route.fulfill(status=503, body='x')
+                waves = (self.coast or {}).get('waves')
+                wave = (lambda i: None) if self.coast is None else waves if callable(waves) else (lambda i: waves)
+                hours = range(-NOW.hour, 24 * 5 - NOW.hour)                # whole days, in Greenwich time, as the service gives them
+                return route.fulfill(json={'hourly': {
+                    'time': [int((NOW + dt.timedelta(hours=i)).timestamp()) for i in hours], 'wave_height': [wave(i) for i in hours],
+                    'wave_period': [None if self.coast is None else 12 for i in hours], 'wave_direction': [None if self.coast is None else 290 for i in hours],
+                    'sea_surface_temperature': [None if self.coast is None else self.coast.get('sea', 63) for i in hours]}})
             if 'temperature_2m_mean' in u and 'past_days=' in u:
                 return route.fulfill(status=503, body='x') if self.lake == 'down' else route.fulfill(json=lake_days(u, self.lake))
             if 'daily=' in u and not self.second_week:
                 return route.fulfill(status=503, body='x')
             return route.fulfill(json=open_meteo(u))
         return route.abort()               # the rest are treated as down: the app has to cope with that too
+
+    def asks(self, text):
+        """How many requests so far had this text in their address."""
+        return sum(text in u for u in self.log)
 
     def lake_asks(self):
         """How many times the days for the lake ice estimate have been asked for."""
@@ -938,7 +966,7 @@ class Checks:
         junk = [7, 'x', [], {'at': now}, {'at': now, 'v': 'x', 'L': 'x', 'h': 5, 'p': {}, 's': 3, 'st': 'x', 'near': 5, 'd': 1, 't': 'x', 'days': 'x'},
                 {'at': now, 'v': [], 'L': [{}], 'h': [None], 'p': [None], 's': {'v': 'x'}, 'st': [{}], 'near': [{}], 't': now, 'lo': [1], 'hi': [1], 'md': [1], 'r': [1],
                  'days': [None, {}, {'d': 5, 'hi': 'x'}]}, None]
-        for key in ('al', 'air', 'gnd', 'obs', 'past', 'met', 'stn', 'norm', 'spc', 'grid', 'week2', 'lake'):
+        for key in ('al', 'air', 'gnd', 'obs', 'past', 'met', 'stn', 'norm', 'spc', 'grid', 'week2', 'lake', 'coast'):
             for i, j in enumerate(junk):
                 s = json.loads(good_saved)
                 s[key] = {PK: j}
@@ -1622,6 +1650,129 @@ class Checks:
         finally:
             globals()['NOW'] = real
 
+    def tides_and_surf(self):
+        """Tides and surf: for a place near a NOAA tide station, the next high and low, the waves and the water, and the
+        tides day by day on the 5 days tab. The made-up sea has a low of 0.5 ft and a high of 5 ft every six hours."""
+        zone = zoneinfo.ZoneInfo('America/Chicago')
+
+        def sea(next_low_in=3, **more):
+            """Lows and highs six hours apart, the next low `next_low_in` hours from now. 4 ft waves, 63 degree water, station 2 miles off."""
+            tides = [(next_low_in + 6 * k, 0.5 if k % 2 == 0 else 5.0, 'L' if k % 2 == 0 else 'H') for k in range(-8, 30)]
+            return {'miles': 2, 'tides': tides, 'waves': 4, 'sea': 63, **more}
+
+        def clock(hours):
+            t = (NOW + dt.timedelta(hours=hours)).astimezone(zone)
+            return f"{t.hour % 12 or 12}:{t.minute:02d}{'a' if t.hour < 12 else 'p'}"
+        read = r"""(()=>{const b=document.querySelector('[data-fold=coast]'),C=shownModel.coast,s=ACTIVITIES.find(a=>a.k=='surfing'),
+            any=a=>shownModel.H.some(x=>hourFits(shownModel,{...a,f:[-99,199],w:[0,99],g:99,p:100},x));
+            return{line:b?b.innerText.replace(/\s+/g,' ').replace(/^Tides and surf /,''):null,red:b?!!b.querySelector('b.bad'):null,
+              next:C?[C.next.hi,C.next.v]:null,size:C?C.size.name:null,station:C?[C.station.name,C.station.mi]:null,surfing:any(s)}})()"""
+
+        def look(coast, alerts=None):
+            net = Net(coast=coast, alerts=alerts)
+            pg = self.page(net, fixed=NOW + dt.timedelta(minutes=20), touch=True)
+            self.settle(pg)
+            return pg, net
+        high_surf = {'features': [{'id': 'b1', 'properties': {
+            'id': 'b1', 'event': 'High Surf Warning', 'status': 'Actual', 'messageType': 'Alert', 'severity': 'Severe', 'sent': NOW.isoformat(),
+            'effective': NOW.isoformat(), 'onset': NOW.isoformat(), 'expires': (NOW + dt.timedelta(hours=6)).isoformat(), 'ends': (NOW + dt.timedelta(hours=12)).isoformat(),
+            'headline': 'High Surf Warning', 'description': 'Large breaking waves.', 'instruction': 'Stay off rocks and jetties.', 'senderName': 'NWS'}}]}
+        wrong = []
+        for name, coast, alerts, line, red, nxt, size, surfing in (
+                ('a low in 3 hours, 4 ft waves', sea(), None, f'low {clock(3)} · waves 4 ft', False, [False, 0.5], 'moderate', True),
+                ('a high in 2 hours', sea(8), None, f'high {clock(2)} · waves 4 ft', False, [True, 5], 'moderate', True),
+                ('12 ft waves', sea(waves=12), None, f'low {clock(3)} · waves 12 ft', True, [False, 0.5], 'very big', False),
+                ('1 ft waves: too small to surf', sea(waves=1), None, f'low {clock(3)} · waves 1 ft', False, [False, 0.5], 'small', False),
+                ('4 ft waves under a High Surf Warning', sea(), high_surf, f'low {clock(3)} · waves 4 ft', True, [False, 0.5], 'moderate', False),
+                ('the tide station exactly 10 miles off', sea(miles=10), None, f'low {clock(3)} · waves 4 ft', False, [False, 0.5], 'moderate', True),
+                ('the tide station 12 miles off', sea(miles=12), None, None, None, None, None, False),
+                ('waves, but NOAA does not answer', sea(tides_down=True), None, None, None, None, None, False),
+                ('the marine forecast does not answer', 'down', None, None, None, None, None, False),
+                ('a place far from the sea', None, None, None, None, None, None, False)):
+            pg, net = look(coast, alerts)
+            got = pg.evaluate(read)
+            sizes = self.tabs(pg, ('24', '5'), 200)
+            if (got['line'], got['red'], got['next'], got['size'], got['surfing']) != (line, red, nxt, size, surfing) or min(sizes.values()) < 200 or pg.errors:
+                wrong.append(f'{name}: says "{got["line"]}", red {got["red"]}, next tide {got["next"]}, waves "{got["size"]}", surfing offered {got["surfing"]}, tabs {sizes}, errors {pg.errors[:1]}')
+            if coast is None and (net.asks('tidesandcurrents') or net.asks('marine-api') != 1):
+                wrong.append(f'a place far from the sea: the tide service was asked {net.asks("tidesandcurrents")} times, the marine forecast {net.asks("marine-api")}')
+            pg.context.close()
+        self.ok('tides and surf: the next tide, the waves in words and in red, and surfing come out as on ten made-up coasts, and a place far from the sea never asks NOAA',
+                not wrong, '; '.join(wrong[:2]))
+
+        # opened: the station, the facts and the curve. The list of stations is asked for once, then the station is kept
+        pg, net = look(sea())
+        pg.click('[data-fold=coast]')
+        pg.wait_for_timeout(250)
+        opened = pg.evaluate(r"""(()=>{const f=document.querySelector('[data-fold=coast]').closest('.fs'),box=f.querySelector('.stc').getBoundingClientRect(),
+            labels=[...f.querySelectorAll('.stc .hl')].map(t=>{const r=t.getBoundingClientRect();return{say:t.textContent,l:r.left,r:r.right,t:r.top,b:r.bottom}}),
+            now=f.querySelector('.stc .nw').getBoundingClientRect();
+            return{text:f.innerText.replace(/\s+/g,' '),labels:labels.map(x=>x.say),outside:labels.filter(x=>x.l<box.left-1||x.r>box.right+1).map(x=>x.say),
+              onNow:labels.filter(x=>x.l<now.right&&x.r>now.left).map(x=>x.say),
+              touching:labels.filter((a,i)=>labels.some((b,k)=>k>i&&a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t)).map(x=>x.say),off:!!f.querySelector('.sto [data-do=statusoff][data-k=coast]')}})()""")
+        first = (net.asks('stations.json'), net.asks('datagetter'))
+        pg.reload()
+        self.settle(pg)
+        pg.evaluate(f"(()=>{{const s=JSON.parse(localStorage.getItem('{KEY}'));s.coast[Object.keys(s.coast)[0]].at=0;localStorage.setItem('{KEY}',JSON.stringify(s))}})()")
+        pg.reload()                                                   # opened again with old tides: they are asked for again, the station list is not
+        self.settle(pg)
+        again = (net.asks('stations.json'), net.asks('datagetter'))
+        want = ['Tide is falling', f'Low at {clock(3).replace("a", " AM").replace("p", " PM")}, 0.5 ft', 'Then rising to 5.0 ft', 'Waves 4 ft every 12 s, from WNW moderate',
+                'Water 63° cool', 'Made-up Harbor, 2 miles away', 'Wind and storms shift them', 'Turn this off']
+        missing = [w for w in want if w not in opened['text']]
+        self.ok('tides and surf: opened, it names the station, the next tides, the waves and the water, its curve\'s labels stand clear, and the station list is asked for once',
+                not missing and len(opened['labels']) >= 4 and not opened['outside'] and not opened['onNow'] and not opened['touching'] and opened['off']
+                and first == (1, 1) and again == (1, 2) and not pg.errors,
+                f'missing {missing}; labels {opened["labels"]}, outside {opened["outside"]}, on the now line {opened["onNow"]}, touching {opened["touching"]}; '
+                f'asked (stations, tides) {first} then {again}; errors {pg.errors[:1]}')
+
+        # the 5 days tab: each day's tides, and the switch in Settings hides both
+        pg.evaluate("location.hash='#5'")
+        pg.wait_for_timeout(500)
+        days = pg.evaluate(r"""(()=>{const b=document.querySelector('[data-fold=tides]');if(!b)return null;const f=b.closest('.fs');
+            return{rows:[...f.querySelectorAll('.tdr')].map(r=>r.innerText.replace(/\s+/g,' ')),wide:document.documentElement.scrollWidth-innerWidth,
+              cut:[...f.querySelectorAll('.tdr > *')].filter(e=>e.scrollWidth>e.clientWidth+1).length}})()""")
+        today = [(h, k) for h, _, k in sea()['tides'] if (NOW + dt.timedelta(hours=h)).astimezone(zone).date() == (NOW + dt.timedelta(minutes=20)).astimezone(zone).date()]
+        first_row = ' '.join(f"{'High' if k == 'H' else 'Low'} {clock(h)} {'5.0' if k == 'H' else '0.5'} ft" for h, k in today)
+        pg.click('[data-do=settings]')
+        pg.wait_for_timeout(300)
+        pg.evaluate("[...settingsDialog().querySelectorAll('button[data-sw]')].find(b=>b.dataset.sw=='w:coast').click()")
+        pg.wait_for_timeout(300)
+        pg.evaluate("settingsDialog().close()")
+        pg.wait_for_timeout(300)
+        hidden5 = pg.evaluate("!document.querySelector('[data-fold=tides]')")
+        pg.evaluate("location.hash='#24'")
+        pg.wait_for_timeout(500)
+        hidden24 = pg.evaluate("!document.querySelector('[data-fold=coast]')")             # surfing still goes by the tides, so they are still worked out
+        self.ok('tides and surf: the 5 days tab lists each day\'s highs and lows with the waves, and its switch in Settings hides it on both tabs',
+                days is not None and len(days['rows']) == 5 and first_row in days['rows'][0] and 'waves to 4 ft' in days['rows'][0] and days['wide'] <= 0 and not days['cut']
+                and hidden5 and hidden24 and not pg.errors,
+                f'rows {days and days["rows"][:2]}, expected today "{first_row}"; hidden on 5 days {hidden5}, on 24 hours {hidden24}; errors {pg.errors[:1]}')
+        pg.context.close()
+
+        # it fits: opened, on each screen shape, light and dark, with big waves and a warning
+        fits = r"""(()=>{const out=[];for(const k of ['coast','tides']){const b=document.querySelector('[data-fold='+k+']');if(!b){out.push(k+' is missing');continue}const f=b.closest('.fs'),box=f.getBoundingClientRect();
+            for(const e of f.querySelectorAll('.stf div > *, .jb span > *, .liw li, .cap, .lil, .tdr > *, h3 span'))if(e.scrollWidth>e.clientWidth+1)out.push('"'+e.textContent.slice(0,24)+'" is cut off');
+            for(const e of f.querySelectorAll('.stc, .stf, .tdd, .tdr, .tdr span, .stc text')){const r=e.getBoundingClientRect();if(r.right>box.right+1||r.left<box.left-1)out.push(k+': "'+e.textContent.slice(0,14)+'" runs outside')}
+            const c=f.querySelector('.stc');if(c&&c.getBoundingClientRect().width>560)out.push('the tide curve is stretched')}
+            return{out,wide:document.documentElement.scrollWidth-innerWidth}})()"""
+        bad = []
+        for w, h in ((390, 844), (844, 390), (1440, 900), (320, 568)):
+            for dark in ('light', 'dark'):
+                pg = self.page(Net(coast=sea(waves=12), alerts=high_surf), saved={'places': [PLACE], 'at': 0, 'look': dark}, fixed=NOW + dt.timedelta(minutes=20), touch=w < 1000)
+                pg.set_viewport_size({'width': w, 'height': h})
+                pg.reload()
+                self.settle(pg, 1800)
+                pg.evaluate("location.hash='#my'")
+                pg.wait_for_timeout(600)
+                pg.evaluate("(()=>{const b=document.querySelector('[data-fold=coast]');if(b)b.click()})()")
+                pg.wait_for_timeout(250)
+                m = pg.evaluate(fits)
+                if m['out'] or m['wide'] > 0 or pg.errors:
+                    bad.append(f'{w}x{h} {dark}: {m["out"][:2]}, page {m["wide"]}px too wide, errors {pg.errors[:1]}')
+                pg.context.close()
+        self.ok('tides and surf and the tides by day fit every screen shape in light and dark, on My page', not bad, '; '.join(bad[:3]))
+
     def my_page_follows_the_tabs(self):
         """My page starts in the order of the tabs: 24 hours, 5 days, 7 days, radar, sky. Someone whose saved order is
         still the old starting order, with the radar before the 7 days, is moved to the new one. An order someone made is kept."""
@@ -1804,6 +1955,7 @@ def main():
             c.winter_activities()
             c.share_this_app()
             c.local_statuses()
+            c.tides_and_surf()
             c.my_page_follows_the_tabs()
             c.taps()
             c.fourteen_days()
