@@ -1977,7 +1977,12 @@ class Checks:
                 if((sweep>180)!=(m[3]=='1'))say('a line goes the long way round when it should go the short, or the other way about');return{from:a,sweep}}),
                 on=a=>arcs.some(x=>((a-x.from)%360+360)%360<=x.sweep);
               // every quarter of an hour of the next 24: the Moon is up, by its height worked out here, exactly where a line runs
-              let wrong=0;for(let j=1;j<96;j++){const h=high(t+j*9e5);if(Math.abs(h)<1.5)continue;if((h>0)!=on(na+j*3.75))wrong++}
+              let wrong=0;for(let j=1;j<96;j++){const h=high(t+j*9e5);if(Math.abs(h)<1.5)continue;const A=((na+j*3.75)%360+360)%360;if(Math.abs(A-180)<2.5)continue;if((h>0)!=on(A))wrong++}
+              // the sun's line turns in at midnight: the Moon's line stops short of it on both sides, and each icon stands on its own line, the Moon's inside the sun's
+              if(on(180)||on(179.2)||on(180.8))say('the Moon\'s line crosses the bend at midnight');
+              const rad=(x,y)=>Math.hypot(x-200,y-200),sunR=+svg.querySelector('.until').getAttribute('d').match(/A([\d.]+)/)[1],moonR=arcs.length?+svg.querySelector('.mup').getAttribute('d').match(/A([\d.]+)/)[1]:0;
+              if(Math.abs(rad(+hand[1],+hand[2])-sunR)>0.2)say('the sun is not centered on its line');
+              if(pic){const m=pic.querySelector('.mrim'),r=rad(+m.getAttribute('cx'),+m.getAttribute('cy'));if(Math.abs(r-moonR)>0.2)say('the Moon is not centered on its line');if(r+ +m.getAttribute('r')>sunR)say('the Moon reaches over the sun\'s line')}
               if(wrong)say(wrong+' quarter hours where the line and the Moon disagree');
               if(arcs.length)seen.lines++;else seen.none++;if(arcs.some(x=>x.sweep==360))seen.whole++;
               if(!!pic!=!!arcs.length)say('the picture is there without a line, or a line without the picture');
@@ -1987,13 +1992,13 @@ class Checks:
                 for(const e of svg.querySelectorAll('.cor,.cob'))if(meets(s,box(e)))say('the sun lies on "'+e.textContent+'"')}
               if(pic){seen.pictures++;const rim=pic.querySelector('.mrim'),x=+rim.getAttribute('cx'),y=+rim.getAttribute('cy'),a=deg(x,y),b=box(rim),face=pic.querySelector('.mface'),fb=face&&box(face);
                 seen.shapes.add(Math.round(moonPhase(t).age/45)%8);
-                if(!on(a))say('the Moon\'s picture is not on its line');
+                if(!on(a)&&Math.abs(a-180)>2.5)say('the Moon\'s picture is not on its line');
                 // where it stands highest: at the top of its climb, so a little earlier and a little later it is lower. Or, on a day with no top, at an end of the 24 hours
                 const up=moonUpOf(t,at),T=t+up.top*36e5;if(Math.abs(((a-na)%360+360)%360-up.top*15)>0.6&&Math.abs(((a-na)%360+360)%360-up.top*15)<359.4)say('the picture is not where the model says the Moon stands highest');
                 if(up.top>0.3&&up.top<23.7&&(high(T)<high(T-18e5)-0.02||high(T)<high(T+18e5)-0.02))say('the picture is not at the top of the Moon\'s climb');
                 if(b.l<frame.l-0.5||b.r>frame.r+0.5||b.t<frame.t-0.5||b.b>frame.b+0.5)say('the Moon is cut off at the edge of the wheel');
                 for(const e of svg.querySelectorAll('.cor,.cob'))if(meets(b,box(e)))say('the Moon lies on "'+e.textContent+'"');
-                if(!face||fb.r-fb.l<12||!getComputedStyle(face).backgroundImage.includes('data:image/webp')||!pic.querySelector('.mlt')||!pic.querySelector('.mnt path'))say('the picture is not the Moon\'s real face over its plain shape');
+                if(!face||fb.r-fb.l<10||!getComputedStyle(face).backgroundImage.includes('data:image/webp')||!pic.querySelector('.mlt')||!pic.querySelector('.mnt path'))say('the picture is not the Moon\'s real face over its plain shape');
                 if(sun&&!(pic.compareDocumentPosition(sun)&Node.DOCUMENT_POSITION_FOLLOWING))say('the sun is drawn under the Moon');
                 if(sun&&meets(b,box(sun)))seen.meet++}
             }
@@ -2004,7 +2009,7 @@ class Checks:
             thick:(()=>{let m=w.querySelector('.mup');const own=!!m;if(!own){m=document.createElementNS('http://www.w3.org/2000/svg','path');m.setAttribute('class','mup');w.append(m)}
               const t=[parseFloat(getComputedStyle(m).strokeWidth),parseFloat(getComputedStyle(w.querySelector('.until')).strokeWidth)];if(!own)m.remove();return t})(),said:w.getAttribute('aria-label'),lit:M?Math.round(moonPhase(nowMs()).lit*100):null,key:wheelKey(shownModel)}})()""")
         good = (month['count'] == 0 and month['seen']['lines'] >= 40 and month['seen']['pictures'] == month['seen']['lines'] and month['seen']['shapes'] >= 7 and month['seen']['meet'] >= 1
-                and live['sun'] == 1 and live['dot'] == 0 and live['spans'] is not None and live['lines'] == live['spans']
+                and live['sun'] == 1 and live['dot'] == 0 and live['spans'] is not None and live['spans'] <= live['lines'] <= live['spans'] + 1
                 and 0.8 <= live['thick'][0] <= live['thick'][1] - 0.5          # the Moon's line is clearly the thinner of the two, and still there
                 and f'The Moon is {live["lit"]}% lit and ' in live['said'] and 'the hours the Moon is up' in live['key'] and not pg.errors)
         self.ok('the wheel: the end of the hand is a sun, a thin line runs over exactly the hours the Moon is up, thinner than the sun\'s line beside it, and the Moon\'s real face stands where it is highest, under the sun when they meet, '
