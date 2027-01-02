@@ -227,7 +227,8 @@ class Net:
         self.radar = radar                 # True: the radar service says when its pictures were made, so the radar has frames to step through
         # the sea: None for a place far from it (no waves, so the tides are never asked for), 'down' when the marine forecast
         # fails, or {'miles': to the nearest tide station, 'tides': [(hours from now, feet, 'H' or 'L'), ...],
-        # 'waves': feet, or a function of the hours from now, 'sea': water temperature, 'tides_down': True when NOAA fails}
+        # 'waves': feet, or a function of the hours from now, 'sea': water temperature, 'tides_down': True when NOAA fails,
+        # 'lat': where the place is when it is not the usual one, so that the station still stands beside it}
         self.coast = coast
         self.lake = lake                   # the days for the lake ice estimate: None for the usual cold spell, 'down' when the request fails, or a function (see lake_days)
         self.cell = '114,76'               # the address weather.gov gives for the place
@@ -272,7 +273,7 @@ class Net:
                 return route.fulfill(status=503, body='x')
             if 'stations.json' in u:
                 return route.fulfill(json={'stations': [
-                    {'id': '9999001', 'name': 'Made-up Harbor', 'lat': PLACE['lat'] + c.get('miles', 2) / 69.09, 'lng': PLACE['lon'], 'type': 'R'},
+                    {'id': '9999001', 'name': 'Made-up Harbor', 'lat': c.get('lat', PLACE['lat']) + c.get('miles', 2) / 69.09, 'lng': PLACE['lon'], 'type': 'R'},
                     {'id': '9999002', 'name': 'Far Away Point', 'lat': PLACE['lat'] + 3, 'lng': PLACE['lon'] + 3, 'type': 'S'}]})
             when = lambda h: (NOW + dt.timedelta(hours=h)).strftime('%Y-%m-%d %H:%M')
             return route.fulfill(json={'predictions': [{'t': when(h), 'v': f'{ft:.3f}', 'type': kind} for h, ft, kind in c.get('tides', [])]})
@@ -1653,7 +1654,7 @@ class Checks:
 
     def tides_and_surf(self):
         """Tides and surf: for a place near a NOAA tide station, the next high and low, the waves and the water, and the
-        tides day by day on the 5 days tab. The made-up sea has a low of 0.5 ft and a high of 5 ft every six hours."""
+        tide as a line on the 5 days tab. The made-up sea has a low of 0.5 ft and a high of 5 ft every six hours."""
         zone = zoneinfo.ZoneInfo('America/Chicago')
 
         def sea(next_low_in=3, **more):
@@ -1705,12 +1706,18 @@ class Checks:
         pg, net = look(sea())
         pg.click('[data-fold=coast]')
         pg.wait_for_timeout(250)
-        opened = pg.evaluate(r"""(()=>{const f=document.querySelector('[data-fold=coast]').closest('.fs'),box=f.querySelector('.stc').getBoundingClientRect(),
+        labels_of = r"""(()=>{const f=document.querySelector('[data-fold=coast]').closest('.fs'),box=f.querySelector('.stc').getBoundingClientRect(),
             labels=[...f.querySelectorAll('.stc .hl')].map(t=>{const r=t.getBoundingClientRect();return{say:t.textContent,l:r.left,r:r.right,t:r.top,b:r.bottom}}),
-            now=f.querySelector('.stc .nw').getBoundingClientRect();
+            now=f.querySelector('.stc .nw').getBoundingClientRect(),C=shownModel.coast,span=COAST.chartHours*36e5,on=C.tides.filter(t=>t.ms>=C.start&&t.ms<=C.start+span),
+            view=f.querySelector('.stc').viewBox.baseVal,px=t=>box.left+((t.ms-C.start)/span*(view.x+view.width)-view.x)/view.width*box.width;
             return{text:f.innerText.replace(/\s+/g,' '),labels:labels.map(x=>x.say),outside:labels.filter(x=>x.l<box.left-1||x.r>box.right+1).map(x=>x.say),
               onNow:labels.filter(x=>x.l<now.right&&x.r>now.left).map(x=>x.say),
-              touching:labels.filter((a,i)=>labels.some((b,k)=>k>i&&a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t)).map(x=>x.say),off:!!f.querySelector('.sto [data-do=statusoff][data-k=coast]')}})()""")
+              // a tide that is past has its label before the now line, and one to come after it
+              future:labels.filter((x,i)=>on[i]&&(on[i].ms<Date.now())!=((x.l+x.r)/2<now.left)).map(x=>x.say),
+              // a label that stands nearer another high (or low) than its own would be read as that one's
+              astray:labels.filter((x,i)=>{const own=on[i],c=(x.l+x.r)/2;return !own||on.some(o=>o!=own&&o.hi==own.hi&&Math.abs(px(o)-c)<Math.abs(px(own)-c))}).map(x=>x.say),
+              touching:labels.filter((a,i)=>labels.some((b,k)=>k>i&&a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t)).map(x=>x.say),off:!!f.querySelector('.sto [data-do=statusoff][data-k=coast]')}})()"""
+        opened = pg.evaluate(labels_of)
         first = (net.asks('stations.json'), net.asks('datagetter'))
         pg.reload()
         self.settle(pg)
@@ -1722,40 +1729,48 @@ class Checks:
                 'Water 63° cool', 'Made-up Harbor, 2 miles away', 'Wind and storms shift them', 'Turn this off']
         missing = [w for w in want if w not in opened['text']]
         self.ok('tides and surf: opened, it names the station, the next tides, the waves and the water, its curve\'s labels stand clear, and the station list is asked for once',
-                not missing and len(opened['labels']) >= 4 and not opened['outside'] and not opened['onNow'] and not opened['touching'] and opened['off']
+                not missing and len(opened['labels']) >= 4 and not opened['outside'] and not opened['onNow'] and not opened['touching'] and not opened['astray'] and not opened['future'] and opened['off']
                 and first == (1, 1) and again == (1, 2) and not pg.errors,
-                f'missing {missing}; labels {opened["labels"]}, outside {opened["outside"]}, on the now line {opened["onNow"]}, touching {opened["touching"]}; '
+                f'missing {missing}; labels {opened["labels"]}, outside {opened["outside"]}, on the now line {opened["onNow"]}, touching {opened["touching"]}, nearer another tide {opened["astray"]}, on the wrong side of now {opened["future"]}; '
                 f'asked (stations, tides) {first} then {again}; errors {pg.errors[:1]}')
 
-        # the 5 days tab: each day's tides, and the switch in Settings hides both
-        pg.evaluate("location.hash='#5'")
-        pg.wait_for_timeout(500)
-        days = pg.evaluate(r"""(()=>{const b=document.querySelector('[data-fold=tides]');if(!b)return null;const f=b.closest('.fs');
-            return{rows:[...f.querySelectorAll('.tdr')].map(r=>r.innerText.replace(/\s+/g,' ')),wide:document.documentElement.scrollWidth-innerWidth,
-              cut:[...f.querySelectorAll('.tdr > *')].filter(e=>e.scrollWidth>e.clientWidth+1).length}})()""")
-        today = [(h, k) for h, _, k in sea()['tides'] if (NOW + dt.timedelta(hours=h)).astimezone(zone).date() == (NOW + dt.timedelta(minutes=20)).astimezone(zone).date()]
-        first_row = ' '.join(f"{'High' if k == 'H' else 'Low'} {clock(h)} {'5.0' if k == 'H' else '0.5'} ft" for h, k in today)
-        pg.click('[data-do=settings]')
-        pg.wait_for_timeout(300)
-        pg.evaluate("[...settingsDialog().querySelectorAll('button[data-sw]')].find(b=>b.dataset.sw=='w:coast').click()")
-        pg.wait_for_timeout(300)
-        pg.evaluate("settingsDialog().close()")
-        pg.wait_for_timeout(300)
-        hidden5 = pg.evaluate("!document.querySelector('[data-fold=tides]')")
-        pg.evaluate("location.hash='#24'")
-        pg.wait_for_timeout(500)
-        hidden24 = pg.evaluate("!document.querySelector('[data-fold=coast]')")             # surfing still goes by the tides, so they are still worked out
-        self.ok('tides and surf: the 5 days tab lists each day\'s highs and lows with the waves, and its switch in Settings hides it on both tabs',
-                days is not None and len(days['rows']) == 5 and first_row in days['rows'][0] and 'waves to 4 ft' in days['rows'][0] and days['wide'] <= 0 and not days['cut']
-                and hidden5 and hidden24 and not pg.errors,
-                f'rows {days and days["rows"][:2]}, expected today "{first_row}"; hidden on 5 days {hidden5}, on 24 hours {hidden24}; errors {pg.errors[:1]}')
+        # early morning, with a high at midnight: its whole label has no room left of the "now" line. It becomes the
+        # time alone and stays left of "now", with a little room made at the chart's left edge, and no other label
+        # is pushed over a tide that is not its own. Found at 3 in the morning on 2027-01-01
         pg.context.close()
+        real, small = NOW, []
+        try:
+            for local in (1, 2, 3, 4, 5, 6, 7, 8, 21):
+                globals()['NOW'] = next(real.replace(hour=h) for h in range(24) if real.replace(hour=h).astimezone(zone).hour == local)
+                pg, net = look(sea(6 - local) if local < 12 else sea(3))
+                pg.click('[data-fold=coast]')
+                pg.wait_for_timeout(250)
+                got = pg.evaluate(labels_of)
+                said, words = got['labels'], ['High', 'Low', 'High', 'Low', 'High', 'Low', 'High']
+                if local > 12:
+                    # 9 in the evening, with a low at midnight and the last of four lows at the right edge: the label of the low
+                    # to come must stay right of "now" however little room the row has. Found at 9 in the evening on 2027-01-01
+                    wrong_words = [x.split(' ')[-1] for x in said] != ['12:00a', '6:00a', '12:00p', '6:00p', '12:00a', '6:00a', '12:00p']
+                else:
+                    # a label is its word and its time, or the time alone: at most one of the highs and one of the lows, the one just past
+                    wrong_words = ([x.split(' ')[-1] for x in said] != ['12:00a', '6:00a', '12:00p', '6:00p', '12:00a', '6:00a', '12:00p'] or any(' ' in x and x.split(' ')[0] != w for x, w in zip(said, words))
+                                   or sum(' ' not in x for x in said[0::2]) > 1 or sum(' ' not in x for x in said[1::2]) > 1 or any(' ' not in x for x in said[3:]))
+                if (wrong_words
+                        or got['outside'] or got['onNow'] or got['touching'] or got['astray'] or got['future'] or pg.errors):
+                    small.append(f'{local}:00: labels {got["labels"]}, outside {got["outside"]}, on the now line {got["onNow"]}, touching {got["touching"]}, nearer another tide {got["astray"]}, on the wrong side of now {got["future"]}, errors {pg.errors[:1]}')
+                pg.context.close()
+        finally:
+            globals()['NOW'] = real
+        self.ok('tides and surf: from 1 to 8 in the morning with a high at midnight, and at 9 in the evening with a low at midnight, the labels on the tide curve stand clear of the "now" line, of each other and of the edges, each nearest its own tide and on its own side of "now"',
+                not small, '; '.join(small[:2]))
 
         # it fits: opened, on each screen shape, light and dark, with big waves and a warning
         fits = r"""(()=>{const out=[];for(const k of ['coast','tides']){const b=document.querySelector('[data-fold='+k+']');if(!b){out.push(k+' is missing');continue}const f=b.closest('.fs'),box=f.getBoundingClientRect();
-            for(const e of f.querySelectorAll('.stf div > *, .jb span > *, .liw li, .cap, .lil, .tdr > *, h3 span'))if(e.scrollWidth>e.clientWidth+1)out.push('"'+e.textContent.slice(0,24)+'" is cut off');
-            for(const e of f.querySelectorAll('.stc, .stf, .tdd, .tdr, .tdr span, .stc text')){const r=e.getBoundingClientRect();if(r.right>box.right+1||r.left<box.left-1)out.push(k+': "'+e.textContent.slice(0,14)+'" runs outside')}
-            const c=f.querySelector('.stc');if(c&&c.getBoundingClientRect().width>560)out.push('the tide curve is stretched')}
+            for(const e of f.querySelectorAll('.stf div > *, .jb span > *, .liw li, .cap, .lil, .tdw, h3 span'))if(e.scrollWidth>e.clientWidth+1)out.push('"'+e.textContent.slice(0,24)+'" is cut off');
+            for(const e of f.querySelectorAll('.stc, .stf, .tcv svg, .tcv .tdt, .tcv .tdh, .tcv .sv, .stc text')){const r=e.getBoundingClientRect();if(r.right>box.right+1||r.left<box.left-1)out.push(k+': "'+e.textContent.slice(0,14)+'" runs outside')}
+            // the day names under the tide line come from the axis every 96-hour chart shares. Like theirs they may stand a few pixels past the chart's edge, so they are held to the screen
+            for(const e of f.querySelectorAll('.tcv text')){const r=e.getBoundingClientRect();if(r.right>innerWidth||r.left<0)out.push(k+': "'+e.textContent.slice(0,14)+'" runs off the screen')}
+            const c=f.querySelector('.stc');if(c&&c.getBoundingClientRect().width>560)out.push('the tide curve is stretched');if(k=='tides'&&!f.querySelector('.tcv .tdl'))out.push('the tide line is missing')}
             return{out,wide:document.documentElement.scrollWidth-innerWidth}})()"""
         bad = []
         for w, h in ((390, 844), (844, 390), (1440, 900), (320, 568)):
@@ -1772,7 +1787,111 @@ class Checks:
                 if m['out'] or m['wide'] > 0 or pg.errors:
                     bad.append(f'{w}x{h} {dark}: {m["out"][:2]}, page {m["wide"]}px too wide, errors {pg.errors[:1]}')
                 pg.context.close()
-        self.ok('tides and surf and the tides by day fit every screen shape in light and dark, on My page', not bad, '; '.join(bad[:3]))
+        self.ok('tides and surf and the tide line of the 5 days tab fit every screen shape in light and dark, on My page', not bad, '; '.join(bad[:3]))
+
+    def tide_line(self):
+        """The tide on the 5 days tab: one line over the same 96 hours as the charts under it, the nights shaded, and the time
+        and height written on the tides in daylight. The made-up sea has a low of 0.5 ft and a high of 5 ft every six hours."""
+        zone = zoneinfo.ZoneInfo('America/Chicago')
+
+        def sea(next_low_in=3, **more):
+            tides = [(next_low_in + 6 * k, 0.5 if k % 2 == 0 else 5.0, 'L' if k % 2 == 0 else 'H') for k in range(-8, 30)]
+            return {'miles': 2, 'tides': tides, 'waves': 4, 'sea': 63, **more}
+
+        def look(coast, alerts=None):
+            net = Net(coast=coast, alerts=alerts)
+            pg = self.page(net, fixed=NOW + dt.timedelta(minutes=20), touch=True)
+            self.settle(pg)
+            return pg, net
+
+        # the 5 days tab: the tide as one line over the same 96 hours as the charts under it. The lows of this made-up
+        # sea fall at noon and at midnight, which are day and night in Minnesota all year, so the noon lows must carry
+        # their time and the midnight lows must not
+        to_noon = next(h for h in range(24) if (NOW + dt.timedelta(hours=h)).astimezone(zone).hour == 12)
+        noon_sea = sea(to_noon, waves=lambda i: 2 if i < 30 else 6)
+        pg, net = look(noon_sea)
+        pg.evaluate("location.hash='#5'")
+        pg.wait_for_timeout(500)
+        pg.evaluate("(()=>{const b=document.querySelector('[data-fold=tides]');if(b&&b.getAttribute('aria-expanded')=='false')b.click()})()")
+        pg.wait_for_timeout(250)
+        curve = r"""(()=>{const b=document.querySelector('[data-fold=tides]');if(!b)return null;const f=b.closest('.fs'),C=shownModel.coast,H=shownModel.H.slice(0,HOURS_AHEAD),
+            t0=H[0].ms,t1=t0+(H.length-1)*36e5,shown=C.tides.filter(t=>t.ms>=t0&&t.ms<=t1),box=e=>{const r=e.getBoundingClientRect();return{say:e.textContent,l:r.left,r:r.right,t:r.top,b:r.bottom}},
+            svg=f.querySelector('.tcv svg');if(!svg)return{none:1,text:f.innerText};
+            const plot=box(svg.querySelector('.tdb')),frame={l:plot.l,r:plot.r,t:box(svg).t,b:box(svg).b},times=[...svg.querySelectorAll('.tdt')].map(box),heights=[...svg.querySelectorAll('.tdh')].map(box),words=times.concat(heights),
+            // a time and the height under it are one piece of writing: its box holds both
+            pairs=times.map((a,i)=>{const b=heights[i]||a;return{say:a.say,l:Math.min(a.l,b.l),r:Math.max(a.r,b.r),t:Math.min(a.t,b.t),b:Math.max(a.b,b.b)}}),
+            lines=k=>[...svg.querySelectorAll('.gl.'+k)].map(e=>box(e).l),nights=[...svg.querySelectorAll('.tng')].map(box),dark=x=>nights.some(n=>x>n.l&&x<n.r),
+            under=document.querySelector('#ahead .cv svg');
+            return{times:times.map(x=>x.say),heights:heights.map(x=>x.say),dots:svg.querySelectorAll('.tdo').length,tides:shown.length,
+              up:shown.filter(t=>t.up).map(t=>tideClock(t,1)),daylight:shown.some(t=>t.up),
+              touching:pairs.filter((a,i)=>pairs.some((b,k)=>k>i&&a.l<b.r-0.5&&a.r>b.l+0.5&&a.t<b.b-0.5&&a.b>b.t+0.5)).map(x=>x.say),
+              outside:words.filter(x=>x.l<frame.l-1||x.r>frame.r+1||x.t<frame.t-1||x.b>frame.b+1).map(x=>x.say),
+              days:lines('dl'),below:under?[...under.querySelectorAll('.gl.dl')].map(e=>box(e).l):null,
+              dotsOff:lines('dl').concat(lines('nl')).filter(x=>![...svg.querySelectorAll('.tdo')].some(d=>{const r=d.getBoundingClientRect();return Math.abs((r.left+r.right)/2-x-0.5)<1.2})).length,
+              // the first whole night's ends, in hours after the app's other sunset and sunrise sum (the one the wheel uses)
+              sun:(()=>{const S=shownModel.src,z=inTimeZone(S.tz),n=C.nights.find(n=>n[0]>t0);if(!n||n[1]>=t1)return null;const a=z(n[0]),b=z(n[1]),
+                lz=z(Date.parse(a.d+'T12:00Z')),off=lz.h+lz.m/60-12;return[a.h+a.m/60-sunTimes(a.d,S.lat,S.lon,off)[1],b.h+b.m/60-sunTimes(b.d,S.lat,S.lon,off)[0]]})(),
+              lit:lines('dl').filter(x=>!dark(x)).length,shaded:lines('nl').filter(x=>dark(x)).length,nights:nights.length,scale:[...svg.querySelectorAll('.sv')].map(e=>e.textContent),
+              label:svg.getAttribute('aria-label'),text:f.innerText.replace(/\s+/g,' '),waves:(f.querySelector('.tdw')||{}).textContent||'',wide:document.documentElement.scrollWidth-innerWidth}})()"""
+        got = pg.evaluate(curve)
+        in_range = [h for h, _, _ in noon_sea['tides'] if 0 <= h <= 95]
+        noons = len([h for h in in_range if (h - to_noon) % 24 == 0])
+        good = (got is not None and not got.get('none') and got['dots'] == got['tides'] == len(in_range) and got['times'] == got['up']
+                and got['times'].count('12:00p') == noons == 4 and '12:00a' not in got['times'] and len(got['heights']) == len(got['times'])
+                and set(got['heights']) <= {'0.5', '5.0'} and not got['touching'] and not got['outside']
+                and len(got['days']) >= 3 and got['below'] is not None and len(got['below']) == len(got['days'])
+                and all(abs(a - b) <= 0.5 for a, b in zip(got['days'], got['below']))
+                and got['lit'] == 0 and got['shaded'] == 0 and got['nights'] >= 4 and '0' in got['scale'] and '4' in got['scale']
+                and got['dotsOff'] == 0 and got['sun'] is not None and all(abs(v) < 0.2 for v in got['sun'])
+                and 'Times are shown for the tides in daylight' in got['text'] and 'from 0.5 to 5 feet' in got['label'] and 'low 12:00p 0.5 feet' in got['label']
+                and re.fullmatch(r'Waves up to 2 ft \w{3}, (\d ft \w{3}, ){3}6 ft \w{3}\.', got['waves']) and got['wide'] <= 0 and not pg.errors)
+        self.ok('tides and surf: the 5 days tab draws the tide as one line on the same day lines as the charts under it, shades the nights, '
+                'from sunset to sunrise, puts each tide\'s dot at its hour, and writes the time and height on the tides in daylight and on no others',
+                bool(good), f'{got and {k: v for k, v in got.items() if k != "text"}}; tides in the chart {len(in_range)}, noons {noons}; errors {pg.errors[:1]}')
+        pg.click('[data-do=settings]')
+        pg.wait_for_timeout(300)
+        pg.evaluate("[...settingsDialog().querySelectorAll('button[data-sw]')].find(b=>b.dataset.sw=='w:coast').click()")
+        pg.wait_for_timeout(300)
+        pg.evaluate("settingsDialog().close()")
+        pg.wait_for_timeout(300)
+        hidden5 = pg.evaluate("!document.querySelector('[data-fold=tides]')")
+        pg.evaluate("location.hash='#24'")
+        pg.wait_for_timeout(500)
+        hidden24 = pg.evaluate("!document.querySelector('[data-fold=coast]')")             # surfing still goes by the tides, so they are still worked out
+        self.ok('tides and surf: its switch in Settings hides it on the 24 hours tab and on the 5 days tab', hidden5 and hidden24 and not pg.errors,
+                f'hidden on 5 days {hidden5}, on 24 hours {hidden24}; errors {pg.errors[:1]}')
+        pg.context.close()
+
+        # the most writing the line ever carries. Tides shaped like a real Pacific coast (two unequal highs and lows a
+        # day), far enough north and south that one of the two places has no night or no day for half the year, and
+        # both have every length of day between. Whatever the date, no two pieces of writing touch
+        pacific = sorted([(-17, 3.0, 'H'), (-12, 2.2, 'L'), (-5.6, 5.25, 'H'), (1.9, 0.58, 'L'), (8.1, 2.94, 'H'), (12.3, 2.2, 'L'), (19.2, 5.43, 'H'), (26.8, 0.3, 'L'),
+                          (33.3, 2.8, 'H'), (37.0, 2.3, 'L'), (44.0, 5.5, 'H'), (51.5, 0.2, 'L'), (58.2, 2.9, 'H'), (62, 2.4, 'L'), (69, 5.4, 'H'), (76, 0.3, 'L'),
+                          (83, 3.0, 'H'), (87, 2.5, 'L'), (94, 5.2, 'H'), (101, 0.5, 'L'), (108, 3.1, 'H'), (112, 2.6, 'L'), (118, 5.0, 'H'), (125, 0.8, 'L'), (132, 3.2, 'H')])
+        crowded, most = [], 0
+        for lat in (70, -70, 45.07):
+            # the same tides, five hours later in the day, and with a low in the chart's first half hour: its writing is
+            # held in at the left edge, so the next low's has to move over
+            for shift in (0, 5, -1.5):
+                tides = [(h + shift, ft, kind) for h, ft, kind in pacific]
+                place = dict(PLACE, lat=lat)
+                pg = self.page(Net(coast={'miles': 2, 'tides': tides, 'waves': 4, 'sea': 60, 'lat': lat}), saved={'places': [place], 'at': 0},
+                               fixed=NOW + dt.timedelta(minutes=20), touch=True)
+                self.settle(pg)
+                pg.evaluate("location.hash='#5'")
+                pg.wait_for_timeout(500)
+                pg.evaluate("(()=>{const b=document.querySelector('[data-fold=tides]');if(b&&b.getAttribute('aria-expanded')=='false')b.click()})()")
+                pg.wait_for_timeout(250)
+                got = pg.evaluate(curve)
+                want = got and not got.get('none') and (got['up'] if got['daylight'] else None)
+                if (not got or got.get('none') or got['dots'] != got['tides'] or got['tides'] < 14 or got['touching'] or got['outside']
+                        or (got['daylight'] and got['times'] != want) or (not got['daylight'] and len(got['times']) != got['tides'])
+                        or ('The sun does not rise' in got['text']) == got['daylight'] or pg.errors):
+                    crowded.append(f'latitude {lat}, {shift} hours later: {got and {k: v for k, v in got.items() if k not in ("text", "label", "days", "below", "sun", "dotsOff")}}, errors {pg.errors[:1]}')
+                most = max(most, len(got['times']) if got and not got.get('none') else 0)
+                pg.context.close()
+        self.ok('tides and surf: on a coast with two unequal tides a day, far north, far south and in Minnesota, the writing on the tide line never touches '
+                'and never leaves the chart, and where the sun does not rise every tide has its time', not crowded and most >= 4, f'most times written {most}; ' + '; '.join(crowded[:2]))
 
     def app_icon(self):
         """The icon: the page and its manifest point at picture files that are there and are the size they say, and the
@@ -1990,6 +2109,7 @@ def main():
             c.share_this_app()
             c.local_statuses()
             c.tides_and_surf()
+            c.tide_line()
             c.app_icon()
             c.my_page_follows_the_tabs()
             c.taps()

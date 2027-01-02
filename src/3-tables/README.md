@@ -17,7 +17,7 @@ name order, so a table built from another table must sort after it (`icons.js` a
 | `activities.js` | The ready-made activities and their limits |
 | `app-link.js` | The app's address, for sharing it, and that address as a finished QR code. `python3 tools/qr.py` writes the QR code |
 | `lake-ice.js` | Every number the lake ice estimate uses and why, the ladder of what the ice has to carry, and its small print |
-| `coast.js` | Tides and surf: how near a tide station has to be, the words for wave sizes, the beach warnings it names |
+| `coast.js` | Tides and surf: how near a tide station has to be, the words for wave sizes, the beach warnings it names, how low the sun stands at sunrise |
 | `statuses.js` | The local statuses under Best times outside: their names, the wind ladder of On the water, the heat levels, the bucket of Dry ground, and their small print |
 | `house-jobs.js` | The ready-made house and yard jobs and their limits |
 | `own-items.js` | The rules and the ready-made library for a reader's own activities and jobs |

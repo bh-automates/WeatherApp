@@ -149,7 +149,7 @@ function prepareModel(place, src) {
       : null;
     shownModel.hot = state.warn.hot ? quietly(() => heatOf(shownModel)) : null;
     shownModel.coast = coastWanted()
-      ? quietly(() => coastOf(state.coast[placeKey(place)], nowMs(), src.tz, alertsNow()))
+      ? quietly(() => coastOf(state.coast[placeKey(place)], nowMs(), src.tz, alertsNow(), src))
       : null;
     shownModel.dry = state.warn.dry
       ? quietly(() => dryGroundOf(state.lake[placeKey(place)], inTimeZone(src.tz)(nowMs()).d))
@@ -327,7 +327,10 @@ function tabPieces(kit) {
     fv =
       (partOn('five')
         ? drawSafely(drawFiveDays, shownModel, drawSafely(dayIcons, shownModel, state.act))
-        : '') + (partOn('tides') && state.warn.coast ? drawSafely(drawTideDays, shownModel) : ''),
+        : '') +
+      (partOn('tides') && state.warn.coast
+        ? drawSafely(drawTideDays, shownModel, L == 'side' ? 380 : 360)
+        : ''),
     cv = (w, h, s) => drawSafely(drawCurves, shownModel, w, h, s, CHART_KEYS.filter(partOn), 1),
     sv = (x => (x && L != 'desk' ? inf(x) : x))(
       (partOn('seven')

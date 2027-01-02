@@ -8,6 +8,7 @@ const COAST = {
   rough: 8, // waves this high, in feet, get the note about rocks and jetties
   cold: 60, // water colder than this is wetsuit water
   warm: 75,
+  sunUp: -0.83, // degrees: the sun's middle stands this far under the horizon at sunrise and sunset
   // the weather service's warnings that belong to a beach
   alerts: /rip current|surf|beach hazard|coastal flood|tsunami|storm surge|hazardous seas/i
 };

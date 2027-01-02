@@ -1649,36 +1649,54 @@ main:not(.v2) .grid.g14.far thead th[scope] span {
   color: var(--stay);
   font-weight: 700;
 }
-.tdr {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 2px 6px;
-  padding: 9px 0;
-  font-size: 14px;
+/* the tide on the 5 days tab: one line over 96 hours. Day is the lighter ground in light and in dark, so in
+   light the nights are tinted and in dark the whole chart is lifted and the nights are left as the page */
+.tcv .tdl {
+  fill: none;
+  stroke: var(--r3);
+  stroke-width: 2;
+  stroke-linejoin: round;
 }
-.tdr + .tdr {
-  border-top: 1px solid var(--line);
+.tcv .tdf {
+  fill: var(--r2);
+  opacity: 0.16;
 }
-.tdr b {
-  grid-column: 1 / 3;
+.tcv .tdb {
+  fill: none;
 }
-.tdr u {
-  grid-column: 3 / 5;
-  text-align: right;
-  text-decoration: none;
-  color: var(--mid);
+.tcv .tng {
+  fill: var(--ink);
+  opacity: 0.075;
 }
-.tdr span {
+.dark .tcv .tdb {
+  fill: var(--ink);
+  opacity: 0.1;
+}
+.dark .tcv .tng {
+  fill: var(--bg);
+  opacity: 1;
+}
+.tcv .tdo {
+  fill: var(--bg);
+  stroke: var(--r3);
+  stroke-width: 1.8;
+}
+.cv text.tdt,
+.cv text.tdh {
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.cv text.tdt {
+  font-size: 11.5px;
   font-weight: 700;
+  fill: var(--ink);
 }
-.tdr i,
-.tdr small {
-  display: block;
-  font-style: normal;
-  font-weight: 400;
-  font-size: 12.5px;
-  color: var(--mid);
+.cv text.tdh {
+  font-size: 11px;
 }
-.desk .tdd {
-  max-width: 520px;
+.tdw {
+  margin: 6px 0 0;
+  font-size: 13.5px;
 }
