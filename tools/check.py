@@ -1999,11 +1999,15 @@ class Checks:
             }
             host.remove();return{bad:bad.slice(0,4),count:bad.length,seen:{...seen,shapes:seen.shapes.size}}})()""")
         live = pg.evaluate(r"""(()=>{const w=document.querySelector('svg.wheel'),M=shownModel.moonUp;return{sun:w.querySelectorAll('.hsun').length,dot:w.querySelectorAll('.handb').length,
-            lines:w.querySelectorAll('.mup').length,spans:M?M.spans.length:null,said:w.getAttribute('aria-label'),lit:M?Math.round(moonPhase(nowMs()).lit*100):null,key:wheelKey(shownModel)}})()""")
+            lines:w.querySelectorAll('.mup').length,spans:M?M.spans.length:null,
+            // how thick the Moon's line and the line from the sun to midnight are drawn. The Moon's line is put there if it is down all day, so that it can be measured
+            thick:(()=>{let m=w.querySelector('.mup');const own=!!m;if(!own){m=document.createElementNS('http://www.w3.org/2000/svg','path');m.setAttribute('class','mup');w.append(m)}
+              const t=[parseFloat(getComputedStyle(m).strokeWidth),parseFloat(getComputedStyle(w.querySelector('.until')).strokeWidth)];if(!own)m.remove();return t})(),said:w.getAttribute('aria-label'),lit:M?Math.round(moonPhase(nowMs()).lit*100):null,key:wheelKey(shownModel)}})()""")
         good = (month['count'] == 0 and month['seen']['lines'] >= 40 and month['seen']['pictures'] == month['seen']['lines'] and month['seen']['shapes'] >= 7 and month['seen']['meet'] >= 1
                 and live['sun'] == 1 and live['dot'] == 0 and live['spans'] is not None and live['lines'] == live['spans']
+                and 0.8 <= live['thick'][0] <= live['thick'][1] - 0.5          # the Moon's line is clearly the thinner of the two, and still there
                 and f'The Moon is {live["lit"]}% lit and ' in live['said'] and 'the hours the Moon is up' in live['key'] and not pg.errors)
-        self.ok('the wheel: the end of the hand is a sun, a line runs over exactly the hours the Moon is up, and the Moon\'s real face stands where it is highest, under the sun when they meet, '
+        self.ok('the wheel: the end of the hand is a sun, a thin line runs over exactly the hours the Moon is up, thinner than the sun\'s line beside it, and the Moon\'s real face stands where it is highest, under the sun when they meet, '
                 'through a month of Moons', bool(good), f'{month}; on the page {({k: v for k, v in live.items() if k not in ("key",)})}; errors {pg.errors[:1]}')
         # on each screen shape, as the page really draws it now: nothing at the wheel's edge is cut off
         cut = []

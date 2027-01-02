@@ -1732,10 +1732,11 @@ main:not(.v2) .grid.g14.far thead th[scope] span {
   stroke-width: 1.8;
   stroke-linecap: round;
 }
+/* thinner than the line from the sun to midnight (1.6) that runs beside it, so the two are told apart */
 .wheel .mup {
   fill: none;
   stroke: #7b8695;
-  stroke-width: 2.6;
+  stroke-width: 1;
   stroke-linecap: round;
 }
 .dark .wheel .mup {
