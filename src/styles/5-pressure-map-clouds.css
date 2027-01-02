@@ -1700,3 +1700,9 @@ main:not(.v2) .grid.g14.far thead th[scope] span {
   margin: 6px 0 0;
   font-size: 13.5px;
 }
+/* My page: every part is its own block with space above it. Where one expandable section directly follows
+   another that space goes, so they stack as they do on the tabs (47 px from one closed title to the next on an
+   upright phone, not 61). A browser too old for :has keeps the space */
+.my [data-part]:has(> section > .fs:last-child) + [data-part] > section.gds {
+  padding-top: 0;
+}

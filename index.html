@@ -5204,6 +5204,12 @@ main:not(.v2) .grid.g14.far thead th[scope] span {
   margin: 6px 0 0;
   font-size: 13.5px;
 }
+/* My page: every part is its own block with space above it. Where one expandable section directly follows
+   another that space goes, so they stack as they do on the tabs (47 px from one closed title to the next on an
+   upright phone, not 61). A browser too old for :has keeps the space */
+.my [data-part]:has(> section > .fs:last-child) + [data-part] > section.gds {
+  padding-top: 0;
+}
 </style></head>
 <body><div id="app"></div><dialog id="set" aria-label="Settings"></dialog>
 <script>
@@ -8866,7 +8872,7 @@ const statusIcon = (k, size = 26) =>
 // ---- the app's version: the day it was published and a letter for each publish that day. Settings shows it,
 // and Check for update compares it with the one the site serves now.
 // This line is never edited by hand: `python3 build.py --publish` writes it whenever the page has changed ----
-const APP_VERSION = '2027-01-01 d';
+const APP_VERSION = '2027-01-01 e';
 
 const COMPASS_POINTS = [
   'N',

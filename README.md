@@ -9,7 +9,7 @@ A weather page for your phone or computer.
 - **7 days:** every part of every day, with small icons at the end for what fits it, then four small heatmaps side by side (temperature, cloud cover, chance of rain or snow, wind), each scaled to the whole week, all on one phone screen. A switch in the table's corner changes it to 14 plain days: each day's high, low and highest chance of rain or snow, with days 8 to 14 marked as less certain. It fits one phone screen too
 - **Radar:** the real picture now, then a forecast picture for each of the next 6 hours. Or the weather map: fronts, highs and lows, with lines of equal pressure, cloud from space, or measured wind, for now, tomorrow and the day after. Each one near you or for the whole country
 - **Sky:** three rows, each with a small round picture that opens in place: clouds now, with their likely type and the reasons; the Moon tonight, its place in its orbit and the next five weeks; and the stars over your place, at the time you pick and turned to the way you face, with the forecast clouds drawn over them until you hide them
-- **My page:** every part in one scroll, in your own order
+- **My page:** every part in one scroll, in your own order. Sections that open and close stack as closely there as on the tabs.
 - **Warnings:** a bar on every tab when the National Weather Service has one out for your place, or when the air quality forecast goes over 100, or when rain or melting snow may turn to ice
 
 Sections with an arrow fold, all in the same way, and stay as you leave them. The i at the top right of each page says what its parts mean.

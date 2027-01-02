@@ -1951,6 +1951,50 @@ class Checks:
                 and [k for k in kept['ord'] if k not in ('water', 'hot', 'dry')] == own,
                 f'new: tabs {new["tabs"]}; moved: {moved["ord"][:22]}; kept starts {kept["ord"][:3]}')
 
+    def my_page_sections_stack(self):
+        """On My page every part is its own block with space above it. Where one section that opens and closes directly
+        follows another, that space goes, so the two stack just as they do on a tab. Brad asked why My page's sections
+        were taller than the tabs': from one closed title to the next was 61 px there and 47 px on the 24 hours tab."""
+        sea = {'miles': 2, 'tides': [(3 + 6 * k, 0.5 if k % 2 == 0 else 5.0, 'L' if k % 2 == 0 else 'H') for k in range(-8, 30)], 'waves': 4, 'sea': 63}
+        # every part on My page with the part before it in its column: does the one before end in a section that opens
+        # and closes, is this one such a section, and how far is it from the end of the one to the start of the other
+        pairs = r"""(()=>[...document.querySelectorAll('main.my [data-part]')].filter(e=>e.previousElementSibling&&e.previousElementSibling.matches('[data-part]')).map(e=>{
+            const a=e.previousElementSibling,last=a.querySelector(':scope > section > :last-child'),first=e.querySelector(':scope > section.gds > .fs');
+            if(!last||!e.querySelector(':scope > section'))return null;
+            return{from:a.dataset.part,to:e.dataset.part,ends:last.matches('.fs'),starts:!!first,gap:Math.round((e.querySelector(':scope > section > :first-child').getBoundingClientRect().top-last.getBoundingClientRect().bottom)*10)/10}}).filter(Boolean))()"""
+        titles = r"""(()=>{const top=k=>{const b=document.querySelector('[data-fold='+k+']');return b?b.getBoundingClientRect().top+scrollY:null};return{coast:top('coast'),jobs:top('jobs'),
+            shut:(document.querySelector('[data-fold=coast]')||{getAttribute:()=>0}).getAttribute('aria-expanded')=='false'}})()"""
+        wrong, seen = [], []
+        for w, h in ((390, 844), (844, 390), (1440, 900)):
+            pg = self.page(Net(coast=sea), fixed=NOW + dt.timedelta(minutes=20), touch=w < 1000)
+            pg.set_viewport_size({'width': w, 'height': h})
+            self.settle(pg)
+            pg.evaluate("location.hash='#my'")
+            pg.wait_for_timeout(600)
+            got = pg.evaluate(pairs)
+            stacked = [x for x in got if x['ends'] and x['starts']]
+            apart = [x for x in got if not x['ends'] and x['starts']]          # such a section after the wheel, the day cards, a table
+            seen.append(f'{w}x{h}: {len(stacked)} stacked, {len(apart)} apart')
+            # a phone has one column, so both kinds of pair are always there; with two or three columns they may not be
+            if (w == 390 and not stacked) or any(abs(x['gap']) > 0.5 for x in stacked):
+                wrong.append(f'{w}x{h}: sections that follow each other are not stacked: {[x for x in stacked if abs(x["gap"]) > 0.5][:3] or "no such pair on the page"}')
+            if (w == 390 and not apart) or any(x['gap'] < 6 for x in apart):
+                wrong.append(f'{w}x{h}: a part after one that does not open and close lost its space: {[x for x in apart if x["gap"] < 6][:3] or "no such pair on the page"}')
+            if w == 390:
+                # the same two titles, on My page and on the 24 hours tab: the same distance apart
+                mine = pg.evaluate(titles)
+                pg.evaluate("location.hash='#24'")
+                pg.wait_for_timeout(600)
+                tab = pg.evaluate(titles)
+                if (None in (mine['coast'], mine['jobs'], tab['coast'], tab['jobs']) or not mine['shut'] or not tab['shut']
+                        or abs((mine['jobs'] - mine['coast']) - (tab['jobs'] - tab['coast'])) > 0.5):
+                    wrong.append(f'on a phone, from the Tides and surf title to the next: My page {mine}, the 24 hours tab {tab}')
+            if pg.errors:
+                wrong.append(f'{w}x{h}: errors {pg.errors[:1]}')
+            pg.context.close()
+        self.ok('My page: sections that open and close stack as closely as on the tabs, on every screen shape, and the other parts keep the space above them',
+                not wrong, '; '.join(wrong[:3]) or ', '.join(seen))
+
     def chart_scales_and_marks(self):
         """The 96-hour charts on 5 days. Each has a strip down its left for a scale, so a reader can tell what the top and
         the bottom of a chart stand for, and the temperature and rain charts mark the high and the low of both their
@@ -1999,7 +2043,8 @@ class Checks:
         bad = []
         for hugging in (False, True):
             for w, h in ((390, 844), (844, 390), (1440, 900)):
-                pg = self.page(Net(grid=week(hugging)), touch=w < 1000)
+                # the page's clock is held at the hour the made-up week starts, so the check sees the same charts whenever it runs
+                pg = self.page(Net(grid=week(hugging)), fixed=NOW + dt.timedelta(minutes=20), touch=w < 1000)
                 pg.set_viewport_size({'width': w, 'height': h})
                 pg.reload()
                 self.settle(pg, 1800)
@@ -2015,14 +2060,18 @@ class Checks:
                 # each day line stands within a quarter of a pixel of the same line on every other chart. This once compared the
                 # places rounded to half pixels, which called 308.24 and 308.26 different lines on some days and not on others
                 places = [d[1:] for d in m['days']]
-                lined_up = (len(places[0]) >= 4 and len({len(d) for d in places}) == 1
+                # a chart draws a line at each midnight of its 96 hours, but not within three hours of either end, where the
+                # day's name would hang off the chart. So there are four lines at most hours and three late in the evening and
+                # in the small hours. This once asked for four at every hour, and failed at 10 in the evening on 2027-01-01
+                midnights = len([i for i in range(4, 93) if (NOW + dt.timedelta(hours=i)).astimezone(zoneinfo.ZoneInfo('America/Chicago')).hour == 0])
+                lined_up = (len(places[0]) == midnights and len({len(d) for d in places}) == 1
                             and all(max(column) - min(column) <= 0.25 for column in zip(*places)))
                 faint = m['faint']
                 problems = list(m['bad'][:3])
                 if m['charts'] < 6:
                     problems.append(f"{m['charts']} charts drawn")
                 if not lined_up:
-                    problems.append(f"the day lines do not line up from chart to chart: {m['days'][:3]}")
+                    problems.append(f"the day lines do not line up from chart to chart, or there are not {midnights} of them: {m['days'][:3]}")
                 if None in faint or not faint[0] < faint[1] < faint[2]:
                     problems.append(f'the scale lines, noon lines and day lines should go from faintest to firmest, and are {faint}')
                 if problems or pg.errors:
@@ -2112,6 +2161,7 @@ def main():
             c.tide_line()
             c.app_icon()
             c.my_page_follows_the_tabs()
+            c.my_page_sections_stack()
             c.taps()
             c.fourteen_days()
             c.seven_days_on_my_page()
