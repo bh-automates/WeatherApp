@@ -780,7 +780,10 @@ class Checks:
         switch = '#seven button[data-span]'
 
         def open_7_days(net, size=None):
-            pg = self.page(net, touch=True)
+            # the page's clock is held at the hour the made-up services start from. Left on the real clock, a run that began
+            # before midnight in Minnesota and reached this check after it saw a different "today" than the services did,
+            # and days 8 to 14 came out a day late. Found at midnight on 2027-01-02
+            pg = self.page(net, fixed=NOW + dt.timedelta(minutes=20), touch=True)
             pg.set_default_timeout(5000)
             if size:
                 pg.set_viewport_size({'width': size[0], 'height': size[1]})
@@ -1994,6 +1997,36 @@ class Checks:
             pg.context.close()
         self.ok('My page: sections that open and close stack as closely as on the tabs, on every screen shape, and the other parts keep the space above them',
                 not wrong, '; '.join(wrong[:3]) or ', '.join(seen))
+
+        # under the headline. With the Edit buttons hidden, the first section starts as far under the headline on My page as on
+        # the 24 hours tab (on a phone it stood 14 px lower). With them showing, My page has its Edit button there: the section
+        # starts right under the button's block, which leaves about as much under the button as the headline has over it
+        under = r"""(()=>{const say=document.querySelector('.say'),fold=document.querySelector('[data-fold]'),edit=document.querySelector('.edt'),button=edit&&edit.querySelector('button');
+            if(!say||!fold)return null;const top=fold.closest('.fs').getBoundingClientRect().top;
+            return{first:fold.dataset.fold,headline:Math.round((top-say.getBoundingClientRect().bottom)*10)/10,block:edit?Math.round((top-edit.getBoundingClientRect().bottom)*10)/10:null,
+              button:button?Math.round((top-button.getBoundingClientRect().bottom)*10)/10:null}})()"""
+        off, tops = [], []
+        for w, h in ((390, 844), (844, 390), (1440, 900)):
+            got = {}
+            for name, tab, shown in (('tab', '24', False), ('mine', 'my', False), ('button', 'my', True)):
+                pg = self.page(Net(coast=sea), saved={'places': [PLACE], 'at': 0, 'ed': shown}, fixed=NOW + dt.timedelta(minutes=20), touch=w < 1000)
+                pg.set_viewport_size({'width': w, 'height': h})
+                self.settle(pg)
+                pg.evaluate(f"location.hash='#{tab}'")
+                pg.wait_for_timeout(600)
+                got[name] = pg.evaluate(under)
+                if pg.errors:
+                    off.append(f'{w}x{h}: errors {pg.errors[:1]}')
+                pg.context.close()
+            tab, mine, button = got['tab'], got['mine'], got['button']
+            tops.append(f'{w}x{h}: {got}')
+            # on a desktop the forecast tab lays its first section across the whole width, so only the two phone shapes are like for like
+            if w < 1000 and (not tab or not mine or tab['first'] != mine['first'] or mine['block'] is not None or abs(tab['headline'] - mine['headline']) > 0.5):
+                off.append(f'{w}x{h}, Edit buttons hidden: the first section is not where it is on the 24 hours tab: the tab {tab}, My page {mine}')
+            if not button or button['block'] is None or abs(button['block']) > 0.5 or (w == 390 and not 8 <= button['button'] <= 12):
+                off.append(f'{w}x{h}, Edit button showing: the first section does not start right under the button: {button}')
+        self.ok('My page: its first section starts as far under the headline as on the 24 hours tab, and right under the Edit button when that shows',
+                not off, '; '.join(off[:3]) or tops[0])
 
     def chart_scales_and_marks(self):
         """The 96-hour charts on 5 days. Each has a strip down its left for a scale, so a reader can tell what the top and

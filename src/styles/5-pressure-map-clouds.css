@@ -1706,3 +1706,13 @@ main:not(.v2) .grid.g14.far thead th[scope] span {
 .my [data-part]:has(> section > .fs:last-child) + [data-part] > section.gds {
   padding-top: 0;
 }
+/* My page on a phone: the first part is a block like the rest, but only the headline stands above it, and that
+   has its own space. So a section that opens and closes starts right under the headline, as on the 24 hours tab
+   (it stood 14 px lower). With two or three columns the first part of each column already does this. The Edit
+   button above it keeps as much space under it as the headline has over it */
+.my > [data-part]:first-child > section.gds {
+  padding-top: 0;
+}
+.edt {
+  padding-bottom: 10px;
+}
