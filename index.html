@@ -1382,16 +1382,6 @@ b.ks {
   transform: none;
   transition: transform 2s linear;
 }
-.edt {
-  max-width: 640px;
-  margin: auto;
-  padding: 0 12px 4px;
-}
-.edt .ed {
-  margin: 0 0 0 4px;
-  min-height: 40px;
-  padding: 0 15px;
-}
 .bare {
   text-align: center;
   margin: 70px 0 0;
@@ -1404,25 +1394,12 @@ b.ks {
   margin-top: 12px;
   min-height: 38px;
 }
-.side .edt {
-  padding: 0 4px 6px;
-  max-width: none;
-}
-.side .edt .ed {
-  width: auto;
-  margin: 0;
-}
-.desk .edb,
-.desk .edt {
+.desk .edb {
   max-width: 1440px;
   margin: 0 auto;
   padding: 0 34px 18px;
 }
 .desk .edb .ed {
-  margin: 0;
-}
-.desk .edt .ed {
-  width: auto;
   margin: 0;
 }
 .mc {
@@ -5212,13 +5189,15 @@ main:not(.v2) .grid.g14.far thead th[scope] span {
 }
 /* My page on a phone: the first part is a block like the rest, but only the headline stands above it, and that
    has its own space. So a section that opens and closes starts right under the headline, as on the 24 hours tab
-   (it stood 14 px lower). With two or three columns the first part of each column already does this. The Edit
-   button above it keeps as much space under it as the headline has over it */
+   (it stood 14 px lower). With two or three columns the first part of each column already does this */
 .my > [data-part]:first-child > section.gds {
   padding-top: 0;
 }
-.edt {
-  padding-bottom: 10px;
+/* the short message at the foot of the screen is only words, so a press goes through it to what is under it. The
+   Edit button at the end of a page sits right where the message shows: a tap brought up "Hold it for 2 seconds",
+   and the hold that followed landed on the message and did nothing until it had gone */
+.toast {
+  pointer-events: none;
 }
 </style></head>
 <body><div id="app"></div><dialog id="set" aria-label="Settings"></dialog>
@@ -8882,7 +8861,7 @@ const statusIcon = (k, size = 26) =>
 // ---- the app's version: the day it was published and a letter for each publish that day. Settings shows it,
 // and Check for update compares it with the one the site serves now.
 // This line is never edited by hand: `python3 build.py --publish` writes it whenever the page has changed ----
-const APP_VERSION = '2027-01-01 f';
+const APP_VERSION = '2027-01-02 b';
 
 const COMPASS_POINTS = [
   'N',
@@ -17828,13 +17807,10 @@ function myPage(L, o) {
     PT.parts[i] = h;
   }
   PT.key = L + C.map(c => c.b).join('|');
+  PT.any = B.length > 0;
   const wrap = i => `<div data-part="${i}">${PT.parts[i]}</div>`,
     cols = C.map(c => c.b.map(wrap).join('')).join('</div><div>');
-  return B.length
-    ? n > 1
-      ? `<div class="mc"><div>${cols}</div></div>`
-      : cols
-    : emptyPageNote(MY_PAGE_TAB).split('<button')[0];
+  return B.length ? (n > 1 ? `<div class="mc"><div>${cols}</div></div>` : cols) : emptyPageNote(MY_PAGE_TAB);
 }
 let PT = null;
 // ---- one screen, built in steps: the forecast to show, the bar across the top, the pieces every tab shares, the
@@ -17996,15 +17972,18 @@ function pageKit(p, src, L, head) {
 // My page: the reader's own parts in their own order
 function myPageView(kit) {
   const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
-  const m = myPage(L, { W, moon, row }),
-    t =
-      head + top + sayI(MY_PAGE_TAB) + (state.ed ? `<div class="edt">${editButton(MY_PAGE_TAB)}</div>` : '');
-  PT.parts.top = t;
+  const m = myPage(L, { W, moon, row });
+  PT.parts.top = head + top + sayI(MY_PAGE_TAB);
+  // the Edit button stands at the end, as on every other tab. A page with every part off carries its own
+  PT.parts.end = PT.any ? editButton(MY_PAGE_TAB) : '';
   PT.key += nav;
-  const T = `<div data-part="top" class="ct0">${PT.parts.top}</div>`;
+  const T = `<div data-part="top" class="ct0">${PT.parts.top}</div>`,
+    end = how => `<div data-part="end" class="${how}">${PT.parts.end}</div>`;
   return L == 'side'
-    ? nav + `<main class="my">${T}${m}</main>`
-    : T + `<main class="my">${m}</main>` + (L == 'desk' ? '' : nav);
+    ? nav + `<main class="my">${T}${m}${end('ct0')}</main>`
+    : L == 'desk'
+      ? T + `<main class="my">${m}</main>` + end('edb')
+      : T + `<main class="my">${m}${end('ct0')}</main>` + nav;
 }
 // the 14 days are on show: the reader picked them, and days 8 to 14 have come. The heat maps cover the week
 // only, so on the 7 days tab they step aside for the 14 days

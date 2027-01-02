@@ -533,6 +533,9 @@ class Checks:
             pg.wait_for_timeout(300)
             if not js("document.querySelectorAll('button.ed').length"):
                 js("state.ed=1;shownHtml='';draw()")
+            # My page's Edit button stands at the end of the page, as on the other tabs, so it is brought into view first
+            pg.locator('button.ed >> nth=0').scroll_into_view_if_needed()
+            pg.wait_for_timeout(300)
             box = pg.locator('button.ed >> nth=0').bounding_box()
             x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
             pg.mouse.click(x, y)
@@ -1998,34 +2001,48 @@ class Checks:
         self.ok('My page: sections that open and close stack as closely as on the tabs, on every screen shape, and the other parts keep the space above them',
                 not wrong, '; '.join(wrong[:3]) or ', '.join(seen))
 
-        # under the headline. With the Edit buttons hidden, the first section starts as far under the headline on My page as on
-        # the 24 hours tab (on a phone it stood 14 px lower). With them showing, My page has its Edit button there: the section
-        # starts right under the button's block, which leaves about as much under the button as the headline has over it
-        under = r"""(()=>{const say=document.querySelector('.say'),fold=document.querySelector('[data-fold]'),edit=document.querySelector('.edt'),button=edit&&edit.querySelector('button');
-            if(!say||!fold)return null;const top=fold.closest('.fs').getBoundingClientRect().top;
-            return{first:fold.dataset.fold,headline:Math.round((top-say.getBoundingClientRect().bottom)*10)/10,block:edit?Math.round((top-edit.getBoundingClientRect().bottom)*10)/10:null,
-              button:button?Math.round((top-button.getBoundingClientRect().bottom)*10)/10:null}})()"""
+        # under the headline, and the Edit button. My page once had its Edit button under the headline, which pushed its first
+        # section down; it now stands at the end of the page, as on every other tab. So the first section starts as far under
+        # the headline on My page as on the 24 hours tab, with the Edit buttons showing or hidden (on a phone it stood 14 px
+        # lower even with them hidden)
+        under = r"""(()=>{const say=document.querySelector('.say'),fold=document.querySelector('[data-fold]'),buttons=[...document.querySelectorAll('button.ed')],
+            parts=[...document.querySelectorAll('main.my [data-part]')].filter(e=>e.dataset.part!='end'&&e.dataset.part!='top'&&e.firstElementChild);
+            if(!say||!fold)return null;const top=fold.closest('.fs').getBoundingClientRect().top,b=buttons[0]&&buttons[0].getBoundingClientRect(),
+            last=parts.length?Math.max(...parts.map(e=>e.lastElementChild.getBoundingClientRect().bottom)):null;
+            return{first:fold.dataset.fold,headline:Math.round((top-say.getBoundingClientRect().bottom)*10)/10,buttons:buttons.length,
+              left:b?Math.round(b.left+scrollX):null,wide:b?Math.round(b.width):null,tall:b?Math.round(b.height):null,
+              afterLast:b&&last!=null?Math.round((b.top-last)*10)/10:null,old:!!document.querySelector('.edt')}})()"""
         off, tops = [], []
         for w, h in ((390, 844), (844, 390), (1440, 900)):
             got = {}
-            for name, tab, shown in (('tab', '24', False), ('mine', 'my', False), ('button', 'my', True)):
+            for name, tab, shown in (('tab', '24', True), ('mine', 'my', True), ('hidden', 'my', False)):
                 pg = self.page(Net(coast=sea), saved={'places': [PLACE], 'at': 0, 'ed': shown}, fixed=NOW + dt.timedelta(minutes=20), touch=w < 1000)
                 pg.set_viewport_size({'width': w, 'height': h})
                 self.settle(pg)
                 pg.evaluate(f"location.hash='#{tab}'")
                 pg.wait_for_timeout(600)
                 got[name] = pg.evaluate(under)
+                if name == 'hidden' and w == 390:
+                    # every part of My page switched off: the note, and one Edit button to bring them back
+                    pg.evaluate("state.myOff=PARTS.map(p=>p[0]);shownHtml='';draw()")
+                    pg.wait_for_timeout(300)
+                    bare = pg.evaluate("({note:!!document.querySelector('main.my .bare'),buttons:document.querySelectorAll('button.ed').length,parts:document.querySelectorAll('main.my [data-part] section').length})")
+                    if bare != {'note': True, 'buttons': 1, 'parts': 0}:
+                        off.append(f'with every part of My page off: {bare}')
                 if pg.errors:
                     off.append(f'{w}x{h}: errors {pg.errors[:1]}')
                 pg.context.close()
-            tab, mine, button = got['tab'], got['mine'], got['button']
+            tab, mine, hidden = got['tab'], got['mine'], got['hidden']
             tops.append(f'{w}x{h}: {got}')
             # on a desktop the forecast tab lays its first section across the whole width, so only the two phone shapes are like for like
-            if w < 1000 and (not tab or not mine or tab['first'] != mine['first'] or mine['block'] is not None or abs(tab['headline'] - mine['headline']) > 0.5):
-                off.append(f'{w}x{h}, Edit buttons hidden: the first section is not where it is on the 24 hours tab: the tab {tab}, My page {mine}')
-            if not button or button['block'] is None or abs(button['block']) > 0.5 or (w == 390 and not 8 <= button['button'] <= 12):
-                off.append(f'{w}x{h}, Edit button showing: the first section does not start right under the button: {button}')
-        self.ok('My page: its first section starts as far under the headline as on the 24 hours tab, and right under the Edit button when that shows',
+            if w < 1000 and (not tab or not mine or not hidden or tab['first'] != mine['first'] or abs(tab['headline'] - mine['headline']) > 0.5 or abs(tab['headline'] - hidden['headline']) > 0.5):
+                off.append(f'{w}x{h}: the first section is not where it is on the 24 hours tab: the tab {tab}, My page {mine}, My page with the Edit buttons hidden {hidden}')
+            if not mine or mine['old'] or mine['buttons'] != 1 or mine['afterLast'] is None or mine['afterLast'] < 8 or not hidden or hidden['buttons'] != 0:
+                off.append(f'{w}x{h}: My page does not have one Edit button after its last part, or shows one when they are hidden: showing {mine}, hidden {hidden}')
+            # the same button as the 24 hours tab's: on a phone and a desktop in the same place across the page too
+            if tab and mine and ((mine['wide'], mine['tall']) != (tab['wide'], tab['tall']) or (w != 844 and mine['left'] != tab['left'])):
+                off.append(f'{w}x{h}: the Edit button on My page is not the one on the 24 hours tab: My page {mine}, the tab {tab}')
+        self.ok('My page: its first section starts as far under the headline as on the 24 hours tab, and its Edit button stands at the end of the page as on the other tabs',
                 not off, '; '.join(off[:3]) or tops[0])
 
     def chart_scales_and_marks(self):

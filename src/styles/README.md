@@ -46,7 +46,7 @@ The number is the style file, with how many of its rules belong to the part. The
 | `seven-days` | `5` (84), `1` (21), `3` (13) | `.grid` `.gA` `.dUV` `.shp` `.ga` `.dsw` `.g14` |
 | shared by several parts | `1` (92), `3` (38), `2` (25), `5` (15) | `.cv` `.map` `.fs` `.sk` `.fr` |
 | `sky-dome` | `2` (20), `5` (8) | `.fc` `.ups` `.dw` `.ccb` `.chips` |
-| `tabs` | `1` (64), `2` (19), `5` (11), `3` (5) | `.ed` `.radv` `.my` `.edt` `.skyv` |
+| `tabs` | `1` (59), `2` (19), `5` (13), `3` (5) | `.ed` `.radv` `.my` `.edb` `.skyv` |
 | `today` | `1` (33), `5` (28), `2` (2) | `.big4` `.p` `.T` `.m` `.hm` |
 | `tour` | `4` (45), `5` (1) | `.ts` `.tn` `.wf` `.tour` `.si` |
 | `uv` | `5` (3) | `.nw` `.uvs` `.bn` |

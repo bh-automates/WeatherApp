@@ -110,13 +110,10 @@ function myPage(L, o) {
     PT.parts[i] = h;
   }
   PT.key = L + C.map(c => c.b).join('|');
+  PT.any = B.length > 0;
   const wrap = i => `<div data-part="${i}">${PT.parts[i]}</div>`,
     cols = C.map(c => c.b.map(wrap).join('')).join('</div><div>');
-  return B.length
-    ? n > 1
-      ? `<div class="mc"><div>${cols}</div></div>`
-      : cols
-    : emptyPageNote(MY_PAGE_TAB).split('<button')[0];
+  return B.length ? (n > 1 ? `<div class="mc"><div>${cols}</div></div>` : cols) : emptyPageNote(MY_PAGE_TAB);
 }
 let PT = null;
 // ---- one screen, built in steps: the forecast to show, the bar across the top, the pieces every tab shares, the
@@ -278,15 +275,18 @@ function pageKit(p, src, L, head) {
 // My page: the reader's own parts in their own order
 function myPageView(kit) {
   const { L, head, top, nav, sayI, W, moon, SR, row } = kit;
-  const m = myPage(L, { W, moon, row }),
-    t =
-      head + top + sayI(MY_PAGE_TAB) + (state.ed ? `<div class="edt">${editButton(MY_PAGE_TAB)}</div>` : '');
-  PT.parts.top = t;
+  const m = myPage(L, { W, moon, row });
+  PT.parts.top = head + top + sayI(MY_PAGE_TAB);
+  // the Edit button stands at the end, as on every other tab. A page with every part off carries its own
+  PT.parts.end = PT.any ? editButton(MY_PAGE_TAB) : '';
   PT.key += nav;
-  const T = `<div data-part="top" class="ct0">${PT.parts.top}</div>`;
+  const T = `<div data-part="top" class="ct0">${PT.parts.top}</div>`,
+    end = how => `<div data-part="end" class="${how}">${PT.parts.end}</div>`;
   return L == 'side'
-    ? nav + `<main class="my">${T}${m}</main>`
-    : T + `<main class="my">${m}</main>` + (L == 'desk' ? '' : nav);
+    ? nav + `<main class="my">${T}${m}${end('ct0')}</main>`
+    : L == 'desk'
+      ? T + `<main class="my">${m}</main>` + end('edb')
+      : T + `<main class="my">${m}${end('ct0')}</main>` + nav;
 }
 // the 14 days are on show: the reader picked them, and days 8 to 14 have come. The heat maps cover the week
 // only, so on the 7 days tab they step aside for the 14 days

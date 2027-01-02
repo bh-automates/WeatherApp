@@ -1378,16 +1378,6 @@ b.ks {
   transform: none;
   transition: transform 2s linear;
 }
-.edt {
-  max-width: 640px;
-  margin: auto;
-  padding: 0 12px 4px;
-}
-.edt .ed {
-  margin: 0 0 0 4px;
-  min-height: 40px;
-  padding: 0 15px;
-}
 .bare {
   text-align: center;
   margin: 70px 0 0;
@@ -1400,25 +1390,12 @@ b.ks {
   margin-top: 12px;
   min-height: 38px;
 }
-.side .edt {
-  padding: 0 4px 6px;
-  max-width: none;
-}
-.side .edt .ed {
-  width: auto;
-  margin: 0;
-}
-.desk .edb,
-.desk .edt {
+.desk .edb {
   max-width: 1440px;
   margin: 0 auto;
   padding: 0 34px 18px;
 }
 .desk .edb .ed {
-  margin: 0;
-}
-.desk .edt .ed {
-  width: auto;
   margin: 0;
 }
 .mc {
