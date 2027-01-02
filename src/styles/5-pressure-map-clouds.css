@@ -1718,3 +1718,46 @@ main:not(.v2) .grid.g14.far thead th[scope] span {
 .toast {
   pointer-events: none;
 }
+/* the wheel's outer edge. The end of the hand is a sun: the time now is where the sun stands on a 24-hour clock.
+   The Moon has a line over the hours it is up and its picture where it stands highest: the plain shape, and over
+   it the real face with its night side, as on the Sky tab */
+.hsun circle {
+  fill: var(--sun);
+  stroke: var(--bg);
+  stroke-width: 1.2;
+}
+.hsun path {
+  fill: none;
+  stroke: var(--sun);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.wheel .mup {
+  fill: none;
+  stroke: #7b8695;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.dark .wheel .mup {
+  stroke: #d5dbe3;
+}
+.mpic .mdk {
+  fill: #8f99a6;
+}
+.mpic .mlt {
+  fill: #fffbe4;
+}
+.mface {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--face) center/100% no-repeat;
+}
+.mpic .mrim {
+  fill: none;
+  stroke: #5d6672;
+  stroke-width: 0.9;
+}
+.dark .mpic .mrim {
+  stroke: #aab3be;
+}

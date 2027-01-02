@@ -1957,6 +1957,67 @@ class Checks:
                 and [k for k in kept['ord'] if k not in ('water', 'hot', 'dry')] == own,
                 f'new: tabs {new["tabs"]}; moved: {moved["ord"][:22]}; kept starts {kept["ord"][:3]}')
 
+    def moon_on_the_wheel(self):
+        """The wheel's outer edge: a sun at the end of the hand, a line over the hours the Moon is up, and the Moon's picture
+        where it stands highest. The wheel is drawn for sixty moments spread over a month, so every shape of Moon and every
+        place of the hand is tried, and each drawing is held against the Moon's height worked out afresh."""
+        pg = self.page(Net(), fixed=NOW + dt.timedelta(minutes=20), touch=True)
+        self.settle(pg)
+        month = pg.evaluate(r"""(()=>{const at=shownModel.src,z=inTimeZone(at.tz),host=document.createElement('div'),bad=[],seen={lines:0,pictures:0,none:0,whole:0,meet:0,shapes:new Set()};
+            host.style.cssText='position:absolute;left:0;top:0;width:390px;visibility:hidden';document.body.append(host);
+            const high=t=>moonAltAz(t,at).alt+0.83,deg=(x,y)=>((Math.atan2(x-200,200-y)*180/Math.PI)%360+360)%360,
+              box=e=>{const r=e.getBoundingClientRect();return{l:r.left,r:r.right,t:r.top,b:r.bottom}},meets=(a,b)=>a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t;
+            for(let k=0;k<60;k++){const t=nowMs()+k*11.7*36e5,q=z(t),nh=q.h+q.m/60,na=(nh-12)*15,say=m=>bad.push('moment '+k+' ('+q.d+' '+clockText(nh)+'): '+m);
+              host.innerHTML=drawWheel({...shownModel,nh,moonUp:moonUpOf(t,at)},null);
+              const svg=host.firstElementChild,frame=box(svg),sun=svg.querySelector('.hsun'),pic=svg.querySelector('.mpic'),hand=svg.querySelector('.hand').getAttribute('d').match(/M([-\d.]+) ([-\d.]+)/);
+              // the lines, as stretches of the clock read back off the drawing
+              const arcs=[...svg.querySelectorAll('.mup')].map(e=>{if(e.tagName=='circle')return{from:0,sweep:360};
+                const m=e.getAttribute('d').match(/M([-\d.]+) ([-\d.]+)A[-\d.]+ [-\d.]+ 0 ([01]) ([01]) ([-\d.]+) ([-\d.]+)/);if(!m||m[4]!='1'){say('a line is not an arc that runs clockwise');return{from:0,sweep:-1}}
+                const a=deg(+m[1],+m[2]),b=deg(+m[5],+m[6]),sweep=((b-a)%360+360)%360;
+                if((sweep>180)!=(m[3]=='1'))say('a line goes the long way round when it should go the short, or the other way about');return{from:a,sweep}}),
+                on=a=>arcs.some(x=>((a-x.from)%360+360)%360<=x.sweep);
+              // every quarter of an hour of the next 24: the Moon is up, by its height worked out here, exactly where a line runs
+              let wrong=0;for(let j=1;j<96;j++){const h=high(t+j*9e5);if(Math.abs(h)<1.5)continue;if((h>0)!=on(na+j*3.75))wrong++}
+              if(wrong)say(wrong+' quarter hours where the line and the Moon disagree');
+              if(arcs.length)seen.lines++;else seen.none++;if(arcs.some(x=>x.sweep==360))seen.whole++;
+              if(!!pic!=!!arcs.length)say('the picture is there without a line, or a line without the picture');
+              if(!sun||sun.querySelector('path').getAttribute('d').split('M').length-1!=8||!sun.querySelector('circle'))say('the end of the hand is not a sun with eight rays');
+              else{const m=sun.getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\)/);if(Math.hypot(m[1]-hand[1],m[2]-hand[2])>0.2)say('the sun is not at the end of the hand');
+                const s=box(sun);if(s.l<frame.l-0.5||s.r>frame.r+0.5||s.t<frame.t-0.5||s.b>frame.b+0.5)say('the sun is cut off at the edge of the wheel');
+                for(const e of svg.querySelectorAll('.cor,.cob'))if(meets(s,box(e)))say('the sun lies on "'+e.textContent+'"')}
+              if(pic){seen.pictures++;const rim=pic.querySelector('.mrim'),x=+rim.getAttribute('cx'),y=+rim.getAttribute('cy'),a=deg(x,y),b=box(rim),face=pic.querySelector('.mface'),fb=face&&box(face);
+                seen.shapes.add(Math.round(moonPhase(t).age/45)%8);
+                if(!on(a))say('the Moon\'s picture is not on its line');
+                // where it stands highest: at the top of its climb, so a little earlier and a little later it is lower. Or, on a day with no top, at an end of the 24 hours
+                const up=moonUpOf(t,at),T=t+up.top*36e5;if(Math.abs(((a-na)%360+360)%360-up.top*15)>0.6&&Math.abs(((a-na)%360+360)%360-up.top*15)<359.4)say('the picture is not where the model says the Moon stands highest');
+                if(up.top>0.3&&up.top<23.7&&(high(T)<high(T-18e5)-0.02||high(T)<high(T+18e5)-0.02))say('the picture is not at the top of the Moon\'s climb');
+                if(b.l<frame.l-0.5||b.r>frame.r+0.5||b.t<frame.t-0.5||b.b>frame.b+0.5)say('the Moon is cut off at the edge of the wheel');
+                for(const e of svg.querySelectorAll('.cor,.cob'))if(meets(b,box(e)))say('the Moon lies on "'+e.textContent+'"');
+                if(!face||fb.r-fb.l<12||!getComputedStyle(face).backgroundImage.includes('data:image/webp')||!pic.querySelector('.mlt')||!pic.querySelector('.mnt path'))say('the picture is not the Moon\'s real face over its plain shape');
+                if(sun&&!(pic.compareDocumentPosition(sun)&Node.DOCUMENT_POSITION_FOLLOWING))say('the sun is drawn under the Moon');
+                if(sun&&meets(b,box(sun)))seen.meet++}
+            }
+            host.remove();return{bad:bad.slice(0,4),count:bad.length,seen:{...seen,shapes:seen.shapes.size}}})()""")
+        live = pg.evaluate(r"""(()=>{const w=document.querySelector('svg.wheel'),M=shownModel.moonUp;return{sun:w.querySelectorAll('.hsun').length,dot:w.querySelectorAll('.handb').length,
+            lines:w.querySelectorAll('.mup').length,spans:M?M.spans.length:null,said:w.getAttribute('aria-label'),lit:M?Math.round(moonPhase(nowMs()).lit*100):null,key:wheelKey(shownModel)}})()""")
+        good = (month['count'] == 0 and month['seen']['lines'] >= 40 and month['seen']['pictures'] == month['seen']['lines'] and month['seen']['shapes'] >= 7 and month['seen']['meet'] >= 1
+                and live['sun'] == 1 and live['dot'] == 0 and live['spans'] is not None and live['lines'] == live['spans']
+                and f'The Moon is {live["lit"]}% lit and ' in live['said'] and 'the hours the Moon is up' in live['key'] and not pg.errors)
+        self.ok('the wheel: the end of the hand is a sun, a line runs over exactly the hours the Moon is up, and the Moon\'s real face stands where it is highest, under the sun when they meet, '
+                'through a month of Moons', bool(good), f'{month}; on the page {({k: v for k, v in live.items() if k not in ("key",)})}; errors {pg.errors[:1]}')
+        # on each screen shape, as the page really draws it now: nothing at the wheel's edge is cut off
+        cut = []
+        for w, h in ((390, 844), (844, 390), (1440, 900)):
+            pg.set_viewport_size({'width': w, 'height': h})
+            pg.wait_for_timeout(700)
+            got = pg.evaluate(r"""(()=>{const w=document.querySelector('svg.wheel');if(!w)return null;const f=w.getBoundingClientRect(),out=[];
+                for(const e of w.querySelectorAll('.hsun,.mpic .mrim,.mup')){const r=e.getBoundingClientRect();if(r.left<f.left-0.5||r.right>f.right+0.5||r.top<f.top-0.5||r.bottom>f.bottom+0.5)out.push(e.getAttribute('class'))}
+                return{out,wide:document.documentElement.scrollWidth-innerWidth,size:Math.round(f.width)}})()""")
+            if not got or got['out'] or got['wide'] > 0:
+                cut.append(f'{w}x{h}: {got}')
+        self.ok('the wheel: its sun, its Moon and the Moon\'s line are whole on every screen shape', not cut and not pg.errors, '; '.join(cut) or f'errors {pg.errors[:1]}')
+        pg.context.close()
+
     def my_page_sections_stack(self):
         """On My page every part is its own block with space above it. Where one section that opens and closes directly
         follows another, that space goes, so the two stack just as they do on a tab. Brad asked why My page's sections
@@ -2210,6 +2271,7 @@ def main():
             c.tides_and_surf()
             c.tide_line()
             c.app_icon()
+            c.moon_on_the_wheel()
             c.my_page_follows_the_tabs()
             c.my_page_sections_stack()
             c.taps()

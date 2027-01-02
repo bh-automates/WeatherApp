@@ -278,11 +278,6 @@ h2 {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.handb {
-  fill: var(--ink);
-  stroke: var(--bg);
-  stroke-width: 1.5;
-}
 .sk .su circle {
   fill: var(--sun);
 }

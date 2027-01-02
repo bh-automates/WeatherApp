@@ -282,11 +282,6 @@ h2 {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.handb {
-  fill: var(--ink);
-  stroke: var(--bg);
-  stroke-width: 1.5;
-}
 .sk .su circle {
   fill: var(--sun);
 }
@@ -5199,6 +5194,49 @@ main:not(.v2) .grid.g14.far thead th[scope] span {
 .toast {
   pointer-events: none;
 }
+/* the wheel's outer edge. The end of the hand is a sun: the time now is where the sun stands on a 24-hour clock.
+   The Moon has a line over the hours it is up and its picture where it stands highest: the plain shape, and over
+   it the real face with its night side, as on the Sky tab */
+.hsun circle {
+  fill: var(--sun);
+  stroke: var(--bg);
+  stroke-width: 1.2;
+}
+.hsun path {
+  fill: none;
+  stroke: var(--sun);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.wheel .mup {
+  fill: none;
+  stroke: #7b8695;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.dark .wheel .mup {
+  stroke: #d5dbe3;
+}
+.mpic .mdk {
+  fill: #8f99a6;
+}
+.mpic .mlt {
+  fill: #fffbe4;
+}
+.mface {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--face) center/100% no-repeat;
+}
+.mpic .mrim {
+  fill: none;
+  stroke: #5d6672;
+  stroke-width: 0.9;
+}
+.dark .mpic .mrim {
+  stroke: #aab3be;
+}
 </style></head>
 <body><div id="app"></div><dialog id="set" aria-label="Settings"></dialog>
 <script>
@@ -8861,7 +8899,7 @@ const statusIcon = (k, size = 26) =>
 // ---- the app's version: the day it was published and a letter for each publish that day. Settings shows it,
 // and Check for update compares it with the one the site serves now.
 // This line is never edited by hand: `python3 build.py --publish` writes it whenever the page has changed ----
-const APP_VERSION = '2027-01-02 b';
+const APP_VERSION = '2027-01-02 c';
 
 const COMPASS_POINTS = [
   'N',
@@ -9300,6 +9338,41 @@ function moonTimes(ms, at) {
     a = b;
   }
   return o;
+}
+// the Moon over the next 24 hours, for the wheel: the stretches it is up, as [start, end] in hours from now;
+// when it stands highest, also in hours from now (null if it never comes up); and its shape. It is looked at
+// every ten minutes, and a rise or a set is put on a straight line between two looks. Highest means the top of
+// its climb, where it turns to come down. Only in a day with no such turn (one comes every 24 hours and 50
+// minutes) is it the higher of the two ends
+function moonUpOf(ms, at) {
+  const f = t => moonAltAz(t, at).alt + 0.83,
+    hours = t => (t - ms) / 36e5,
+    end = ms + 864e5,
+    spans = [];
+  let a = f(ms),
+    from = a > 0 ? ms : null,
+    rising = false,
+    turn = null,
+    edge = [a, ms];
+  for (let t = ms; t < end; t += 6e5) {
+    const b = f(t + 6e5);
+    if (rising && b < a && (!turn || a > turn[0])) turn = [a, t];
+    rising = b >= a;
+    if (a > 0 != b > 0) {
+      const x = t + (6e5 * a) / (a - b);
+      if (b > 0) from = x;
+      else {
+        spans.push([hours(from), hours(x)]);
+        from = null;
+      }
+    }
+    a = b;
+  }
+  if (a > edge[0]) edge = [a, end];
+  if (from != null) spans.push([hours(from), 24]);
+  const top = turn && turn[0] > 0 ? turn : edge[0] > 0 ? edge : null,
+    p = moonPhase(ms);
+  return { spans, top: top && hours(top[1]), age: p.age, lit: p.lit };
 }
 function planetPosition(n, T) {
   const xyz = ([a, e, i, L, w, N, dL, dw, dN]) => {
@@ -9884,6 +9957,14 @@ function buildModel(src, ms, amt = { rain: 1, snow: 1 }, air, obs) {
     nd,
     nh,
     sun: s,
+    // the Moon for the wheel. If its sum fails the wheel goes without its Moon, never without its hours
+    moonUp: (() => {
+      try {
+        return src.lat == null ? null : moonUpOf(ms, src);
+      } catch {
+        return null;
+      }
+    })(),
     days,
     curP,
     up,
@@ -13360,6 +13441,18 @@ const moonIcon = (age, z, label = '') =>
   `<svg class="moon" width="${z}" height="${z}" viewBox="-1.04 -1.04 2.08 ` +
   `2.08" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><g ` +
   `class="mnt">${moonShade(age, z > 60 ? 12 : z > 30 ? 7 : 5)}</g><circle class="rim" r=".995"/></svg>`;
+// the Moon small, on the wheel. Underneath, its plain shape; over that its real face and night side, as on the
+// Sky tab, where a browser draws a picture inside a drawing (the share picture on some phones does not)
+const moonSpot = (age, x, y, r) => {
+  const at = `${x.toFixed(1)} ${y.toFixed(1)}`;
+  return (
+    `<g class="mpic">${moonGroup(age, x.toFixed(1), y.toFixed(1), r)}` +
+    `<foreignObject x="${(x - r).toFixed(1)}" y="${(y - r).toFixed(1)}" width="${2 * r}" height="${2 * r}">` +
+    `<div class="mface"></div></foreignObject>` +
+    `<g class="mnt" transform="translate(${at}) scale(${r})">${moonShade(age, 5)}</g>` +
+    `<circle class="mrim" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/></g>`
+  );
+};
 // from above: the Sun far off to the right, the Moon going round us anticlockwise, always half lit
 function drawOrbit(p) {
   const X = 180,
@@ -15686,9 +15779,29 @@ const wheelArrow = (x, y, dir, w, s = 1) => {
 };
 // what a screen reader says for the wheel. With an hour picked it says that hour in words. Each arrow key draws
 // the wheel again and gives it the keyboard back, so its name is read again at every step
+// the Moon in words, for a screen reader: how much of it is lit and when it is up in these 24 hours
+const moonSpoken = model => {
+  const M = model.moonUp;
+  if (!M) return '';
+  const clock = h => clockText((model.nh + h) % 24),
+    up = M.spans.map(([a, b]) =>
+      a <= 0 && b >= 24
+        ? 'all day'
+        : a <= 0
+          ? `until ${clock(b)}`
+          : b >= 24
+            ? `from ${clock(a)}`
+            : `${clock(a)} to ${clock(b)}`
+    );
+  return `The Moon is ${Math.round(M.lit * 100)}% lit and ${up.length ? 'up ' + up.join(' and ') : 'not up in these 24 hours'}. `;
+};
 const wheelSpoken = (model, sel) => {
   if (sel == null)
-    return 'Next 24 hours on a 24-hour clock, noon at the top. Use the arrow keys to step through the hours.';
+    return (
+      'Next 24 hours on a 24-hour clock, noon at the top. ' +
+      moonSpoken(model) +
+      'Use the arrow keys to step through the hours.'
+    );
   const hour = model.n24[sel],
     words = [
       `${degreesText(hour.t, '')} degrees`,
@@ -15704,7 +15817,7 @@ const wheelSpoken = (model, sel) => {
   );
 };
 function drawWheel(model, sel) {
-  const OUT = 203.5; // just outside the rings: the dot at the end of the hand, and the line that runs from it to midnight
+  const OUT = 203.5; // just outside the rings: the sun at the end of the hand, and the line that runs from it to midnight
   const R = { sky: [177, 197], hour: [156, 175], rain: [131, 154], temp: [104, 130], wind: [80, 103] };
   let o = '';
   const na = (model.nh - 12) * 15,
@@ -15765,7 +15878,29 @@ function drawWheel(model, sel) {
     b = tempBandOf(c.t);
   const [ux, uy] = pointOnWheel(OUT, Math.max(na, -179.7)); // at midnight itself a full circle would start where it ends, and not draw
   o += `<path class="until" d="M${ux.toFixed(1)} ${uy.toFixed(1)}A${OUT} ${OUT} 0 ${na < 0 ? 1 : 0} 1 200 ${200 + OUT}v-6"/>`;
-  o += `<circle class="handb" cx="${x1}" cy="${y1}" r="4.5"/>`;
+  // the Moon: a line between the sky ring and that line, over the hours it is up in these 24, and its picture
+  // where it stands highest. An hour from now is 15 degrees on from the hand
+  const M = model.moonUp,
+    MOON = 200.2;
+  if (M) {
+    const xy = h =>
+      pointOnWheel(MOON, na + h * 15)
+        .map(v => v.toFixed(1))
+        .join(' ');
+    o += M.spans
+      .map(([a, b]) =>
+        b - a > 23.9
+          ? `<circle class="mup" cx="200" cy="200" r="${MOON}"/>`
+          : `<path class="mup" d="M${xy(a)}A${MOON} ${MOON} 0 ${b - a > 12 ? 1 : 0} 1 ${xy(b)}"/>`
+      )
+      .join('');
+    if (M.top != null) o += moonSpot(M.age, ...pointOnWheel(203, na + M.top * 15), 8);
+  }
+  // the time now is where the sun stands on a 24-hour clock, so the end of the hand is a sun. It is drawn after
+  // the Moon, so it is the one on top when the two meet
+  o +=
+    `<g class="hsun" transform="translate(${x1.toFixed(1)} ${y1.toFixed(1)})"><circle r="4.3"/>` +
+    `<path d="M0-7.5v1.8M0 5.7v1.8M-7.5 0h1.8M5.7 0h1.8M-5.3-5.3l1.3 1.3M4 4l1.3 1.3M5.3-5.3l-1.3 1.3M-4 4l-1.3 1.3"/></g>`;
   const C = (y, s, t, k = '', w = 400) =>
       `<text x="200" y="${y}" font-size="${s}" font-weight="${w}" class="${k}">${t}</text>`,
     on = sel != null;
@@ -15809,15 +15944,15 @@ function drawWheel(model, sel) {
     C(258, 14, c.wind == null ? 'Wind –' : `${c.dir || ''} ${c.wind} mph`, 'wtx', 700);
   const nd = nextDate(model.nd);
   return (
-    `<svg class="wheel" viewBox="-7 -7 414 422" role="img" tabindex="0" ` +
+    `<svg class="wheel" viewBox="-11 -11 422 430" role="img" tabindex="0" ` +
     `aria-label="${escapeHtml(wheelSpoken(model, sel))}">${o}
    <text ` +
-    `class="cor" x="-3" y="10">Sunrise</text><text class="cob" x="-3" ` +
-    `y="27">${clockText(model.sun[0])}</text><text class="cor e" x="403" y="10">Sunset</text><text ` +
-    `class="cob e" x="403" y="27">${clockText(model.sun[1])}</text>
-   <text class="cob" x="-3" ` +
-    `y="396">${shortDay(nd)}</text><text class="cor" x="-3" y="411">After Midnight Until Now</text><text ` +
-    `class="cob e" x="403" y="396">${shortDay(model.nd)}</text><text class="cor e" x="403" y="411">Now Until ` +
+    `class="cor" x="-7" y="6">Sunrise</text><text class="cob" x="-7" ` +
+    `y="23">${clockText(model.sun[0])}</text><text class="cor e" x="407" y="6">Sunset</text><text ` +
+    `class="cob e" x="407" y="23">${clockText(model.sun[1])}</text>
+   <text class="cob" x="-7" ` +
+    `y="400">${shortDay(nd)}</text><text class="cor" x="-7" y="415">After Midnight Until Now</text><text ` +
+    `class="cob e" x="407" y="400">${shortDay(model.nd)}</text><text class="cor e" x="407" y="415">Now Until ` +
     `Midnight</text></svg>`
   );
 }
@@ -15830,7 +15965,8 @@ const wheelKey = model =>
         `low UV. It turns gold at UV 3, orange at 6, red at 8 and purple at 11. `
       : '') +
     `Tap `) +
-  `an hour for its details.`;
+  `an hour for its details.</p><p>The sun at the end of the dotted hand is the time now. The thin line just outside ` +
+  `the rings runs over the hours the Moon is up, with the Moon drawn where it stands highest.`;
 
 // ---- wind over the next 96 hours: the steady wind, gusts as the shaded part above it, and which way it
 // blows every six hours ----

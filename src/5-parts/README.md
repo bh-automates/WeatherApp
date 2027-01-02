@@ -10,7 +10,7 @@ The share picture and the tour are built from these same parts. Each part's look
 | File | What it draws |
 | --- | --- |
 | `shared.js` | Small pieces many parts use: droplet, flake, arrows, sky icon, fold header, rain and snow amounts |
-| `wheel.js` | The 24-hour wheel |
+| `wheel.js` | The 24-hour wheel, with the sun at the end of its hand and the Moon's line and picture round its edge |
 | `today.js` | Today in four parts, and the heat map |
 | `five-days.js` | The 5 days |
 | `seven-days.js` | The 7 days by time of day, the 7-day / 14-day switch in its corner, and the 14 plain days |
@@ -30,7 +30,7 @@ The share picture and the tour are built from these same parts. Each part's look
 | `normals.js` | Normal and record temperatures |
 | `numbers.js` | The numbers card |
 | `clouds.js` | Clouds |
-| `moon.js` | The Moon |
+| `moon.js` | The Moon, and the small Moon on the wheel |
 | `sky-dome.js` | The night sky |
 | `radar.js` | Radar |
 | `weather-map.js` | The weather map |

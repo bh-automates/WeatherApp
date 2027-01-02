@@ -29,6 +29,18 @@ const moonIcon = (age, z, label = '') =>
   `<svg class="moon" width="${z}" height="${z}" viewBox="-1.04 -1.04 2.08 ` +
   `2.08" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><g ` +
   `class="mnt">${moonShade(age, z > 60 ? 12 : z > 30 ? 7 : 5)}</g><circle class="rim" r=".995"/></svg>`;
+// the Moon small, on the wheel. Underneath, its plain shape; over that its real face and night side, as on the
+// Sky tab, where a browser draws a picture inside a drawing (the share picture on some phones does not)
+const moonSpot = (age, x, y, r) => {
+  const at = `${x.toFixed(1)} ${y.toFixed(1)}`;
+  return (
+    `<g class="mpic">${moonGroup(age, x.toFixed(1), y.toFixed(1), r)}` +
+    `<foreignObject x="${(x - r).toFixed(1)}" y="${(y - r).toFixed(1)}" width="${2 * r}" height="${2 * r}">` +
+    `<div class="mface"></div></foreignObject>` +
+    `<g class="mnt" transform="translate(${at}) scale(${r})">${moonShade(age, 5)}</g>` +
+    `<circle class="mrim" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/></g>`
+  );
+};
 // from above: the Sun far off to the right, the Moon going round us anticlockwise, always half lit
 function drawOrbit(p) {
   const X = 180,

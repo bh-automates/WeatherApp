@@ -156,6 +156,41 @@ function moonTimes(ms, at) {
   }
   return o;
 }
+// the Moon over the next 24 hours, for the wheel: the stretches it is up, as [start, end] in hours from now;
+// when it stands highest, also in hours from now (null if it never comes up); and its shape. It is looked at
+// every ten minutes, and a rise or a set is put on a straight line between two looks. Highest means the top of
+// its climb, where it turns to come down. Only in a day with no such turn (one comes every 24 hours and 50
+// minutes) is it the higher of the two ends
+function moonUpOf(ms, at) {
+  const f = t => moonAltAz(t, at).alt + 0.83,
+    hours = t => (t - ms) / 36e5,
+    end = ms + 864e5,
+    spans = [];
+  let a = f(ms),
+    from = a > 0 ? ms : null,
+    rising = false,
+    turn = null,
+    edge = [a, ms];
+  for (let t = ms; t < end; t += 6e5) {
+    const b = f(t + 6e5);
+    if (rising && b < a && (!turn || a > turn[0])) turn = [a, t];
+    rising = b >= a;
+    if (a > 0 != b > 0) {
+      const x = t + (6e5 * a) / (a - b);
+      if (b > 0) from = x;
+      else {
+        spans.push([hours(from), hours(x)]);
+        from = null;
+      }
+    }
+    a = b;
+  }
+  if (a > edge[0]) edge = [a, end];
+  if (from != null) spans.push([hours(from), 24]);
+  const top = turn && turn[0] > 0 ? turn : edge[0] > 0 ? edge : null,
+    p = moonPhase(ms);
+  return { spans, top: top && hours(top[1]), age: p.age, lit: p.lit };
+}
 function planetPosition(n, T) {
   const xyz = ([a, e, i, L, w, N, dL, dw, dN]) => {
     L += dL * T;

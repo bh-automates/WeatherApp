@@ -240,6 +240,14 @@ function buildModel(src, ms, amt = { rain: 1, snow: 1 }, air, obs) {
     nd,
     nh,
     sun: s,
+    // the Moon for the wheel. If its sum fails the wheel goes without its Moon, never without its hours
+    moonUp: (() => {
+      try {
+        return src.lat == null ? null : moonUpOf(ms, src);
+      } catch {
+        return null;
+      }
+    })(),
     days,
     curP,
     up,
